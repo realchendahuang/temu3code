@@ -7,6 +7,9 @@ import {
   ENEMY_ARCHETYPES,
   getStageConfig,
   getTowerStat,
+  HERO_CONFIGS,
+  HERO_ORDER,
+  IRON_START_GOLD_BONUS,
   LOGICAL_H,
   LOGICAL_W,
   POLICY_POOL,
@@ -24,6 +27,7 @@ import {
   getTotalEarnedStars,
   loadCareerStats,
   loadStageBestRecord,
+  loadStageIronCleared,
   loadStarUpgrades,
   resetAllLocalProgress,
   resetStarUpgrades,
@@ -45,10 +49,12 @@ import { GameRenderer, type RenderUIState } from './renderer';
 import type {
   AchievementDef,
   AchievementId,
+  ActiveHeadline,
   Difficulty,
   EndingId,
   Enemy,
   EnemyKind,
+  HeroId,
   Lang,
   PolicyChoice,
   PolicyId,
@@ -85,6 +91,11 @@ interface ExtendedSfx {
   spotlightFlash?: () => void;
   filibusterDump?: () => void;
   gavelSlam?: () => void;
+  champagnePop?: () => void;
+  spinStorm?: () => void;
+  internBlame?: () => void;
+  shortCrash?: () => void;
+  synergyCombo?: () => void;
 }
 const audioExt = sfx as unknown as ExtendedSfx;
 
@@ -99,6 +110,11 @@ const hudPolicies = document.getElementById('hud-policies') as HTMLDivElement;
 const radialMenu = document.getElementById('radial-menu') as HTMLDivElement;
 const inspectorCard = document.getElementById('inspector-card') as HTMLDivElement;
 const hudTooltip = document.getElementById('hud-tooltip') as HTMLDivElement;
+const headlineBanner = document.getElementById('headline-banner') as HTMLDivElement;
+const headlineIco = document.getElementById('headline-ico') as HTMLSpanElement;
+const headlineKicker = document.getElementById('headline-kicker') as HTMLSpanElement;
+const headlineText = document.getElementById('headline-text') as HTMLSpanElement;
+const headlineTimer = document.getElementById('headline-timer') as HTMLSpanElement;
 const bannerToast = document.getElementById('banner-toast') as HTMLDivElement;
 const achievementToast = document.getElementById('achievement-toast') as HTMLDivElement;
 const achToastIcon = document.getElementById('ach-toast-icon') as HTMLDivElement;
@@ -139,6 +155,7 @@ const btnReplayTutorial = document.getElementById('btn-replay-tutorial') as HTML
 
 const heroPill = document.getElementById('hero-pill') as HTMLButtonElement;
 const heroAvatar = document.getElementById('hero-avatar') as HTMLImageElement;
+const heroNameEl = document.getElementById('hero-name') as HTMLSpanElement;
 const heroLv = document.getElementById('hero-lv') as HTMLSpanElement;
 const heroRespawnOverlay = document.getElementById('hero-respawn-overlay') as HTMLSpanElement;
 const heroStance = document.getElementById('hero-stance') as HTMLSpanElement;
@@ -155,6 +172,8 @@ const btnSkillSteal = document.getElementById('skill-steal') as HTMLButtonElemen
 const btnSkillRug = document.getElementById('skill-rug') as HTMLButtonElement;
 const btnSkillDelete = document.getElementById('skill-delete') as HTMLButtonElement;
 const btnSkillHero = document.getElementById('skill-hero') as HTMLButtonElement;
+const skillHeroIco = document.getElementById('skill-hero-ico') as HTMLSpanElement;
+const skillHeroName = document.getElementById('skill-hero-name') as HTMLSpanElement;
 const cdSteal = document.getElementById('cd-steal') as HTMLSpanElement;
 const cdRug = document.getElementById('cd-rug') as HTMLSpanElement;
 const cdDelete = document.getElementById('cd-delete') as HTMLSpanElement;
@@ -188,9 +207,13 @@ const btnReplayStory = document.getElementById('btn-replay-story') as HTMLButton
 const resultEpilogue = document.getElementById('result-epilogue') as HTMLDivElement;
 const stagePicker = document.getElementById('stage-picker') as HTMLDivElement;
 const stageTeaser = document.getElementById('stage-teaser') as HTMLDivElement;
+const heroPicker = document.getElementById('hero-picker') as HTMLDivElement;
+const heroPickTip = document.getElementById('hero-pick-tip') as HTMLDivElement;
+const heroPickBtns = Array.from(heroPicker.querySelectorAll<HTMLButtonElement>('.hero-pick-btn'));
 const difficultyPicker = document.getElementById('difficulty-picker') as HTMLDivElement;
 const diffTip = document.getElementById('diff-tip') as HTMLDivElement;
 const diffPillBtns = Array.from(difficultyPicker.querySelectorAll<HTMLButtonElement>('.diff-pill'));
+const btnIronMode = document.getElementById('btn-iron-mode') as HTMLButtonElement;
 const btnTitleHelp = document.getElementById('btn-title-help') as HTMLButtonElement;
 const btnPauseResume = document.getElementById('btn-pause-resume') as HTMLButtonElement;
 const btnPauseRestart = document.getElementById('btn-pause-restart') as HTMLButtonElement;
@@ -249,6 +272,7 @@ const RTL_TEXT_CONTAINERS: HTMLElement[] = [
   storyDialogue,
   inspectorCard,
   hudTooltip,
+  headlineBanner,
   bannerToast,
   achievementToast,
   tutorialCard,
@@ -261,12 +285,15 @@ const TUTORIAL_STORAGE_KEY = 'temu3_kingdom_tutorial_v1';
 const PROLOGUE_STORAGE_KEY = 'temu3_kingdom_prologue_v1';
 const DIFFICULTY_STORAGE_KEY = 'temu3_kingdom_difficulty';
 const STAGE_STORAGE_KEY = 'temu3_kingdom_stage_v1';
+const HERO_STORAGE_KEY = 'temu3_kingdom_hero_v1';
+const IRON_MODE_STORAGE_KEY = 'temu3_kingdom_iron_mode_v1';
 const STAGE_ICONS: Record<StageId, IconName> = {
   meadow: 'sun',
   bridge: 'flame',
   furnace: 'clock',
   studio: 'radio',
   court: 'scale',
+  yacht: 'anchor',
 };
 const STAGE_ICON_COLORS: Record<StageId, string> = {
   meadow: 'ico-emerald',
@@ -274,6 +301,53 @@ const STAGE_ICON_COLORS: Record<StageId, string> = {
   furnace: 'ico-cyan',
   studio: 'ico-purple',
   court: 'ico-gold',
+  yacht: 'ico-gold',
+};
+interface HeroUiMeta {
+  id: HeroId;
+  avatar: string;
+  vipAvatar: string;
+  skillKey: 'apology' | 'pr_queen' | 'intern';
+  skillIcon: IconName;
+  skillIconCls: string;
+  skillAccent: 'cyan' | 'purple' | 'gold' | 'crimson';
+  tipStoryKeys: string[];
+  codexDescKey: string;
+}
+const HERO_UI_META: Record<HeroId, HeroUiMeta> = {
+  theo: {
+    id: 'theo',
+    avatar: './assets/hero-rage.webp',
+    vipAvatar: './assets/hero-vip.webp',
+    skillKey: 'apology',
+    skillIcon: 'sun',
+    skillIconCls: 'ico-cyan',
+    skillAccent: 'cyan',
+    tipStoryKeys: ['hero.heroTipStory', 'hud.heroTipStory'],
+    codexDescKey: 'codex.hero.desc',
+  },
+  pr_queen: {
+    id: 'pr_queen',
+    avatar: './assets/hero-queen.webp',
+    vipAvatar: './assets/hero-queen.webp',
+    skillKey: 'pr_queen',
+    skillIcon: 'sparkles',
+    skillIconCls: 'ico-purple',
+    skillAccent: 'purple',
+    tipStoryKeys: ['hero.queenTipStory', 'hud.heroTipStory'],
+    codexDescKey: 'codex.queen.desc',
+  },
+  intern: {
+    id: 'intern',
+    avatar: './assets/hero-intern.webp',
+    vipAvatar: './assets/hero-intern.webp',
+    skillKey: 'intern',
+    skillIcon: 'shieldCheck',
+    skillIconCls: 'ico-emerald',
+    skillAccent: 'gold',
+    tipStoryKeys: ['hero.internTipStory', 'hud.heroTipStory'],
+    codexDescKey: 'codex.intern.desc',
+  },
 };
 const UPGRADE_ACCENTS: Record<StarUpgradeId, string> = {
   seed_cash: 'ico-gold',
@@ -561,6 +635,13 @@ const WAVE_STORY_CUTINS: Record<StageId, Partial<Record<number, WaveCutInDef>>> 
     8: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
     10: { avatar: './assets/enemy-judge.webp', speakerKey: 'story.speaker.judge', tone: 'gold' },
   },
+  yacht: {
+    1: { avatar: './assets/hero-vip.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
+    3: { avatar: './assets/hero-queen.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
+    5: { avatar: './assets/vip-exec.webp', speakerKey: 'story.speaker.vip', tone: 'gold' },
+    8: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
+    10: { avatar: './assets/enemy-shark.webp', speakerKey: 'story.speaker.shark', tone: 'warn' },
+  },
 };
 
 const CHAPTER_CAST_AVATARS: Record<StageId, string[]> = {
@@ -569,6 +650,7 @@ const CHAPTER_CAST_AVATARS: Record<StageId, string[]> = {
   furnace: ['./assets/hero-rage.webp', './assets/enemy-gdpr.webp', './assets/castle-t3.webp'],
   studio: ['./assets/hero-vip.webp', './assets/enemy-streamer.webp', './assets/enemy-troll.webp'],
   court: ['./assets/hero-rage.webp', './assets/enemy-judge.webp', './assets/enemy-lawyer.webp'],
+  yacht: ['./assets/hero-queen.webp', './assets/enemy-shark.webp', './assets/vip-exec.webp'],
 };
 
 let prologueReturnTarget: 'launch' | 'title' | 'resume' | 'chapter' = 'title';
@@ -717,7 +799,9 @@ function handleWaveStoryDialogue(stageId: StageId, waveNumber: number): void {
                   ? 'streamer'
                   : def.speakerKey === 'story.speaker.judge'
                     ? 'judge'
-                    : 'dev';
+                    : def.speakerKey === 'story.speaker.shark'
+                      ? 'shark'
+                      : 'dev';
   audioExt.playVoice?.(voiceSpeaker);
   if (storyDialogueTimer !== null) window.clearTimeout(storyDialogueTimer);
   storyDialogueTimer = window.setTimeout(() => {
@@ -900,8 +984,11 @@ let resetSaveArmTimer: number | null = null;
 let started = false;
 let bgmMutedFallback = typeof audioExt.bgmMuted === 'boolean' ? audioExt.bgmMuted : false;
 let lastAudioIntensity: 0 | 1 | 2 | -1 = -1;
-let lastHeroPortraitKey: 'vip' | 'rage' = 'rage';
+let lastHeroPortraitKey = '';
+let lastHeroStaticKey = '';
 let lastHeroStanceKey = '';
+let activeHeadlineState: ActiveHeadline | null = null;
+let lastHeadlineRenderKey = '';
 let lastWaveRenderKey = '';
 let lastPausedIconState: boolean | null = null;
 let lastMutedIconState: boolean | null = null;
@@ -980,8 +1067,10 @@ function showGadgetInspector(g: NonNullable<GameEngine['stageGadget']>): void {
   } else {
     const readyLabel = t(lang, `gadget.${g.kind}.ready`);
     if (readyLabel !== `gadget.${g.kind}.ready`) {
+      const readyIco: IconName = g.kind === 'champagne' ? 'sparkles' : 'zap';
+      const readyIcoCls = g.kind === 'champagne' ? 'ico-gold' : 'ico-emerald';
       chips.push({
-        text: `${iconSvg('zap', { size: 12, className: 'ico-emerald' })} ${escapeHtml(readyLabel)}`,
+        text: `${iconSvg(readyIco, { size: 12, className: readyIcoCls })} ${escapeHtml(readyLabel)}`,
         cls: 'chip-vip-safe',
       });
     }
@@ -1083,15 +1172,65 @@ function detectInitialStage(): StageId {
   return STAGE_ORDER[0] ?? 'meadow';
 }
 
+function detectInitialHero(): HeroId {
+  try {
+    const saved = localStorage.getItem(HERO_STORAGE_KEY);
+    if (saved && HERO_ORDER.includes(saved as HeroId)) return saved as HeroId;
+  } catch {
+    // ignore storage restrictions
+  }
+  return 'theo';
+}
+
+function detectInitialIronMode(): boolean {
+  try {
+    return localStorage.getItem(IRON_MODE_STORAGE_KEY) === '1';
+  } catch {
+    // ignore storage restrictions
+  }
+  return false;
+}
+
 let selectedDifficulty: Difficulty = detectInitialDifficulty();
 let selectedStageId: StageId = detectInitialStage();
+let selectedHeroId: HeroId = detectInitialHero();
+let selectedIronMode: boolean = detectInitialIronMode();
 
 syncCanvasHiDpi();
+
+function renderHeadlineBanner(headline: ActiveHeadline | null): void {
+  activeHeadlineState = headline && headline.timer > 0 ? headline : null;
+  if (!activeHeadlineState || !started || engine.gameOver) {
+    if (!headlineBanner.classList.contains('hidden')) {
+      headlineBanner.classList.add('hidden');
+    }
+    lastHeadlineRenderKey = '';
+    return;
+  }
+  const lang = engine.lang;
+  const secs = Math.max(1, Math.ceil(activeHeadlineState.timer));
+  const key = `${activeHeadlineState.id}:${secs}:${lang}`;
+  if (key === lastHeadlineRenderKey && !headlineBanner.classList.contains('hidden')) return;
+  lastHeadlineRenderKey = key;
+
+  const icoName: IconName =
+    activeHeadlineState.id === 'vip_bonus'
+      ? 'coins'
+      : activeHeadlineState.id === 'bot_sale'
+        ? 'zap'
+        : 'flame';
+  headlineBanner.className = `headline-banner tone-${activeHeadlineState.id}`;
+  headlineIco.innerHTML = iconSvg(icoName, { size: 13 });
+  headlineKicker.textContent = t(lang, 'headline.kicker');
+  headlineText.textContent = t(lang, `headline.${activeHeadlineState.id}`);
+  headlineTimer.textContent = `${secs}s`;
+}
 
 const engine = new GameEngine({
   onToast: (msg, tone = 'info') => showToast(msg, tone),
   onGameEnd: (kind) => {
     hideStoryDialogue();
+    renderHeadlineBanner(null);
     showResultModal(kind);
   },
   onHudDirty: () => {
@@ -1101,29 +1240,59 @@ const engine = new GameEngine({
   onPolicyDraft: (choices) => openPolicyDraft(choices),
   onAchievement: (def) => handleAchievementUnlocked(def),
   onWaveStart: (stageId, waveNumber) => handleWaveStoryDialogue(stageId, waveNumber),
+  onHeadline: (headline) => renderHeadlineBanner(headline),
 });
 
 engine.lang = 'en';
+engine.setHero(selectedHeroId);
+engine.setIronMode(selectedIronMode);
 engine.setDifficulty(selectedDifficulty);
 engine.setStage(selectedStageId);
 const renderer = new GameRenderer(canvas);
 
-function getStageStartGold(stageId: StageId, diff: Difficulty): number {
+function getStageStartGold(stageId: StageId, diff: Difficulty, iron = selectedIronMode): number {
   const stage = getStageConfig(stageId);
   const delta = DIFFICULTY_CONFIG[diff].startGold - DIFFICULTY_CONFIG.normal.startGold;
   const upgrades = loadStarUpgrades();
   const seedBonus = upgrades.seed_cash === 2 ? 65 : upgrades.seed_cash === 1 ? 30 : 0;
-  return Math.max(150, stage.startingGold + delta) + seedBonus;
+  const ironBonus = iron ? IRON_START_GOLD_BONUS : 0;
+  return Math.max(150, stage.startingGold + delta) + seedBonus + ironBonus;
 }
 
-function updateDifficultyTip(diff: Difficulty = selectedDifficulty): void {
+function updateHeroPickTip(heroId: HeroId = selectedHeroId): void {
   const lang = engine.lang;
-  diffTip.dataset.diff = diff;
-  diffTip.textContent = t(lang, `diff.${diff}Tip`, { g: getStageStartGold(selectedStageId, diff) });
+  const role = t(lang, `hero.${heroId}.role`);
+  const passive = t(lang, `hero.${heroId}.passive`);
+  heroPickTip.dataset.hero = heroId;
+  heroPickTip.innerHTML = `<span class="hero-tip-role">${escapeHtml(role)}</span><span class="hero-tip-passive">${escapeHtml(passive)}</span>`;
+  heroPickTip.title = `${t(lang, `hero.${heroId}.name`)} · ${role} · ${passive}`;
+  for (const btn of heroPickBtns) {
+    const h = btn.dataset.hero as HeroId | undefined;
+    if (!h) continue;
+    btn.title = `${t(lang, `hero.${h}.name`)} · ${t(lang, `hero.${h}.role`)} · ${t(lang, `hero.${h}.passive`)}`;
+  }
+}
+
+function updateDifficultyTip(diff: Difficulty = selectedDifficulty, ironPreview?: boolean): void {
+  const lang = engine.lang;
+  const showIron = ironPreview ?? selectedIronMode;
+  const startGold = getStageStartGold(selectedStageId, diff, showIron);
+  if (showIron) {
+    diffTip.dataset.diff = 'iron';
+    const text = `$${startGold} · ${t(lang, 'iron.tip')}`;
+    diffTip.textContent = text;
+    diffTip.title = text;
+  } else {
+    diffTip.dataset.diff = diff;
+    const text = t(lang, `diff.${diff}Tip`, { g: startGold });
+    diffTip.textContent = text;
+    diffTip.title = text;
+  }
+  btnIronMode.title = t(lang, 'iron.tip');
   for (const btn of diffPillBtns) {
     const d = btn.dataset.diff as Difficulty | undefined;
     if (!d) continue;
-    btn.title = t(lang, `diff.${d}Tip`, { g: getStageStartGold(selectedStageId, d) });
+    btn.title = t(lang, `diff.${d}Tip`, { g: getStageStartGold(selectedStageId, d, selectedIronMode) });
   }
 }
 
@@ -1186,11 +1355,15 @@ function renderStagePicker(): void {
       recordCls = 'is-empty';
     }
 
-    const goldVal = getStageStartGold(id, selectedDifficulty);
+    const goldVal = getStageStartGold(id, selectedDifficulty, selectedIronMode);
+    const ironCleared = loadStageIronCleared(id);
+    const ironCrestHtml = ironCleared
+      ? `<span class="stage-iron-crest" title="${escapeHtml(t(lang, 'iron.clearedTag'))}" aria-label="${escapeHtml(t(lang, 'iron.clearedTag'))}">${iconSvg('shieldAlert', { size: 10, strokeWidth: 2.3 })}</span>`
+      : '';
 
     return `
       <button
-        class="stage-card stage-card-minimal${isActive ? ' active' : ''}"
+        class="stage-card stage-card-minimal${isActive ? ' active' : ''}${ironCleared ? ' is-iron-cleared' : ''}"
         type="button"
         role="radio"
         aria-checked="${isActive ? 'true' : 'false'}"
@@ -1200,7 +1373,10 @@ function renderStagePicker(): void {
       >
         <div class="stage-card-top">
           <span class="stage-num-pill">${escapeHtml(dayLabel)}</span>
-          <span class="stage-card-ico ${icoCls}">${iconSvg(icoName, { size: 14 })}</span>
+          <span class="stage-card-top-right">
+            ${ironCrestHtml}
+            <span class="stage-card-ico ${icoCls}">${iconSvg(icoName, { size: 14 })}</span>
+          </span>
         </div>
         <div class="stage-card-title">
           <span class="stage-card-title-name">${escapeHtml(shortName)}</span>
@@ -1229,11 +1405,52 @@ function applyStage(id: StageId, persist = true): void {
   disarmRestart();
   lastPreviewCacheKey = '';
   lastPoliciesCacheKey = '';
+  engine.setHero(selectedHeroId);
+  engine.setIronMode(selectedIronMode);
   engine.setDifficulty(selectedDifficulty);
   audioExt.setStageTheme?.(id);
   engine.setStage(id);
   renderStagePicker();
   updateTitleBestRecord();
+  updateHeroPickTip(selectedHeroId);
+  updateDifficultyTip(selectedDifficulty);
+  refreshHud();
+}
+
+function applyHero(id: HeroId, persist = true): void {
+  selectedHeroId = id;
+  engine.setHero(id);
+  if (persist) {
+    try {
+      localStorage.setItem(HERO_STORAGE_KEY, id);
+    } catch {
+      // ignore storage errors
+    }
+  }
+  for (const btn of heroPickBtns) {
+    const isActive = btn.dataset.hero === id;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
+  }
+  updateHeroPickTip(id);
+  syncHeroHudStatic(true);
+  refreshHud();
+}
+
+function applyIronMode(on: boolean, persist = true): void {
+  selectedIronMode = on;
+  engine.setIronMode(on);
+  if (persist) {
+    try {
+      localStorage.setItem(IRON_MODE_STORAGE_KEY, on ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }
+  btnIronMode.classList.toggle('active', on);
+  btnIronMode.setAttribute('aria-pressed', on ? 'true' : 'false');
+  difficultyPicker.classList.toggle('is-iron', on);
+  renderStagePicker();
   updateDifficultyTip(selectedDifficulty);
   refreshHud();
 }
@@ -1283,6 +1500,7 @@ function restartCurrentStage(showRestartToast = true): void {
   disarmRestart();
   hideHudTooltip();
   hideStoryDialogue();
+  renderHeadlineBanner(null);
   lastResultKind = null;
   overlayResult.classList.add('hidden');
   closeHelpModal();
@@ -1294,6 +1512,8 @@ function restartCurrentStage(showRestartToast = true): void {
   wavePreviewTooltip.classList.add('hidden');
   lastPreviewCacheKey = '';
   lastPoliciesCacheKey = '';
+  engine.setHero(selectedHeroId);
+  engine.setIronMode(selectedIronMode);
   engine.setDifficulty(selectedDifficulty);
   engine.reset();
   audioExt.setStageTheme?.(engine.stageId);
@@ -1436,7 +1656,11 @@ function applyLanguage(): void {
         <p>${escapeHtml(t(lang, `help.sec${i}b`))}</p>
       </div>`;
     })
-    .join('');
+    .join('') + `
+      <div class="help-box help-box-synergy">
+        <h3><span class="help-box-ico ico-gold">${iconSvg('zap', { size: 15 })}</span><span>${escapeHtml(t(lang, 'help.synergyTitle'))}</span></h3>
+        <p>${escapeHtml(t(lang, 'help.synergyBody'))}</p>
+      </div>`;
 
   const hotkeysList: Array<[string, string]> = [
     ['1-4', t(lang, 'hotkey.skills')],
@@ -1465,7 +1689,13 @@ function applyLanguage(): void {
   updateStarUpgradeIndicators();
   renderStarUpgradesPanel();
   refreshActiveAchievementToastLang();
+  updateHeroPickTip(selectedHeroId);
   updateDifficultyTip(selectedDifficulty);
+  syncHeroHudStatic(true);
+  if (activeHeadlineState) {
+    lastHeadlineRenderKey = '';
+    renderHeadlineBanner(activeHeadlineState);
+  }
 
   lastPreviewCacheKey = '';
   lastPoliciesCacheKey = '';
@@ -1844,13 +2074,6 @@ function renderFieldCodex(): void {
       receiptHref: `../?lang=${qLang}#facts`,
     },
     {
-      img: './assets/hero-rage.webp',
-      name: t(lang, 'codex.hero.name'),
-      badge: `${iconSvg('megaphone', { size: 12, className: 'ico-crimson' })} / ${iconSvg('briefcase', { size: 12, className: 'ico-gold' })} Lv.5`,
-      desc: t(lang, 'codex.hero.desc'),
-      receiptHref: `../story/?lang=${qLang}`,
-    },
-    {
       img: './assets/vip-exec.webp',
       name: t(lang, 'codex.vip.name'),
       badge: `${iconSvg('coins', { size: 12, className: 'ico-gold' })} +$${VIP_PAYOUT} / 2x`,
@@ -1861,7 +2084,7 @@ function renderFieldCodex(): void {
     },
   ];
 
-  const coreHtml = `<div class="codex-grid codex-core-grid">${coreCards
+  const coreHtml = `<div class="codex-grid codex-fortress-grid">${coreCards
     .map(
       (c) => `
       <article class="codex-card codex-core-card ${c.extra ?? ''}">
@@ -1882,6 +2105,36 @@ function renderFieldCodex(): void {
       </article>`
     )
     .join('')}</div>`;
+
+  const heroesHtml = `<div class="codex-grid codex-heroes-grid">${HERO_ORDER.map((hid) => {
+    const uiMeta = HERO_UI_META[hid];
+    const cfg = HERO_CONFIGS[hid];
+    const hName = t(lang, `hero.${hid}.name`);
+    const hRole = t(lang, `hero.${hid}.role`);
+    const hPassive = t(lang, `hero.${hid}.passive`);
+    const hDesc = t(lang, uiMeta.codexDescKey);
+    const hUlt = t(lang, `skill.${uiMeta.skillKey}`);
+    const receipt = hid === 'theo' ? renderReceiptLink(`../story/?lang=${qLang}`) : '';
+    return `
+      <article class="codex-card codex-core-card codex-hero-card is-hero-${hid}">
+        <div class="codex-core-top">
+          <div class="codex-thumb">
+            <img src="${uiMeta.avatar}" alt="${escapeHtml(hName)}" loading="eager" decoding="async" draggable="false" />
+          </div>
+          <div class="codex-core-head">
+            <span class="codex-name">${escapeHtml(hName)}</span>
+            <div class="codex-core-badges">
+              <span class="codex-badge">${escapeHtml(hRole)}</span>
+              <span class="codex-pill is-hp" dir="ltr">${iconSvg('heart', { size: 10, className: 'ico-crimson' })} ${cfg.hp}</span>
+            </div>
+          </div>
+        </div>
+        <div class="codex-hero-passive">${escapeHtml(hPassive)}</div>
+        <p class="codex-desc">${escapeHtml(hDesc)}</p>
+        <div class="codex-hero-ult">${iconSvg(uiMeta.skillIcon, { size: 12, className: uiMeta.skillIconCls })}<span>[4] ${escapeHtml(hUlt)}</span></div>
+        ${receipt}
+      </article>`;
+  }).join('')}</div>`;
 
   const towerOrder: TowerBaseType[] = ['barracks', 'archer', 'mage', 'artillery'];
   const towersHtml = `<div class="codex-grid">${towerOrder
@@ -1978,8 +2231,8 @@ function renderFieldCodex(): void {
     .join('')}</div>`;
 
   const bossSpecs: Array<{
-    kind: 'blogger' | 'sniffer' | 'gdpr' | 'streamer' | 'judge';
-    day: 1 | 2 | 3 | 4 | 5;
+    kind: 'blogger' | 'sniffer' | 'gdpr' | 'streamer' | 'judge' | 'shark';
+    day: 1 | 2 | 3 | 4 | 5 | 6;
     toneCls: string;
     receiptHref: string;
   }> = [
@@ -1988,6 +2241,7 @@ function renderFieldCodex(): void {
     { kind: 'gdpr', day: 3, toneCls: 'is-boss-gdpr', receiptHref: `../mail/?lang=${qLang}` },
     { kind: 'streamer', day: 4, toneCls: 'is-boss-streamer', receiptHref: `../story/?lang=${qLang}` },
     { kind: 'judge', day: 5, toneCls: 'is-boss-judge', receiptHref: `../?lang=${qLang}#facts` },
+    { kind: 'shark', day: 6, toneCls: 'is-boss-shark', receiptHref: `../?lang=${qLang}#facts` },
   ];
 
   const bossesHtml = `<div class="codex-grid codex-boss-grid">${bossSpecs
@@ -2038,6 +2292,10 @@ function renderFieldCodex(): void {
     <section class="codex-section">
       <h3>${iconSvg('castle', { size: 15, className: 'ico-gold' })}<span>${escapeHtml(t(lang, 'codex.secFortress'))}</span></h3>
       ${coreHtml}
+    </section>
+    <section class="codex-section">
+      <h3>${iconSvg('userCheck', { size: 15, className: 'ico-purple' })}<span>${escapeHtml(t(lang, 'codex.secHeroes'))}</span></h3>
+      ${heroesHtml}
     </section>
     <section class="codex-section">
       <h3>${iconSvg('swords', { size: 15, className: 'ico-cyan' })}<span>${escapeHtml(t(lang, 'codex.secTowers'))}</span></h3>
@@ -2192,6 +2450,7 @@ const ENTITY_META: Record<EnemyKind | 'vip', { ico: IconName; icoCls: string; or
   gdpr: { ico: 'scale', icoCls: 'ico-crimson', order: 0 },
   streamer: { ico: 'radio', icoCls: 'ico-purple', order: 0 },
   judge: { ico: 'hammer', icoCls: 'ico-gold', order: 0 },
+  shark: { ico: 'crown', icoCls: 'ico-crimson', order: 0 },
   vip: { ico: 'briefcase', icoCls: 'ico-gold', order: 1 },
   lawyer: { ico: 'scrollText', icoCls: 'ico-gold', order: 2 },
   auditor: { ico: 'search', icoCls: 'ico-slate', order: 3 },
@@ -2274,15 +2533,37 @@ function refreshWavePreview(): void {
 
 // ---- Live Hero Status Pill ----
 
+function syncHeroHudStatic(force = false): void {
+  const heroId: HeroId = engine.heroId ?? selectedHeroId;
+  const lang = engine.lang;
+  const key = `${heroId}:${lang}`;
+  if (!force && key === lastHeroStaticKey) return;
+  lastHeroStaticKey = key;
+
+  const meta = HERO_UI_META[heroId];
+  const heroDisplayName = t(lang, `hero.${heroId}.name`);
+  heroNameEl.textContent = heroDisplayName;
+  heroPill.setAttribute('aria-label', heroDisplayName);
+  heroAvatar.alt = heroDisplayName;
+
+  btnSkillHero.dataset.hero = heroId;
+  skillHeroIco.className = `skill-ico ${meta.skillIconCls}`;
+  skillHeroIco.innerHTML = iconSvg(meta.skillIcon, { size: 18 });
+  skillHeroName.textContent = t(lang, `skill.${meta.skillKey}`);
+}
+
 function refreshHeroPill(): void {
   const h = engine.hero;
+  const heroId: HeroId = engine.heroId ?? selectedHeroId;
+  const meta = HERO_UI_META[heroId];
   const lang = engine.lang;
+  syncHeroHudStatic(false);
   heroLv.textContent = `Lv.${h.level}`;
 
-  const portraitKey: 'vip' | 'rage' = h.stance === 'vip' ? 'vip' : 'rage';
+  const portraitKey = `${heroId}:${h.stance === 'vip' ? 'vip' : 'base'}`;
   if (portraitKey !== lastHeroPortraitKey) {
     lastHeroPortraitKey = portraitKey;
-    heroAvatar.src = portraitKey === 'vip' ? './assets/hero-vip.webp' : './assets/hero-rage.webp';
+    heroAvatar.src = h.stance === 'vip' ? meta.vipAvatar : meta.avatar;
   }
 
   heroPill.classList.toggle('is-vip', h.alive && h.stance === 'vip');
@@ -2352,12 +2633,19 @@ function showHeroInspector(): void {
       cls: 'chip-vip-safe',
     },
   ];
+  const heroId: HeroId = engine.heroId ?? selectedHeroId;
   const heroLine =
     h.alive && h.stance === 'idle'
-      ? t(lang, 'hero.clickHint')
+      ? heroId === 'theo'
+        ? t(lang, 'hero.clickHint')
+        : t(lang, `hero.${heroId}.passive`)
       : t(lang, stateKey, { s: Math.ceil(h.respawnTimer) });
+  const heroTitle =
+    heroId === 'theo'
+      ? t(lang, 'ui.heroTitle', { lv: h.level })
+      : `${t(lang, `hero.${heroId}.name`)} · Lv.${h.level}`;
   showInspector(
-    t(lang, 'ui.heroTitle', { lv: h.level }),
+    heroTitle,
     heroLine,
     chips,
     '',
@@ -2370,7 +2658,9 @@ function showHeroInspector(): void {
 function refreshHud(): void {
   const stage = engine.getStage();
   statHp.textContent = String(engine.lives);
+  statHpWrap.classList.toggle('is-iron', engine.ironMode);
   statGold.textContent = String(engine.gold);
+  renderHeadlineBanner(engine.activeHeadline);
   const waveKey = engine.endlessMode ? `E:${engine.waveIndex}` : `N:${engine.waveIndex}/${stage.waves.length}`;
   if (waveKey !== lastWaveRenderKey) {
     lastWaveRenderKey = waveKey;
@@ -3560,6 +3850,7 @@ function buildRunRecapText(kind: 'victory' | 'defeat' | 'endless_over'): string 
   const runTag = `${stageName} · ${diffLabel}`;
   const isSaint = kind === 'victory' && engine.isTrueMitSaint();
   const tags = [
+    kind === 'victory' && engine.ironMode ? t(lang, 'iron.badge') : '',
     isSaint ? t(lang, 'result.saintShort') : '',
     kind === 'victory' && isTrilogyComplete() ? t(lang, 'result.trilogyShort') : '',
   ]
@@ -3631,11 +3922,14 @@ function renderResultModalContent(kind: 'victory' | 'defeat' | 'endless_over'): 
     const trilogyDone = isTrilogyComplete();
 
     resultStars.innerHTML = renderStarsSvg(stars, 3, 32);
+    const ironChipHtml = engine.ironMode
+      ? `<span class="result-iron-chip">${iconSvg('shieldAlert', { size: 11 })}<span>${escapeHtml(t(lang, 'iron.badge'))}</span></span>`
+      : '';
     if (isSaint) {
-      resultRank.innerHTML = `${iconSvg('feather', { size: 15, className: 'ico-emerald' })}<span>${escapeHtml(t(lang, 'result.rankSaint'))}</span>`;
+      resultRank.innerHTML = `${iconSvg('feather', { size: 15, className: 'ico-emerald' })}<span>${escapeHtml(t(lang, 'result.rankSaint'))}</span>${ironChipHtml}`;
     } else {
       const rankIco: IconName = stars >= 3 ? 'crown' : stars === 2 ? 'award' : 'shield';
-      resultRank.innerHTML = `${iconSvg(rankIco, { size: 15, className: 'ico-gold' })}<span>${escapeHtml(t(lang, `result.rank${stars}`))}</span>`;
+      resultRank.innerHTML = `${iconSvg(rankIco, { size: 15, className: 'ico-gold' })}<span>${escapeHtml(t(lang, `result.rank${stars}`))}</span>${ironChipHtml}`;
     }
 
     if (trilogyDone) {
@@ -4136,7 +4430,23 @@ stagePicker.addEventListener('focusout', (ev) => {
   renderStageTeaser(selectedStageId);
 });
 
-// ---- Difficulty Selector on Title Screen ----
+// ---- Hero Picker & Difficulty / Iron Mode Selector on Title Screen ----
+for (const btn of heroPickBtns) {
+  const heroId = btn.dataset.hero as HeroId | undefined;
+  if (!heroId) continue;
+  btn.addEventListener('click', () => {
+    audioExt.inspect?.();
+    applyHero(heroId, true);
+  });
+  btn.addEventListener('pointerenter', () => updateHeroPickTip(heroId));
+  btn.addEventListener('focus', () => updateHeroPickTip(heroId));
+}
+heroPicker.addEventListener('pointerleave', () => updateHeroPickTip(selectedHeroId));
+heroPicker.addEventListener('focusout', (ev) => {
+  if (ev.relatedTarget instanceof Node && heroPicker.contains(ev.relatedTarget)) return;
+  updateHeroPickTip(selectedHeroId);
+});
+
 for (const btn of diffPillBtns) {
   const diff = btn.dataset.diff as Difficulty | undefined;
   if (!diff) continue;
@@ -4144,7 +4454,17 @@ for (const btn of diffPillBtns) {
   btn.addEventListener('pointerenter', () => updateDifficultyTip(diff));
   btn.addEventListener('focus', () => updateDifficultyTip(diff));
 }
+btnIronMode.addEventListener('click', () => {
+  audioExt.inspect?.();
+  applyIronMode(!selectedIronMode, true);
+});
+btnIronMode.addEventListener('pointerenter', () => updateDifficultyTip(selectedDifficulty, true));
+btnIronMode.addEventListener('focus', () => updateDifficultyTip(selectedDifficulty, true));
 difficultyPicker.addEventListener('pointerleave', () => updateDifficultyTip(selectedDifficulty));
+difficultyPicker.addEventListener('focusout', (ev) => {
+  if (ev.relatedTarget instanceof Node && difficultyPicker.contains(ev.relatedTarget)) return;
+  updateDifficultyTip(selectedDifficulty);
+});
 
 // ---- Help Modal 4-Tab Switcher + Title Upgrades & Achievements Pills ----
 tabHelpGuide.addEventListener('click', () => setHelpTab('guide'));
@@ -4255,52 +4575,52 @@ skillsBar.addEventListener('pointerdown', (ev) => {
 });
 
 // ---- Instant Rich Dark-Glass HUD Hover/Focus Tooltip Wiring ----
-type SkillTooltipKey = 'steal' | 'rug' | 'delete' | 'apology';
+type SkillTooltipKey = 'steal' | 'rug' | 'delete' | 'apology' | 'pr_queen' | 'intern';
 interface SkillTooltipSpec {
   btn: HTMLButtonElement;
-  key: SkillTooltipKey;
+  getKey: () => SkillTooltipKey;
   hotkey: '1' | '2' | '3' | '4';
-  icon: IconName;
-  iconCls: string;
-  accent: HudTooltipAccent;
+  getIcon: () => IconName;
+  getIconCls: () => string;
+  getAccent: () => HudTooltipAccent;
   getCd: () => number;
 }
 
 const SKILL_TOOLTIP_SPECS: SkillTooltipSpec[] = [
   {
     btn: btnSkillSteal,
-    key: 'steal',
+    getKey: () => 'steal',
     hotkey: '1',
-    icon: 'database',
-    iconCls: 'ico-purple',
-    accent: 'purple',
+    getIcon: () => 'database',
+    getIconCls: () => 'ico-purple',
+    getAccent: () => 'purple',
     getCd: () => engine.skillCds.steal,
   },
   {
     btn: btnSkillRug,
-    key: 'rug',
+    getKey: () => 'rug',
     hotkey: '2',
-    icon: 'eraser',
-    iconCls: 'ico-amber',
-    accent: 'gold',
+    getIcon: () => 'eraser',
+    getIconCls: () => 'ico-amber',
+    getAccent: () => 'gold',
     getCd: () => engine.skillCds.rug,
   },
   {
     btn: btnSkillDelete,
-    key: 'delete',
+    getKey: () => 'delete',
     hotkey: '3',
-    icon: 'flame',
-    iconCls: 'ico-crimson',
-    accent: 'crimson',
+    getIcon: () => 'flame',
+    getIconCls: () => 'ico-crimson',
+    getAccent: () => 'crimson',
     getCd: () => engine.skillCds.delete,
   },
   {
     btn: btnSkillHero,
-    key: 'apology',
+    getKey: () => HERO_UI_META[engine.heroId ?? selectedHeroId].skillKey,
     hotkey: '4',
-    icon: 'sun',
-    iconCls: 'ico-cyan',
-    accent: 'cyan',
+    getIcon: () => HERO_UI_META[engine.heroId ?? selectedHeroId].skillIcon,
+    getIconCls: () => HERO_UI_META[engine.heroId ?? selectedHeroId].skillIconCls,
+    getAccent: () => HERO_UI_META[engine.heroId ?? selectedHeroId].skillAccent,
     getCd: () => (!engine.hero.alive ? Math.max(engine.skillCds.apology, engine.hero.respawnTimer) : engine.skillCds.apology),
   },
 ];
@@ -4308,16 +4628,17 @@ const SKILL_TOOLTIP_SPECS: SkillTooltipSpec[] = [
 function renderSkillTooltipHtml(spec: SkillTooltipSpec): string {
   const lang = engine.lang;
   const cd = spec.getCd();
-  const name = t(lang, `skill.${spec.key}`);
-  const story = t(lang, `skill.${spec.key}.story`);
-  const effect = t(lang, `skill.${spec.key}.effect`);
+  const key = spec.getKey();
+  const name = t(lang, `skill.${key}`);
+  const story = t(lang, `skill.${key}.story`);
+  const effect = t(lang, `skill.${key}.effect`);
   const cdPill =
     cd <= 0
       ? `<span class="hud-tt-cd is-ready">${escapeHtml(t(lang, 'hud.skillCdReady'))}</span>`
       : `<span class="hud-tt-cd is-cooling" dir="ltr">${Math.ceil(cd)}s</span>`;
   return `
     <div class="hud-tt-head">
-      <span class="hud-tt-ico ${spec.iconCls}">${iconSvg(spec.icon, { size: 15 })}</span>
+      <span class="hud-tt-ico ${spec.getIconCls()}">${iconSvg(spec.getIcon(), { size: 15 })}</span>
       <span class="hud-tt-title">${escapeHtml(name)}</span>
       <span class="hud-tt-key" dir="ltr">[${spec.hotkey}]</span>
       ${cdPill}
@@ -4330,6 +4651,8 @@ function renderSkillTooltipHtml(spec: SkillTooltipSpec): string {
 function renderHeroTooltipHtml(): string {
   const lang = engine.lang;
   const h = engine.hero;
+  const heroId: HeroId = engine.heroId ?? selectedHeroId;
+  const meta = HERO_UI_META[heroId];
   const stancePill = !h.alive
     ? `<span class="hud-tt-cd is-hero-dead" dir="ltr">${escapeHtml(t(lang, 'hero.stanceDead', { s: Math.max(1, Math.ceil(h.respawnTimer)) }))}</span>`
     : h.stance === 'vip'
@@ -4337,16 +4660,38 @@ function renderHeroTooltipHtml(): string {
       : h.stance === 'rage'
         ? `<span class="hud-tt-cd is-hero-rage">${escapeHtml(t(lang, 'hero.stanceRage'))}</span>`
         : `<span class="hud-tt-cd is-hero-idle">${escapeHtml(t(lang, 'hero.stanceIdle'))}</span>`;
-  const heroIco: IconName = h.stance === 'vip' ? 'briefcase' : 'megaphone';
-  const heroIcoCls = h.stance === 'vip' ? 'ico-gold' : h.stance === 'rage' ? 'ico-crimson' : 'ico-cyan';
+  const heroIco: IconName =
+    h.stance === 'vip'
+      ? 'briefcase'
+      : heroId === 'pr_queen'
+        ? 'sparkles'
+        : heroId === 'intern'
+          ? 'flame'
+          : 'megaphone';
+  const heroIcoCls =
+    h.stance === 'vip'
+      ? 'ico-gold'
+      : h.stance === 'rage'
+        ? 'ico-crimson'
+        : heroId === 'pr_queen'
+          ? 'ico-purple'
+          : heroId === 'intern'
+            ? 'ico-emerald'
+            : 'ico-cyan';
+  const heroDisplayName = t(lang, `hero.${heroId}.name`);
+  const heroStory = tAny(lang, meta.tipStoryKeys);
+  const heroEffect =
+    heroId === 'theo'
+      ? t(lang, 'hero.clickHint')
+      : t(lang, `hero.${heroId}.passive`);
   return `
     <div class="hud-tt-head">
       <span class="hud-tt-ico ${heroIcoCls}">${iconSvg(heroIco, { size: 15 })}</span>
-      <span class="hud-tt-title" dir="ltr">Theo · Lv.${h.level}</span>
+      <span class="hud-tt-title">${escapeHtml(heroDisplayName)} · <bdi dir="ltr">Lv.${h.level}</bdi></span>
       ${stancePill}
     </div>
-    <p class="hud-tt-story">${escapeHtml(t(lang, 'hud.heroTipStory'))}</p>
-    <p class="hud-tt-effect">${escapeHtml(t(lang, 'hero.clickHint'))}</p>
+    <p class="hud-tt-story">${escapeHtml(heroStory)}</p>
+    <p class="hud-tt-effect">${escapeHtml(heroEffect)}</p>
   `;
 }
 
@@ -4386,7 +4731,7 @@ function bindHudTooltipSource(source: HudTooltipSource): void {
 const skillTooltipSources: HudTooltipSource[] = SKILL_TOOLTIP_SPECS.map((spec) => ({
   anchor: spec.btn,
   placement: 'above',
-  accent: () => spec.accent,
+  accent: () => spec.getAccent(),
   render: () => renderSkillTooltipHtml(spec),
 }));
 
@@ -4446,6 +4791,7 @@ function launchSelectedStage(): void {
   disarmRestart();
   hideHudTooltip();
   hideStoryDialogue();
+  renderHeadlineBanner(null);
   started = true;
   lastResultKind = null;
   overlayTitle.classList.add('hidden');
@@ -4458,6 +4804,8 @@ function launchSelectedStage(): void {
   clearSelectedEntity();
   lastPreviewCacheKey = '';
   lastPoliciesCacheKey = '';
+  engine.setHero(selectedHeroId);
+  engine.setIronMode(selectedIronMode);
   engine.setDifficulty(selectedDifficulty);
   engine.setStage(selectedStageId);
   audioExt.setStageTheme?.(selectedStageId);
@@ -4467,7 +4815,7 @@ function launchSelectedStage(): void {
   const welcomeTone =
     selectedStageId === 'furnace' || selectedStageId === 'studio'
       ? 'purple'
-      : selectedStageId === 'bridge' || selectedStageId === 'court'
+      : selectedStageId === 'bridge' || selectedStageId === 'court' || selectedStageId === 'yacht'
         ? 'good'
         : 'info';
   const welcomeIco: IconName = STAGE_ICONS[selectedStageId] ?? 'sun';
@@ -4769,12 +5117,22 @@ btnSavePoster.addEventListener('click', async () => {
         : resultSubtitle.textContent?.trim() ||
           (kind === 'endless_over' ? t(lang, 'result.endlessOverSub') : t(lang, 'result.defeatSub'));
     const s = engine.stats;
+    const activeHeroId: HeroId = engine.heroId ?? selectedHeroId;
+    const posterPortraitSrc =
+      activeHeroId === 'pr_queen'
+        ? './assets/hero-queen.webp'
+        : activeHeroId === 'intern'
+          ? './assets/hero-intern.webp'
+          : kind === 'victory' && ending !== 'unhinged'
+            ? './assets/hero-vip.webp'
+            : './assets/hero-rage.webp';
     const posterData: SharePosterData = {
       kind,
       endingId: ending,
       dir: getLangMeta(lang).dir,
       stageName,
       difficultyLabel,
+      ironBadgeText: kind === 'victory' && engine.ironMode ? t(lang, 'iron.badge') : undefined,
       waveText: t(lang, 'hud.callWave', { n: engine.waveIndex }),
       seriesStarsText: `${getTotalEarnedStars()} / ${STAGE_ORDER.length * 3}`,
       stars: kind === 'victory' ? engine.getStars() : 0,
@@ -4789,10 +5147,7 @@ btnSavePoster.addEventListener('click', async () => {
       ],
       footerUrl: 'temu3code.com/game/',
       footerNote: t(lang, 'title.footerWink'),
-      portraitSrc:
-        kind === 'victory' && ending !== 'unhinged'
-          ? './assets/hero-vip.webp'
-          : './assets/hero-rage.webp',
+      portraitSrc: posterPortraitSrc,
       castleSrc: './assets/castle-t3.webp',
     };
 
@@ -4841,6 +5196,7 @@ btnStageSelect.addEventListener('click', () => {
   disarmRestart();
   hideHudTooltip();
   hideStoryDialogue();
+  renderHeadlineBanner(null);
   started = false;
   lastResultKind = null;
   overlayResult.classList.add('hidden');
@@ -4854,12 +5210,15 @@ btnStageSelect.addEventListener('click', () => {
   renderTutorialCard();
   audioExt.stopBgm?.();
   lastAudioIntensity = 0;
+  engine.setHero(selectedHeroId);
+  engine.setIronMode(selectedIronMode);
   engine.setDifficulty(selectedDifficulty);
   engine.setStage(selectedStageId);
   renderStagePicker();
   updateTitleBestRecord();
   updateAchievementIndicators();
   updateStarUpgradeIndicators();
+  updateHeroPickTip(selectedHeroId);
   updateDifficultyTip(selectedDifficulty);
   overlayTitle.classList.remove('hidden');
   refreshHud();
@@ -5015,6 +5374,8 @@ async function bootstrap(): Promise<void> {
   await loadLocale(initialLang);
   engine.lang = initialLang;
 
+  applyHero(selectedHeroId, false);
+  applyIronMode(selectedIronMode, false);
   applyDifficulty(selectedDifficulty, false);
   applyStage(selectedStageId, false);
   setHelpTab('guide');

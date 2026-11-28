@@ -22,12 +22,21 @@ export type Lang =
   | 'id'
   | 'hi';
 
-export type StageId = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court';
+export type StageId = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht';
+export type HeroId = 'theo' | 'pr_queen' | 'intern';
 export type TargetPriority = 'first' | 'strong' | 'weak';
 
 export type Difficulty = 'normal' | 'crunch' | 'gdpr';
 
 export type EndingId = 'saint' | 'unhinged' | 'spin';
+
+export type HeadlineEventId = 'vip_bonus' | 'bot_sale' | 'viral_surge';
+
+export interface ActiveHeadline {
+  id: HeadlineEventId;
+  timer: number;
+  maxTimer: number;
+}
 
 export type PolicyId =
   | 'star_patch'
@@ -47,7 +56,7 @@ export type PolicyId =
   | 'pro_bono_stunt';
 
 export interface StageGadgetState {
-  kind: 'roadblock' | 'reboot' | 'spotlight' | 'filibuster';
+  kind: 'roadblock' | 'reboot' | 'spotlight' | 'filibuster' | 'champagne';
   x: number;
   y: number;
   cost: number;
@@ -71,7 +80,13 @@ export interface ComedyEffect {
     | 'spotlightBeam'
     | 'paperStorm'
     | 'gavelWave'
-    | 'legalHeal';
+    | 'legalHeal'
+    | 'champagneWave'
+    | 'spinStorm'
+    | 'coffeeSplash'
+    | 'internTaunt'
+    | 'shortLaser'
+    | 'synergySpark';
   x: number;
   y: number;
   vx?: number;
@@ -108,7 +123,11 @@ export type AchievementId =
   | 'studio_star'
   | 'court_acquitted'
   | 'series_grandmaster'
-  | 'star_collector';
+  | 'star_collector'
+  | 'yacht_ipo'
+  | 'six_day_mogul'
+  | 'hero_trio'
+  | 'iron_mogul';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -170,7 +189,8 @@ export type EnemyKind =
   | 'sniffer'
   | 'gdpr'
   | 'streamer'
-  | 'judge';
+  | 'judge'
+  | 'shark';
 
 export type TargetingMode = 'none' | 'rally' | 'rug' | 'delete';
 
@@ -287,6 +307,9 @@ export interface Enemy {
   healAuraTimer?: number;
   bossShieldTimer?: number;
   spotlightTipped?: boolean;
+  soakedTimer?: number;
+  confusedTimer?: number;
+  champagneToasted?: boolean;
 }
 
 export interface VipUnit {
@@ -303,6 +326,7 @@ export interface VipUnit {
   aoeShieldUsed: boolean;
   faceFlipped?: boolean;
   spotlightTipped?: boolean;
+  champagneToasted?: boolean;
   fleeing: boolean;
   fleeTimer: number;
   facing?: 1 | -1;
@@ -312,6 +336,7 @@ export interface VipUnit {
 }
 
 export interface Hero {
+  heroId: HeroId;
   x: number;
   y: number;
   targetX: number;
@@ -335,6 +360,9 @@ export interface Hero {
   lungeTimer?: number;
   apologyAuraTimer: number;
   apologyCasts: number;
+  invulnTimer?: number;
+  tauntTimer?: number;
+  vipTipTimer?: number;
   bubbleText: string | null;
   bubbleTimer: number;
 }
@@ -464,4 +492,14 @@ export interface RunStats {
   apologiesCasted: number;
   leakRaidsTriggered: number;
   faceFlips?: number;
+}
+
+export interface EngineCallbacks {
+  onToast: (msg: string, tone?: 'info' | 'warn' | 'good' | 'purple') => void;
+  onGameEnd: (kind: 'victory' | 'defeat' | 'endless_over') => void;
+  onHudDirty: () => void;
+  onPolicyDraft?: (choices: PolicyChoice[]) => void;
+  onAchievement?: (def: AchievementDef) => void;
+  onWaveStart?: (stageId: StageId, waveNumber: number) => void;
+  onHeadline?: (headline: ActiveHeadline | null) => void;
 }

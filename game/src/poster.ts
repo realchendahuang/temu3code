@@ -4,6 +4,7 @@ export interface SharePosterData {
   dir: 'ltr' | 'rtl';
   stageName: string;
   difficultyLabel: string;
+  ironBadgeText?: string; // optional metallic crimson-steel Iron Crest pill beside stage/difficulty
   waveText: string;
   seriesStarsText?: string; // optional e.g. '★ 12/15' or '12 / 15'
   stars: number; // 0..3
@@ -809,6 +810,57 @@ function drawWaveSparkIcon(
   ctx.restore();
 }
 
+function drawMiniIronCrestIcon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number
+): void {
+  const r = size * 0.48;
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Forged steel shield silhouette
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.lineTo(r * 0.84, -r * 0.62);
+  ctx.lineTo(r * 0.74, r * 0.16);
+  ctx.quadraticCurveTo(0, r * 0.96, 0, r);
+  ctx.quadraticCurveTo(0, r * 0.96, -r * 0.74, r * 0.16);
+  ctx.lineTo(-r * 0.84, -r * 0.62);
+  ctx.closePath();
+
+  const fill = ctx.createLinearGradient(-r, -r, r, r);
+  fill.addColorStop(0, '#f1f5f9');
+  fill.addColorStop(0.45, '#94a3b8');
+  fill.addColorStop(1, '#475569');
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = '#fecaca';
+  ctx.stroke();
+
+  // Inner crimson emblem chevron
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.54);
+  ctx.lineTo(r * 0.44, -r * 0.28);
+  ctx.lineTo(r * 0.36, r * 0.14);
+  ctx.lineTo(0, r * 0.56);
+  ctx.lineTo(-r * 0.36, r * 0.14);
+  ctx.lineTo(-r * 0.44, -r * 0.28);
+  ctx.closePath();
+  ctx.fillStyle = '#dc2626';
+  ctx.fill();
+
+  // Crisp steel specular pinpoint
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(0, -r * 0.12, Math.max(1.1, r * 0.16), 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function drawTopPillRow(
   ctx: CanvasRenderingContext2D,
   data: SharePosterData,
@@ -835,7 +887,17 @@ function drawTopPillRow(
   const waveFit = fitSingleLine(ctx, data.waveText, 240, 800, FONT_DISPLAY, 13.5, 10.5);
   const waveW = Math.ceil(14 + 16 + 7 + waveFit.width + 15);
 
-  // 2b. Optional 5-Day Series Stars Pill (e.g. "★ 12/15" or "12 / 15")
+  // 2a. Optional Iron Mode Crest Pill beside Stage + Difficulty (100% backward compatible when omitted)
+  const cleanIronBadge = (data.ironBadgeText ?? '').trim();
+  let ironW = 0;
+  let ironFit: { text: string; fontSize: number; width: number } | null = null;
+  if (cleanIronBadge) {
+    ctx.direction = data.dir;
+    ironFit = fitSingleLine(ctx, cleanIronBadge, 152, 800, FONT_DISPLAY, 13, 10);
+    ironW = Math.ceil(13 + 15 + 6 + ironFit.width + 14);
+  }
+
+  // 2b. Optional Series Stars Pill (e.g. "★ 12/18" or "12 / 18")
   const rawSeriesStars = (data.seriesStarsText ?? '').trim();
   const cleanSeriesStars = rawSeriesStars.replace(/^[★☆⭐]\s*/, '').trim();
   let seriesW = 0;
@@ -858,8 +920,10 @@ function drawTopPillRow(
   const stageDiffRaw = [data.stageName.trim(), data.difficultyLabel.trim()]
     .filter(Boolean)
     .join(' · ');
+  const ironBudget = ironW > 0 ? ironW + gap : 0;
   const seriesBudget = seriesW > 0 ? seriesW + gap : 0;
-  const maxStageW = Math.max(140, totalW - brandW - waveW - seriesBudget - gap * 2);
+  const maxStageW = Math.max(120, totalW - brandW - waveW - ironBudget - seriesBudget - gap * 2);
+  ctx.direction = data.dir;
   const stageFit = fitSingleLine(
     ctx,
     stageDiffRaw,
@@ -874,13 +938,17 @@ function drawTopPillRow(
   // Positions mirrored cleanly for RTL
   const brandX = isRtl ? safeRight - brandW : safeLeft;
   const stageX = isRtl ? brandX - gap - stageW : brandX + brandW + gap;
-  const seriesX = stageFit.text
+  const afterStageEdge = stageFit.text
     ? isRtl
-      ? stageX - gap - seriesW
+      ? stageX - gap
       : stageX + stageW + gap
     : isRtl
-      ? brandX - gap - seriesW
+      ? brandX - gap
       : brandX + brandW + gap;
+  const ironX = isRtl ? afterStageEdge - ironW : afterStageEdge;
+  const afterIronEdge =
+    ironW > 0 ? (isRtl ? ironX - gap : ironX + ironW + gap) : afterStageEdge;
+  const seriesX = isRtl ? afterIronEdge - seriesW : afterIronEdge;
   const waveX = isRtl ? safeLeft : safeRight - waveW;
 
   // Draw Brand Pill
@@ -920,7 +988,52 @@ function drawTopPillRow(
     ctx.fillText(stageFit.text, stageX + stageW / 2, rowY + pillH / 2 + 0.5);
   }
 
-  // Draw Optional Series Stars Progress Pill right next to Stage + Difficulty
+  // Draw Optional Metallic Crimson-Steel Iron Crest Pill right beside Stage + Difficulty
+  if (ironFit && ironW > 0) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(220, 38, 38, 0.34)';
+    ctx.shadowBlur = 10;
+    roundRectPath(ctx, ironX, rowY, ironW, pillH, pillH / 2);
+    const ironFill = ctx.createLinearGradient(ironX, rowY, ironX, rowY + pillH);
+    ironFill.addColorStop(0, 'rgba(71, 85, 105, 0.92)');
+    ironFill.addColorStop(0.32, 'rgba(127, 29, 29, 0.90)');
+    ironFill.addColorStop(1, 'rgba(28, 13, 20, 0.96)');
+    ctx.fillStyle = ironFill;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Brushed steel-crimson metallic border
+    const ironBorder = ctx.createLinearGradient(ironX, rowY, ironX + ironW, rowY + pillH);
+    ironBorder.addColorStop(0, '#e2e8f0');
+    ironBorder.addColorStop(0.45, '#f87171');
+    ironBorder.addColorStop(0.75, '#cbd5e1');
+    ironBorder.addColorStop(1, '#ef4444');
+    ctx.lineWidth = 1.35;
+    ctx.strokeStyle = ironBorder;
+    ctx.stroke();
+
+    // Subtle steel specular hairline along top rim
+    ctx.beginPath();
+    ctx.moveTo(ironX + pillH * 0.45, rowY + 1.5);
+    ctx.lineTo(ironX + ironW - pillH * 0.45, rowY + 1.5);
+    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.35)';
+    ctx.stroke();
+
+    const ironIconCx = isRtl ? ironX + ironW - 20 : ironX + 20;
+    drawMiniIronCrestIcon(ctx, ironIconCx, rowY + pillH / 2, 15);
+
+    ctx.direction = data.dir;
+    ctx.font = `800 ${ironFit.fontSize}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = '#fee2e2';
+    ctx.textAlign = isRtl ? 'right' : 'left';
+    ctx.textBaseline = 'middle';
+    const ironTextX = isRtl ? ironX + ironW - 33 : ironX + 33;
+    ctx.fillText(ironFit.text, ironTextX, rowY + pillH / 2 + 0.5);
+    ctx.restore();
+  }
+
+  // Draw Optional Series Stars Progress Pill right next to Stage + Difficulty (or Iron Crest)
   if (seriesFit && seriesW > 0) {
     roundRectPath(ctx, seriesX, rowY, seriesW, pillH, pillH / 2);
     const starPillGrad = ctx.createLinearGradient(seriesX, rowY, seriesX, rowY + pillH);

@@ -2,6 +2,8 @@ import type {
   AchievementDef,
   Difficulty,
   EnemyKind,
+  HeroId,
+  IconName,
   PolicyChoice,
   StageId,
   StarUpgradeDef,
@@ -12,6 +14,63 @@ import type {
   Vec2,
   WaveDef,
 } from './types';
+
+export interface HeroConfig {
+  id: HeroId;
+  hp: number;
+  damage: number;
+  speed: number;
+  attackRange: number;
+  attackCooldown: number;
+  escortRadius: number;
+  skillCd: number;
+  auraRadius?: number;
+  splashRadius?: number;
+  icon: IconName;
+}
+
+export const HERO_ORDER: HeroId[] = ['theo', 'pr_queen', 'intern'];
+
+export const HERO_CONFIGS: Record<HeroId, HeroConfig> = {
+  theo: {
+    id: 'theo',
+    hp: 220,
+    damage: 22,
+    speed: 165,
+    attackRange: 44,
+    attackCooldown: 0.72,
+    escortRadius: 88,
+    skillCd: 28,
+    icon: 'megaphone',
+  },
+  pr_queen: {
+    id: 'pr_queen',
+    hp: 185,
+    damage: 20,
+    speed: 175,
+    attackRange: 148,
+    attackCooldown: 0.78,
+    escortRadius: 120,
+    skillCd: 28,
+    icon: 'sparkles',
+  },
+  intern: {
+    id: 'intern',
+    hp: 310,
+    damage: 26,
+    speed: 212,
+    attackRange: 46,
+    attackCooldown: 0.76,
+    escortRadius: 88,
+    skillCd: 26,
+    auraRadius: 155,
+    splashRadius: 50,
+    icon: 'flame',
+  },
+};
+
+export const IRON_START_GOLD_BONUS = 110;
+export const IRON_KILL_GOLD_MULT = 1.2;
 
 export const STAR_UPGRADE_STORAGE_KEY = 'temu3_kingdom_upgrades_v1';
 
@@ -285,6 +344,38 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     titleEn: 'Star Collector',
     descZh: '累计获得 10 颗以上系列星星，并点亮至少 3 级公关秘籍升级。',
     descEn: 'Earn 10+ total series stars and unlock 3+ PR Upgrade levels.',
+  },
+  {
+    id: 'yacht_ipo',
+    icon: 'compass',
+    titleZh: '游艇成功敲钟',
+    titleEn: 'Sunset IPO',
+    descZh: '挺过第六天：游艇庆功，在夕阳甲板上击退华尔街做空鲨。',
+    descEn: 'Survive Day 6: IPO Yacht and repel the Short-Seller Shark.',
+  },
+  {
+    id: 'six_day_mogul',
+    icon: 'trophy',
+    titleZh: '六日公关传奇',
+    titleEn: '6-Day PR Mogul',
+    descZh: '打通全部六天完整季关卡，把整场风波办成游艇庆功大秀。',
+    descEn: 'Clear all 6 days of the complete Temu3 Kingdom series.',
+  },
+  {
+    id: 'hero_trio',
+    icon: 'userCheck',
+    titleZh: '公关铁三角',
+    titleEn: 'PR Dream Team',
+    descZh: '分别使用老板、公关总监与背锅实习生各赢下一局胜利。',
+    descEn: 'Win a run with all 3 heroes: Theo, PR Queen, and Intern.',
+  },
+  {
+    id: 'iron_mogul',
+    icon: 'shield',
+    titleZh: '铁人一血大亨',
+    titleEn: 'Iron 1-HP Mogul',
+    descZh: '在铁人 1 血挑战模式下零漏怪通关任意一天。',
+    descEn: 'Clear any day in Iron 1-HP Challenge mode with zero leaks.',
   },
 ];
 
@@ -689,6 +780,20 @@ export const ENEMY_ARCHETYPES: Record<EnemyKind, EnemyArchetype> = {
     nameZh: '铁面大法官',
     nameEn: 'Grand Judge',
   },
+  shark: {
+    kind: 'shark',
+    hp: 3950,
+    speed: 26,
+    armor: 0.4,
+    magicResist: 0.4,
+    reward: 360,
+    lifeCost: 10,
+    radius: 36,
+    attackDamage: 45,
+    isBoss: true,
+    nameZh: '华尔街做空鲨',
+    nameEn: 'Short-Seller Shark',
+  },
 };
 
 function makeSeq(
@@ -852,7 +957,14 @@ export const CAMPAIGN_WAVES: WaveDef[] = [
   },
 ];
 
-const ENDLESS_BOSS_CYCLE: readonly EnemyKind[] = ['blogger', 'sniffer', 'gdpr', 'streamer', 'judge'];
+const ENDLESS_BOSS_CYCLE: readonly EnemyKind[] = [
+  'blogger',
+  'sniffer',
+  'gdpr',
+  'streamer',
+  'judge',
+  'shark',
+];
 
 export function generateEndlessWave(waveNumber: number): WaveDef {
   const tier = Math.max(1, waveNumber - 10);
@@ -904,7 +1016,7 @@ export function generateEndlessWave(waveNumber: number): WaveDef {
 }
 
 // =========================================================================
-// Multi-Stage Campaign Configuration (5-Day PR Survival Series)
+// Multi-Stage Campaign Configuration (6-Day PR Survival Series)
 // =========================================================================
 
 export interface StageEntryMarker {
@@ -917,7 +1029,7 @@ export interface StageEntryMarker {
 
 export interface StageConfig {
   id: StageId;
-  bgAsset: 'map-meadow' | 'map-bridge' | 'map-furnace' | 'map-studio' | 'map-court';
+  bgAsset: 'map-meadow' | 'map-bridge' | 'map-furnace' | 'map-studio' | 'map-court' | 'map-yacht';
   nameZh: string;
   nameEn: string;
   descZh: string;
@@ -930,7 +1042,7 @@ export interface StageConfig {
   sampledPaths: [SampledPath, SampledPath];
   pads: TowerPad[];
   waves: WaveDef[];
-  roadTheme: 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court';
+  roadTheme: 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht';
   startingGold: number;
 }
 
@@ -1734,6 +1846,212 @@ const COURT_CAMPAIGN_WAVES: WaveDef[] = [
   },
 ];
 
+// Stage 6: Sunset IPO Superyacht — Twin gangways converge at VIP Helipad Champagne Cannon (550, 355), split across aft decks, and rejoin at Yacht Suite!
+const YACHT_RAW_PATHS: [Vec2[], Vec2[]] = [
+  // Lane 0: North Gangway (active from Wave 1!)
+  [
+    { x: -30, y: 168 },
+    { x: 165, y: 168 },
+    { x: 345, y: 258 },
+    { x: 550, y: 355 },
+    { x: 720, y: 202 },
+    { x: 910, y: 222 },
+    { x: 1015, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+  // Lane 1: South Pier (active from Wave 1!)
+  [
+    { x: -30, y: 548 },
+    { x: 165, y: 548 },
+    { x: 345, y: 455 },
+    { x: 550, y: 355 },
+    { x: 720, y: 508 },
+    { x: 910, y: 486 },
+    { x: 1015, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+];
+
+const YACHT_SAMPLED_PATHS: [SampledPath, SampledPath] = [
+  buildSmoothPath(YACHT_RAW_PATHS[0]),
+  buildSmoothPath(YACHT_RAW_PATHS[1]),
+];
+
+const YACHT_TOWER_PADS: TowerPad[] = [
+  { id: 'y1', x: 195, y: 290, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 195, 180) },
+  { id: 'y2', x: 195, y: 428, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 195, 535) },
+  { id: 'y3', x: 375, y: 144, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 350, 258) },
+  { id: 'y4', x: 375, y: 568, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 350, 455) },
+  { id: 'y5', x: 550, y: 224, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 550, 355) },
+  { id: 'y6', x: 550, y: 488, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 550, 355) },
+  { id: 'y7', x: 815, y: 355, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 815, 212) },
+  { id: 'y8', x: 815, y: 118, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 815, 212) },
+  { id: 'y9', x: 815, y: 592, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 815, 496) },
+  { id: 'y10', x: 1018, y: 232, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 1018, 350) },
+];
+
+const YACHT_CAMPAIGN_WAVES: WaveDef[] = [
+  {
+    waveNumber: 1,
+    titleZh: '双梯登船：剪辑师与踢馆团溜进夕阳甲板',
+    titleEn: 'Gangway Crashers: Dual-Deck Boarding!',
+    events: makeSeq([
+      [0.3, 0, 'dev', 4, 1.15],
+      [0.8, 1, 'troll', 4, 1.05],
+      [5.2, 0, 'vip', 1, 1],
+      [6.8, 1, 'fork', 4, 0.92],
+      [8.0, 0, 'troll', 4, 0.95],
+      [10.2, 1, 'dev', 4, 0.95],
+    ]),
+  },
+  {
+    waveNumber: 2,
+    titleZh: '头等舱查账：律师团混进登船红毯',
+    titleEn: 'First-Class Audit: Lawyers on Deck',
+    events: makeSeq([
+      [0.3, 0, 'fork', 5, 0.85],
+      [0.7, 1, 'lawyer', 2, 2.2],
+      [4.6, 1, 'vip', 1, 1],
+      [6.2, 0, 'troll', 6, 0.8],
+      [8.4, 1, 'fork', 5, 0.82],
+      [11.4, 0, 'vip', 1, 1],
+      [12.6, 0, 'lawyer', 2, 2.1],
+    ]),
+  },
+  {
+    waveNumber: 3,
+    titleZh: '停机坪大合流：轰开香槟炮冲退踢馆团！',
+    titleEn: 'Helipad Choke: Pop the Champagne Cannon!',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 4, 1.65],
+      [0.8, 1, 'lawyer', 3, 1.9],
+      [4.8, 0, 'vip', 1, 1],
+      [6.2, 1, 'troll', 7, 0.7],
+      [8.2, 0, 'veteran', 4, 1.55],
+      [11.4, 1, 'vip', 1, 1],
+      [12.8, 1, 'auditor', 3, 1.55],
+    ]),
+  },
+  {
+    waveNumber: 4,
+    titleZh: '海面突发热搜：双抗查账团 + 诉讼奶妈夹击',
+    titleEn: 'Mid-Sea Breaking News: Armored Legal Pincer',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 4, 1.5],
+      [0.6, 1, 'veteran', 4, 1.5],
+      [1.8, 0, 'lawyer', 3, 1.8],
+      [5.8, 1, 'vip', 1, 1],
+      [7.4, 1, 'lawyer', 3, 1.8],
+      [8.6, 0, 'troll', 8, 0.65],
+      [12.2, 0, 'vip', 1, 1],
+      [13.6, 1, 'fork', 8, 0.6],
+    ]),
+  },
+  {
+    waveNumber: 5,
+    titleZh: '夕阳香槟大游行：三条红毯金主轮番举杯！',
+    titleEn: 'Sunset VIP Parade: Triple Champagne Toast!',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [0.8, 0, 'troll', 8, 0.6],
+      [1.0, 1, 'fork', 8, 0.6],
+      [5.2, 1, 'vip', 1, 1],
+      [6.6, 0, 'lawyer', 3, 1.7],
+      [7.0, 1, 'auditor', 5, 1.35],
+      [11.6, 0, 'vip', 1, 1],
+      [13.0, 0, 'veteran', 5, 1.28],
+      [13.8, 1, 'lawyer', 3, 1.7],
+    ]),
+  },
+  {
+    waveNumber: 6,
+    titleZh: '全甲板抢滩：双路高速冲锋 + 重甲硬顶',
+    titleEn: 'Deck Blitz: Twin Speed Rush & Heavy Escort',
+    events: makeSeq([
+      [0.2, 0, 'fork', 10, 0.54],
+      [0.6, 1, 'troll', 9, 0.56],
+      [5.4, 0, 'vip', 1, 1],
+      [6.6, 0, 'auditor', 5, 1.3],
+      [7.0, 1, 'veteran', 5, 1.3],
+      [8.2, 0, 'lawyer', 4, 1.65],
+      [12.6, 1, 'vip', 1, 1],
+      [14.0, 1, 'lawyer', 4, 1.6],
+    ]),
+  },
+  {
+    waveNumber: 7,
+    titleZh: '资本热搜炸裂：物魔铁壁 × 满编律师团',
+    titleEn: 'Market Frenzy: Dual-Resist Wall & Legal Squad',
+    events: makeSeq([
+      [0.3, 0, 'lawyer', 4, 1.6],
+      [0.5, 1, 'lawyer', 4, 1.6],
+      [1.4, 0, 'auditor', 5, 1.25],
+      [1.6, 1, 'veteran', 5, 1.25],
+      [6.4, 0, 'vip', 1, 1],
+      [8.0, 0, 'troll', 10, 0.52],
+      [8.6, 1, 'fork', 10, 0.52],
+      [13.2, 1, 'vip', 1, 1],
+      [14.6, 0, 'veteran', 5, 1.18],
+      [15.0, 1, 'auditor', 5, 1.18],
+    ]),
+  },
+  {
+    waveNumber: 8,
+    titleZh: '做空先锋队登船：守住中央停机坪！',
+    titleEn: 'Short-Seller Vanguard: Hold the Helipad!',
+    events: makeSeq([
+      [0.2, 0, 'troll', 10, 0.5],
+      [0.6, 1, 'troll', 10, 0.5],
+      [5.0, 0, 'vip', 1, 1],
+      [6.2, 0, 'lawyer', 4, 1.5],
+      [6.6, 1, 'lawyer', 4, 1.5],
+      [7.4, 0, 'auditor', 6, 1.18],
+      [7.8, 1, 'veteran', 6, 1.18],
+      [13.0, 1, 'vip', 1, 1],
+      [14.4, 0, 'veteran', 5, 1.12],
+      [14.8, 1, 'auditor', 5, 1.12],
+    ]),
+  },
+  {
+    waveNumber: 9,
+    titleZh: '敲钟前最后一分钟：三路豪赌金主 + 全面总攻',
+    titleEn: 'Final Bell Countdown: Triple VIPs & Full Siege',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [1.0, 0, 'auditor', 6, 1.12],
+      [1.2, 1, 'veteran', 6, 1.12],
+      [2.2, 0, 'lawyer', 4, 1.45],
+      [2.6, 1, 'lawyer', 4, 1.45],
+      [6.6, 1, 'vip', 1, 1],
+      [8.0, 0, 'fork', 11, 0.46],
+      [8.4, 1, 'troll', 11, 0.48],
+      [13.4, 0, 'vip', 1, 1],
+      [14.8, 0, 'lawyer', 4, 1.4],
+      [15.2, 1, 'auditor', 6, 1.08],
+      [15.6, 0, 'veteran', 6, 1.08],
+    ]),
+  },
+  {
+    waveNumber: 10,
+    titleZh: '六日终极决战：华尔街做空鲨杀上甲板！',
+    titleEn: 'SERIES FINALE BOSS: Short-Seller Shark Boards!',
+    events: makeSeq([
+      [0.4, 0, 'shark', 1, 1],
+      [1.8, 0, 'lawyer', 4, 1.55],
+      [2.2, 1, 'lawyer', 4, 1.55],
+      [3.2, 0, 'auditor', 5, 1.25],
+      [3.6, 1, 'veteran', 5, 1.25],
+      [7.2, 1, 'vip', 1, 1],
+      [9.2, 0, 'troll', 10, 0.5],
+      [10.0, 1, 'fork', 10, 0.48],
+      [14.0, 0, 'auditor', 5, 1.18],
+      [15.2, 0, 'vip', 1, 1],
+      [16.8, 1, 'lawyer', 4, 1.45],
+      [17.6, 1, 'veteran', 6, 1.12],
+    ]),
+  },
+];
+
 export const STAGES: Record<StageId, StageConfig> = {
   meadow: {
     id: 'meadow',
@@ -1855,9 +2173,33 @@ export const STAGES: Record<StageId, StageConfig> = {
     roadTheme: 'court',
     startingGold: 390,
   },
+  yacht: {
+    id: 'yacht',
+    bgAsset: 'map-yacht',
+    nameZh: '第六天：游艇庆功',
+    nameEn: 'Day 6: IPO Yacht',
+    descZh: '双梯合流 · 香槟炮击退',
+    descEn: 'Twin deck · Champagne wave',
+    castlePos: { x: 1165, y: 350 },
+    castleSignPos: { x: 1165, y: 216 },
+    heroStart: { x: 655, y: 355 },
+    entryBadges: [
+      { x: 56, y: 168 },
+      { x: 56, y: 548 },
+    ],
+    entryMarkers: [
+      { x: 62, y: 108, labelZh: '北舷登船梯', labelEn: 'North Gangway', unlockWave: 1 },
+      { x: 66, y: 488, labelZh: '南舷贵宾栈道', labelEn: 'South Pier', unlockWave: 1 },
+    ],
+    sampledPaths: YACHT_SAMPLED_PATHS,
+    pads: YACHT_TOWER_PADS,
+    waves: YACHT_CAMPAIGN_WAVES,
+    roadTheme: 'yacht',
+    startingGold: 420,
+  },
 };
 
-export const STAGE_ORDER: StageId[] = ['meadow', 'bridge', 'furnace', 'studio', 'court'];
+export const STAGE_ORDER: StageId[] = ['meadow', 'bridge', 'furnace', 'studio', 'court', 'yacht'];
 
 export function getStageConfig(id: StageId): StageConfig {
   return STAGES[id] ?? STAGES.meadow;

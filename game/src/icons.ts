@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  Anchor,
   ArrowUp,
   Award,
   Bomb,
@@ -41,6 +42,7 @@ import {
   Megaphone,
   MousePointerClick,
   Music,
+  Newspaper,
   Pause,
   Play,
   Radio,
@@ -49,6 +51,7 @@ import {
   ScrollText,
   Search,
   Shield,
+  ShieldAlert,
   ShieldBan,
   ShieldCheck,
   Smartphone,
@@ -144,7 +147,10 @@ export type IconName =
   | 'chevronDown'
   | 'hammer'
   | 'compass'
-  | 'mousePointer';
+  | 'mousePointer'
+  | 'anchor'
+  | 'shieldAlert'
+  | 'newspaper';
 
 const ICON_NODES: Record<IconName, LucideIconNode> = {
   shield: Shield,
@@ -217,6 +223,9 @@ const ICON_NODES: Record<IconName, LucideIconNode> = {
   hammer: Hammer,
   compass: Compass,
   mousePointer: MousePointerClick,
+  anchor: Anchor,
+  shieldAlert: ShieldAlert,
+  newspaper: Newspaper,
 };
 
 const svgInnerCache = new Map<IconName, string>();

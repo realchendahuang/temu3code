@@ -1,8 +1,8 @@
-// Pure procedural Web Audio API comedy sound effects, character voices & 5-day adaptive BGM
+// Pure procedural Web Audio API comedy sound effects, character voices & 6-day adaptive BGM
 // Zero external audio files, 100% CC0; master DynamicsCompressor bus prevents clipping under heavy combat.
 
 export type BgmIntensity = 0 | 1 | 2;
-export type StageBgmTheme = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court';
+export type StageBgmTheme = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht';
 export type EndingJingleKind = 'saint' | 'spin' | 'unhinged' | 'defeat';
 export type VoiceSpeaker =
   | 'theo_rage'
@@ -13,7 +13,10 @@ export type VoiceSpeaker =
   | 'gdpr'
   | 'vip'
   | 'streamer'
-  | 'judge';
+  | 'judge'
+  | 'pr_queen'
+  | 'intern'
+  | 'shark';
 
 interface ToneOptions {
   freq: number;
@@ -361,12 +364,111 @@ const COURT_BASS_ROOTS: readonly number[] = [
   40, 40, // Bar 8: E2 -> E2
 ];
 
+// ============================================================================
+// DAY 6 — YACHT ("Sunset IPO Superyacht Party"): Yacht-Rock Synth-Funk (F-Maj / Dm) -> Hostile Takeover Panic!
+// ============================================================================
+
+const YACHT_MELODY_SUNSET: readonly number[] = [
+  // Bar 1 (Fmaj7 breezy tropical sunset hook)
+  72, 0, 74, 76, 77, 0, 76, 72,
+  // Bar 2 (Dm9 silky yacht-rock answer)
+  74, 0, 72, 69, 72, 0, 69, 0,
+  // Bar 3 (Gm7 -> C9 buoyant champagne groove)
+  70, 0, 74, 77, 76, 0, 74, 72,
+  // Bar 4 (Am7 -> Dm7 sunset breeze repose)
+  76, 0, 72, 69, 74, 0, 0, 0,
+  // Bar 5 (Bbmaj7 soaring golden-hour deck euphoria)
+  77, 0, 81, 79, 77, 0, 74, 77,
+  // Bar 6 (Am7 -> Dm7)
+  79, 0, 76, 72, 74, 0, 69, 72,
+  // Bar 7 (Gm7 -> C9sus4 classic yacht-rock lift)
+  74, 0, 77, 79, 77, 0, 74, 72,
+  // Bar 8 (Fmaj7 -> C13 cheeky IPO toast turnaround)
+  72, 74, 77, 76, 79, 0, 76, 0,
+];
+
+const YACHT_MELODY_PANIC: readonly number[] = [
+  // Bar 1 (Dm hostile takeover siren-brass hook)
+  74, 74, 0, 77, 81, 79, 77, 74,
+  // Bar 2 (Bb -> C Wall-Street bell surge)
+  77, 0, 74, 70, 76, 0, 79, 76,
+  // Bar 3 (Dm -> F trading-floor escalation)
+  81, 81, 0, 77, 81, 84, 81, 77,
+  // Bar 4 (Gm -> A7 margin-call tension)
+  79, 77, 79, 82, 81, 0, 73, 76,
+  // Bar 5 (Dm high-stakes climax)
+  86, 86, 0, 84, 81, 77, 81, 74,
+  // Bar 6 (Gm -> C crashing red-candle dash)
+  82, 0, 79, 74, 79, 84, 79, 76,
+  // Bar 7 (Bb -> Gm shark-fin pursuit)
+  81, 77, 74, 77, 79, 82, 79, 74,
+  // Bar 8 (A -> A7 urgent closing-bell whip-back)
+  81, 0, 76, 81, 85, 81, 79, 76,
+];
+
+// Buoyant disco-funk octave bassline (F-Major / D-Minor); notes >= 48 pop brightly on the upper octave
+const YACHT_BASS_FUNK: readonly number[] = [
+  // Bar 1 (Fmaj7)
+  41, 0, 53, 41, 0, 53, 45, 48,
+  // Bar 2 (Dm9)
+  38, 0, 50, 38, 0, 50, 41, 45,
+  // Bar 3 (Gm7 -> C9)
+  43, 0, 55, 43, 36, 0, 48, 43,
+  // Bar 4 (Am7 -> Dm7)
+  45, 0, 57, 45, 38, 0, 50, 41,
+  // Bar 5 (Bbmaj7)
+  46, 0, 58, 46, 0, 58, 50, 53,
+  // Bar 6 (Am7 -> Dm7)
+  45, 0, 57, 45, 38, 0, 50, 45,
+  // Bar 7 (Gm7 -> C9sus4)
+  43, 0, 55, 43, 36, 0, 48, 50,
+  // Bar 8 (Fmaj7 -> C13)
+  41, 0, 53, 45, 36, 48, 36, 43,
+];
+
+// Lush 4-note Rhodes electric-piano voicings (Fmaj7, Dm9, Gm7, C9, Bbmaj7, C9sus4, C13)
+const YACHT_CHORDS_SUNSET: readonly (readonly [number, number, number, number])[] = [
+  [53, 57, 60, 64], [53, 57, 60, 64], // Bar 1: Fmaj7
+  [50, 53, 57, 64], [50, 53, 57, 64], // Bar 2: Dm9
+  [55, 58, 62, 65], [52, 58, 62, 67], // Bar 3: Gm7 -> C9
+  [57, 60, 64, 67], [50, 53, 57, 60], // Bar 4: Am7 -> Dm7
+  [58, 62, 65, 69], [58, 62, 65, 69], // Bar 5: Bbmaj7
+  [57, 60, 64, 67], [50, 53, 57, 60], // Bar 6: Am7 -> Dm7
+  [55, 58, 62, 65], [53, 58, 60, 65], // Bar 7: Gm7 -> C9sus4
+  [53, 57, 60, 64], [52, 58, 62, 69], // Bar 8: Fmaj7 -> C13
+];
+
+// Urgent Wall-Street D-Minor takeover chords for Intensity 2
+const YACHT_CHORDS_PANIC: readonly (readonly [number, number, number])[] = [
+  [50, 53, 57], [50, 53, 57], // Bar 1: Dm
+  [46, 50, 53], [48, 52, 55], // Bar 2: Bb -> C
+  [50, 53, 57], [53, 57, 60], // Bar 3: Dm -> F
+  [55, 58, 62], [57, 61, 64], // Bar 4: Gm -> A
+  [50, 53, 57], [50, 53, 57], // Bar 5: Dm
+  [55, 58, 62], [48, 52, 55], // Bar 6: Gm -> C
+  [46, 50, 53], [55, 58, 62], // Bar 7: Bb -> Gm
+  [57, 61, 64], [55, 61, 64], // Bar 8: A -> A7
+];
+
+const YACHT_PANIC_BASS_ROOTS: readonly number[] = [
+  38, 38, // Bar 1: D2
+  34, 36, // Bar 2: Bb1 -> C2
+  38, 41, // Bar 3: D2 -> F2
+  43, 45, // Bar 4: G2 -> A2
+  38, 38, // Bar 5: D2
+  43, 36, // Bar 6: G2 -> C2
+  34, 43, // Bar 7: Bb1 -> G2
+  45, 45, // Bar 8: A2 -> A2
+];
+
 // Counter-arpeggio index pattern across 4 eighth-notes of a half-bar
 const ARP_PATTERN: readonly number[] = [0, 1, 2, 1];
 const FURNACE_ARP_PATTERN: readonly number[] = [0, 2, 1, 2];
 const STUDIO_TICKER_ARP_A: readonly number[] = [0, 1, 2, 1];
 const STUDIO_TICKER_ARP_B: readonly number[] = [2, 1, 0, 2];
 const COURT_ARP_PATTERN: readonly number[] = [0, 2, 1, 2];
+const YACHT_TRADING_ARP_A: readonly number[] = [0, 1, 2, 1];
+const YACHT_TRADING_ARP_B: readonly number[] = [2, 0, 1, 2];
 
 const MASTER_LEVEL = 0.88;
 const SFX_LEVEL = 0.94;
@@ -492,7 +594,9 @@ class SoundEngine {
             ? 'studio'
             : theme === 'court'
               ? 'court'
-              : 'meadow';
+              : theme === 'yacht'
+                ? 'yacht'
+                : 'meadow';
     if (this._stageTheme === normalized) return;
     this._stageTheme = normalized;
     // Start the new day's musical theme cleanly on Bar 1 Beat 1
@@ -1040,7 +1144,7 @@ class SoundEngine {
   }
 
   // =========================================================================
-  // Adaptive 5-Day Procedural BGM Scheduler (lookahead Web Audio clock)
+  // Adaptive 6-Day Procedural BGM Scheduler (lookahead Web Audio clock)
   // =========================================================================
 
   private startBgmScheduler(ctx: AudioContext): void {
@@ -1078,6 +1182,11 @@ class SoundEngine {
     if (this._stageTheme === 'court') {
       // Day 5: Suspenseful courtroom harpsichord inquiry -> Grand Verdict Showdown!
       const bpm = i === 2 ? 144 : i === 1 ? 124 : 106;
+      return 60 / bpm / 2;
+    }
+    if (this._stageTheme === 'yacht') {
+      // Day 6: Lush Sunset Yacht-Rock Synth-Funk -> Hostile Takeover Yacht Panic!
+      const bpm = i === 2 ? 148 : i === 1 ? 124 : 114;
       return 60 / bpm / 2;
     }
     // Day 1 (meadow): Sunny cheeky medieval-comedy march -> urgent D-Minor battle
@@ -1120,6 +1229,9 @@ class SoundEngine {
         break;
       case 'court':
         this.scheduleCourtStep(ctx, step, time, stepDur);
+        break;
+      case 'yacht':
+        this.scheduleYachtStep(ctx, step, time, stepDur);
         break;
       case 'meadow':
       default:
@@ -3210,6 +3322,535 @@ class SoundEngine {
     }
   }
 
+  // --- DAY 6: YACHT (Sunset Yacht-Rock Synth-Funk in F-Maj/Dm -> Hostile Takeover Yacht Panic!) ---
+  private scheduleYachtStep(ctx: AudioContext, step: number, time: number, stepDur: number): void {
+    const intensity = this.bgmIntensity;
+    const halfBar = Math.floor(step / 4) % 16;
+    const inHalfBar = step % 4;
+    const inBar = step % 8;
+
+    if (intensity < 2) {
+      // =====================================================================
+      // PREP / GROOVE (114 / 124 BPM): Lush Sunset Yacht-Rock Synth-Funk
+      // =====================================================================
+      const chord = YACHT_CHORDS_SUNSET[halfBar];
+      const swingOffset = inBar % 2 === 1 ? stepDur * 0.09 : 0;
+      const grooveTime = time + swingOffset;
+
+      // 1. Glossy Rhodes Electric-Piano Chord Stabs (silky warm bell-tine shimmer!)
+      const isEpStab =
+        intensity === 0
+          ? inBar === 0 || inBar === 3 || inBar === 6
+          : inBar === 0 || inBar === 2 || inBar === 5 || inBar === 7;
+      if (isEpStab) {
+        const stabDur =
+          inBar === 0
+            ? stepDur * (intensity === 0 ? 2.25 : 1.5)
+            : inBar === 3 || inBar === 5
+              ? stepDur * 1.15
+              : stepDur * 0.72;
+        for (let idx = 0; idx < chord.length; idx++) {
+          const noteHz = midiToHz(chord[idx]);
+          // Warm Rhodes fundamental tine
+          this.playTone(
+            {
+              freq: noteHz,
+              duration: stabDur,
+              type: 'triangle',
+              gain: idx === 0 ? 0.056 : 0.046,
+              attack: 0.005,
+              detune: idx % 2 === 0 ? 4 : -4,
+              filterFreq: intensity === 1 ? 2600 : 2150,
+              endFilterFreq: 860,
+              vibratoHz: 4.8,
+              vibratoDepth: 2.6,
+              dest: 'bgm',
+            },
+            ctx,
+            grooveTime
+          );
+          // Glossy bell-tine attack glint (3x overtone shimmer on upper notes)
+          if (idx >= 2) {
+            this.playTone(
+              {
+                freq: noteHz * 2,
+                duration: Math.min(stabDur * 0.45, 0.16),
+                type: 'sine',
+                gain: intensity === 1 ? 0.02 : 0.016,
+                attack: 0.002,
+                dest: 'bgm',
+              },
+              ctx,
+              grooveTime
+            );
+          }
+        }
+      }
+
+      // 2. Warm Buoyant Disco-Funk Octave Bassline
+      const bassMidi = YACHT_BASS_FUNK[step];
+      if (bassMidi > 0) {
+        const bassHz = midiToHz(bassMidi);
+        const isHighOctave = bassMidi >= 48;
+        this.playTone(
+          {
+            freq: bassHz,
+            duration: stepDur * (isHighOctave ? 0.62 : 0.92),
+            type: intensity === 1 ? 'sawtooth' : 'triangle',
+            gain: isHighOctave ? 0.115 : intensity === 1 ? 0.135 : 0.165,
+            attack: 0.004,
+            filterFreq: isHighOctave ? 1650 : intensity === 1 ? 940 : 680,
+            endFilterFreq: isHighOctave ? 480 : 240,
+            q: isHighOctave ? 2.4 : 1.5,
+            dest: 'bgm',
+          },
+          ctx,
+          grooveTime
+        );
+        // Warm sub-sine disco body under low roots
+        if (!isHighOctave) {
+          this.playTone(
+            {
+              freq: bassHz,
+              duration: stepDur * 1.05,
+              type: 'sine',
+              gain: 0.125,
+              attack: 0.006,
+              dest: 'bgm',
+            },
+            ctx,
+            grooveTime
+          );
+        }
+      }
+
+      // 3. Bright Tropical Synth Lead (glossy sunset marimba-synth -> breezy synth-brass pop!)
+      const melMidi = YACHT_MELODY_SUNSET[step];
+      if (melMidi > 0) {
+        const hz = midiToHz(melMidi);
+        const nextStep = YACHT_MELODY_SUNSET[(step + 1) % 64];
+        const noteLen = nextStep === 0 ? stepDur * 1.75 : stepDur * 0.88;
+
+        if (intensity === 0) {
+          // Breezy glossy tropical synth lead + delicate bell-marimba transient
+          this.playTone(
+            {
+              freq: hz,
+              duration: noteLen,
+              type: 'triangle',
+              gain: 0.12,
+              attack: 0.012,
+              detune: 3,
+              filterFreq: 2800,
+              endFilterFreq: 1180,
+              vibratoHz: 5.2,
+              vibratoDepth: 3.4,
+              vibratoDelay: 0.05,
+              dest: 'bgm',
+            },
+            ctx,
+            grooveTime
+          );
+          this.playTone(
+            {
+              freq: hz * 2,
+              duration: noteLen * 0.42,
+              type: 'sine',
+              gain: 0.036,
+              attack: 0.004,
+              dest: 'bgm',
+            },
+            ctx,
+            grooveTime
+          );
+        } else {
+          // Intensity 1: Glossy sunset synth-funk poly-lead with lush filter bloom!
+          this.playTone(
+            {
+              freq: hz,
+              duration: noteLen,
+              type: 'sawtooth',
+              gain: 0.082,
+              attack: 0.008,
+              detune: 5,
+              filterFreq: 860,
+              peakFilterFreq: 2950,
+              endFilterFreq: 1220,
+              q: 1.8,
+              vibratoHz: 5.6,
+              vibratoDepth: 3.8,
+              vibratoDelay: 0.05,
+              dest: 'bgm',
+            },
+            ctx,
+            grooveTime
+          );
+          this.playTone(
+            {
+              freq: hz,
+              duration: noteLen * 0.96,
+              type: 'triangle',
+              gain: 0.095,
+              attack: 0.006,
+              detune: -5,
+              dest: 'bgm',
+            },
+            ctx,
+            grooveTime
+          );
+          this.playTone(
+            {
+              freq: hz * 2,
+              duration: noteLen * 0.36,
+              type: 'sine',
+              gain: 0.028,
+              attack: 0.003,
+              dest: 'bgm',
+            },
+            ctx,
+            grooveTime
+          );
+        }
+      }
+
+      // 4. Breezy Tropical Shaker / Conga Groove & Disco-Yacht Kit
+      // Continuous breezy shaker cabasa pulse (accented push-pull)
+      this.playNoise(
+        {
+          duration: inBar % 2 === 1 ? 0.044 : 0.024,
+          gain: inBar % 2 === 1 ? (intensity === 1 ? 0.042 : 0.034) : intensity === 1 ? 0.026 : 0.02,
+          attack: 0.004,
+          filterFreq: 6800,
+          filterType: 'highpass',
+          dest: 'bgm',
+        },
+        ctx,
+        grooveTime
+      );
+      // Extra 16th-note breezy shaker shimmer at Intensity 1
+      if (intensity === 1 && inBar % 2 === 0) {
+        this.playNoise(
+          {
+            duration: 0.02,
+            gain: 0.02,
+            attack: 0.002,
+            filterFreq: 7600,
+            filterType: 'highpass',
+            dest: 'bgm',
+          },
+          ctx,
+          time + stepDur * 0.5
+        );
+      }
+
+      // Tuned tropical congas (high slap on 3 & 7, warm open low tumbao on 6)
+      if (inBar === 3 || inBar === 7) {
+        this.playTone(
+          {
+            freq: inBar === 3 ? 395 : 445,
+            endFreq: inBar === 3 ? 255 : 295,
+            duration: 0.072,
+            type: 'triangle',
+            gain: intensity === 1 ? 0.09 : 0.078,
+            attack: 0.003,
+            filterFreq: 1250,
+            dest: 'bgm',
+          },
+          ctx,
+          grooveTime
+        );
+        this.playNoise(
+          {
+            duration: 0.022,
+            gain: 0.042,
+            attack: 0.002,
+            filterFreq: 2100,
+            filterType: 'bandpass',
+            q: 2.2,
+            dest: 'bgm',
+          },
+          ctx,
+          grooveTime
+        );
+      } else if (inBar === 6) {
+        this.playTone(
+          {
+            freq: 255,
+            endFreq: 178,
+            duration: 0.11,
+            type: 'sine',
+            gain: intensity === 1 ? 0.1 : 0.088,
+            attack: 0.004,
+            dest: 'bgm',
+          },
+          ctx,
+          grooveTime
+        );
+      }
+
+      // Warm disco-yacht kick (2-beat chill at Int 0, buoyant 4-on-the-floor at Int 1)
+      if (intensity === 0 ? inBar === 0 || inBar === 4 : inBar % 2 === 0) {
+        this.playTone(
+          {
+            freq: intensity === 1 ? 124 : 108,
+            endFreq: 45,
+            duration: 0.11,
+            type: 'sine',
+            gain: intensity === 1 ? 0.185 : 0.145,
+            attack: 0.003,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+
+      // Crisp yacht-party disco clap / snare on 2 & 6 at Intensity 1
+      if (intensity === 1 && (inBar === 2 || inBar === 6)) {
+        this.playNoise(
+          {
+            duration: 0.078,
+            gain: 0.086,
+            attack: 0.002,
+            filterFreq: 2450,
+            endFilterFreq: 1100,
+            filterType: 'bandpass',
+            q: 1.4,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      return;
+    }
+
+    // =========================================================================
+    // INTENSE / BATTLE (148 BPM): HOSTILE TAKEOVER YACHT PANIC! (D-Minor)
+    // =========================================================================
+    const chord = YACHT_CHORDS_PANIC[halfBar];
+    const rootMidi = YACHT_PANIC_BASS_ROOTS[halfBar];
+
+    // 1. Driving Octave Synth-Bass (relentless Wall-Street takeover pump!)
+    const bassMidi = inBar % 2 === 0 ? rootMidi : inBar === 7 ? rootMidi + 7 : rootMidi + 12;
+    const bassHz = midiToHz(bassMidi);
+    this.playTone(
+      {
+        freq: bassHz,
+        duration: stepDur * 0.72,
+        type: 'sawtooth',
+        gain: inBar % 2 === 0 ? 0.145 : 0.11,
+        attack: 0.003,
+        filterFreq: inBar % 2 === 0 ? 1120 : 1580,
+        endFilterFreq: 280,
+        q: 2.5,
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+    if (inBar % 2 === 0) {
+      this.playTone(
+        {
+          freq: bassHz,
+          duration: stepDur * 0.95,
+          type: 'sine',
+          gain: 0.14,
+          attack: 0.004,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+
+    // 2. Urgent Wall-Street Trading-Floor 16th-Note Arpeggios!
+    const arpA = midiToHz(chord[YACHT_TRADING_ARP_A[inHalfBar]] + 12);
+    const arpB = midiToHz(chord[YACHT_TRADING_ARP_B[inHalfBar]] + 12);
+    this.playTone(
+      {
+        freq: arpA,
+        duration: stepDur * 0.44,
+        type: 'triangle',
+        gain: 0.068,
+        attack: 0.002,
+        filterFreq: 3600,
+        endFilterFreq: 1450,
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+    this.playTone(
+      {
+        freq: arpB,
+        duration: stepDur * 0.42,
+        type: 'square',
+        gain: 0.036,
+        attack: 0.002,
+        filterFreq: 2700,
+        endFilterFreq: 1150,
+        dest: 'bgm',
+      },
+      ctx,
+      time + stepDur * 0.5
+    );
+
+    // Wall-Street trading-floor opening-bell / ticker double-ping every 2 bars
+    if (step % 16 === 0) {
+      this.playTone(
+        { freq: 1760.0, duration: 0.048, type: 'sine', gain: 0.042, attack: 0.002, dest: 'bgm' },
+        ctx,
+        time
+      );
+      this.playTone(
+        { freq: 2349.32, duration: 0.055, type: 'sine', gain: 0.044, attack: 0.002, dest: 'bgm' },
+        ctx,
+        time + stepDur * 0.5
+      );
+    }
+
+    // 3. Dramatic Wall-Street Brass Stabs on Syncopated Power Accents (0, 3, 6)
+    if (inBar === 0 || inBar === 3 || inBar === 6) {
+      for (let idx = 0; idx < chord.length; idx++) {
+        this.playTone(
+          {
+            freq: midiToHz(chord[idx] + 12),
+            duration: stepDur * (inBar === 0 ? 0.72 : 0.56),
+            type: 'sawtooth',
+            gain: 0.048,
+            attack: 0.005,
+            detune: idx % 2 === 0 ? 6 : -6,
+            filterFreq: 780,
+            peakFilterFreq: 3300,
+            endFilterFreq: 1100,
+            q: 1.7,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    }
+
+    // 4. Urgent Hostile-Takeover Brass-Synth Lead
+    const melMidi = YACHT_MELODY_PANIC[step];
+    if (melMidi > 0) {
+      const hz = midiToHz(melMidi);
+      const nextStep = YACHT_MELODY_PANIC[(step + 1) % 64];
+      const noteLen = nextStep === 0 ? stepDur * 1.48 : stepDur * 0.86;
+      this.playTone(
+        {
+          freq: hz,
+          duration: noteLen,
+          type: 'sawtooth',
+          gain: 0.096,
+          attack: 0.005,
+          detune: 6,
+          filterFreq: 980,
+          peakFilterFreq: 3450,
+          endFilterFreq: 1300,
+          vibratoHz: 5.8,
+          vibratoDepth: 4.0,
+          vibratoDelay: 0.05,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      this.playTone(
+        {
+          freq: hz * 0.5,
+          duration: noteLen * 0.85,
+          type: 'square',
+          gain: 0.056,
+          attack: 0.005,
+          filterFreq: 1280,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+
+    // 5. Shimmering High-Hat Sprint & Urgent Takeover Disco-Action Kit!
+    // Driving 4-on-the-floor kick
+    if (inBar % 2 === 0) {
+      this.playTone(
+        {
+          freq: inBar === 0 ? 138 : 124,
+          endFreq: 42,
+          duration: 0.11,
+          type: 'sine',
+          gain: inBar === 0 || inBar === 4 ? 0.21 : 0.175,
+          attack: 0.003,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+    // Snappy snare crack on 2 & 6
+    if (inBar === 2 || inBar === 6) {
+      this.playNoise(
+        {
+          duration: 0.092,
+          gain: 0.105,
+          attack: 0.002,
+          filterFreq: 2550,
+          endFilterFreq: 980,
+          filterType: 'bandpass',
+          q: 1.2,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+    // Relentless shimmering 16th-note high-hat sprint (with open-hat sizzle on 3 & 7!)
+    const isOpenHat = inBar === 3 || inBar === 7;
+    this.playNoise(
+      {
+        duration: isOpenHat ? 0.072 : 0.02,
+        gain: isOpenHat ? 0.052 : 0.04,
+        attack: 0.002,
+        filterFreq: isOpenHat ? 6600 : 7800,
+        filterType: 'highpass',
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+    this.playNoise(
+      {
+        duration: 0.018,
+        gain: 0.03,
+        attack: 0.002,
+        filterFreq: 8600,
+        filterType: 'highpass',
+        dest: 'bgm',
+      },
+      ctx,
+      time + stepDur * 0.5
+    );
+    // High-energy yacht-panic turnaround fill at bars 4 & 8
+    if (step === 30 || step === 31 || step === 62 || step === 63) {
+      this.playNoise(
+        {
+          duration: 0.044,
+          gain: 0.09,
+          attack: 0.002,
+          filterFreq: 2900,
+          filterType: 'bandpass',
+          q: 1.3,
+          dest: 'bgm',
+        },
+        ctx,
+        time + stepDur * 0.5
+      );
+    }
+  }
+
   // =========================================================================
   // Four Outcome Jingles (saint | spin | unhinged | defeat)
   // =========================================================================
@@ -3763,6 +4404,144 @@ class SoundEngine {
             filterFreq: 480,
           });
         }
+        break;
+      }
+
+      case 'pr_queen': {
+        // Smooth, rapid, confident alto PR-director cadence ("Relax, darling—already spun!") (~360ms)
+        const queenSyllables: readonly [number, number, number, number][] = [
+          [295, 345, 0.0, 0.054],
+          [340, 315, 0.056, 0.048],
+          [325, 392, 0.106, 0.056],
+          [380, 330, 0.164, 0.05],
+          [345, 272, 0.218, 0.078],
+        ];
+        for (const [f1, f2, d, dur] of queenSyllables) {
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: dur,
+            type: 'triangle',
+            gain: 0.115,
+            attack: 0.006,
+            hold: dur * 0.25,
+            delay: d,
+            filterFreq: 1320,
+            filterType: 'bandpass',
+            q: 1.9,
+          });
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: dur * 0.92,
+            type: 'sawtooth',
+            gain: 0.058,
+            attack: 0.006,
+            delay: d,
+            filterFreq: 1180,
+            endFilterFreq: 860,
+            filterType: 'bandpass',
+            q: 2.2,
+          });
+        }
+        // Polished red-carpet confidence sparkle at end of line
+        this.playTone({ freq: 1567.98, duration: 0.12, type: 'sine', gain: 0.055, attack: 0.003, delay: 0.285 });
+        this.playTone({ freq: 2093.0, duration: 0.1, type: 'sine', gain: 0.036, attack: 0.003, delay: 0.315 });
+        break;
+      }
+
+      case 'intern': {
+        // Fast, jittery, caffeinated high-energy squeak cadence ("YES-BOSS-ON-IT-RIGHT-NOW!!") (~340ms)
+        const internSyllables: readonly [number, number, number, boolean][] = [
+          [560, 740, 0.0, false],
+          [690, 910, 0.04, false],
+          [620, 840, 0.078, false],
+          [820, 1140, 0.116, true], // Over-caffeinated panic squeak!
+          [660, 920, 0.16, false],
+          [760, 1060, 0.198, true], // Second jittery caffeine spike!
+          [640, 520, 0.242, false],
+        ];
+        for (const [f1, f2, d, isSqueak] of internSyllables) {
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: isSqueak ? 0.044 : 0.036,
+            type: isSqueak ? 'square' : 'triangle',
+            gain: isSqueak ? 0.088 : 0.105,
+            attack: 0.002,
+            delay: d,
+            filterFreq: isSqueak ? 2550 : 1950,
+            filterType: 'bandpass',
+            q: isSqueak ? 3.5 : 2.3,
+            vibratoHz: 18,
+            vibratoDepth: 22,
+          });
+        }
+        // Tiny sloshing iced-coffee cup ice-cube clink
+        this.playTone({ freq: 3180 * j, duration: 0.032, type: 'sine', gain: 0.038, attack: 0.002, delay: 0.285 });
+        this.playTone({ freq: 4120 * j, duration: 0.026, type: 'sine', gain: 0.028, attack: 0.002, delay: 0.308 });
+        break;
+      }
+
+      case 'shark': {
+        // Low, predatory, gravelly Wall-Street growl + crisp stock-ticker clicks! (~420ms)
+        const sharkGrowls: readonly [number, number, number, number][] = [
+          [116, 138, 0.0, 0.095],
+          [132, 98, 0.105, 0.095],
+          [124, 86, 0.21, 0.135],
+        ];
+        for (const [f1, f2, d, dur] of sharkGrowls) {
+          // Gravelly predatory throat rasp
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: dur,
+            type: 'sawtooth',
+            gain: 0.135,
+            attack: 0.006,
+            hold: dur * 0.32,
+            delay: d,
+            filterFreq: 520,
+            peakFilterFreq: 860,
+            endFilterFreq: 340,
+            filterType: 'bandpass',
+            q: 2.3,
+            vibratoHz: 24,
+            vibratoDepth: 16,
+          });
+          // Deep predatory sub-growl
+          this.playTone({
+            freq: f1 * 0.85 * j,
+            endFreq: f2 * 0.82 * j,
+            duration: dur,
+            type: 'sine',
+            gain: 0.13,
+            attack: 0.006,
+            delay: d,
+          });
+        }
+        // Crisp Wall-Street mechanical stock-ticker clicks punctuating the growl
+        const tickerClicks = [0.09, 0.315, 0.355];
+        tickerClicks.forEach((d, idx) => {
+          this.playNoise({
+            duration: 0.014,
+            gain: 0.13,
+            attack: 0.002,
+            filterFreq: (3600 + idx * 350) * j,
+            filterType: 'bandpass',
+            q: 2.8,
+            delay: d,
+          });
+          this.playTone({
+            freq: (2150 + idx * 180) * j,
+            endFreq: 880,
+            duration: 0.016,
+            type: 'triangle',
+            gain: 0.075,
+            attack: 0.002,
+            delay: d,
+          });
+        });
         break;
       }
 
@@ -5010,6 +5789,434 @@ class SoundEngine {
       gain: 0.034,
       attack: 0.006,
       delay: 0.235,
+    });
+  }
+
+  /** Day 6 Champagne Cannon: Tactile hollow cork-POP transient + rising effervescent fizz & sparkling bubble chimes! */
+  champagnePop(): void {
+    if (!this.canTrigger('champagnePop', 120)) return;
+    this.duckBgm(0.42, 0.4, 0.44);
+    const j = this.jitter(0.03);
+
+    // 1. Unmistakable tactile champagne cork-POP transient (hollow neck pitch-sweep + air burst!)
+    this.playTone({
+      freq: 175 * j,
+      endFreq: 910 * j,
+      duration: 0.044,
+      type: 'sine',
+      gain: 0.27,
+      attack: 0.002,
+    });
+    this.playTone({
+      freq: 350 * j,
+      endFreq: 1460 * j,
+      duration: 0.032,
+      type: 'triangle',
+      gain: 0.15,
+      attack: 0.002,
+      delay: 0.003,
+    });
+    // Hollow wooden cork/bottle punch body
+    this.playTone({
+      freq: 215 * j,
+      endFreq: 62 * j,
+      duration: 0.068,
+      type: 'sine',
+      gain: 0.22,
+      attack: 0.002,
+    });
+    // Compressed CO2 cork-pop air snap
+    this.playNoise({
+      duration: 0.03,
+      gain: 0.23,
+      attack: 0.002,
+      filterFreq: 2950 * j,
+      endFilterFreq: 980,
+      filterType: 'bandpass',
+      q: 1.7,
+    });
+
+    // 2. Rising celebratory effervescent champagne foam fizz
+    this.playNoise({
+      duration: 0.44,
+      gain: 0.14,
+      attack: 0.022,
+      filterFreq: 3100,
+      peakFilterFreq: 6500,
+      endFilterFreq: 2500,
+      filterType: 'highpass',
+      delay: 0.034,
+    });
+    this.playNoise({
+      duration: 0.36,
+      gain: 0.082,
+      attack: 0.018,
+      filterFreq: 4600,
+      endFilterFreq: 1850,
+      filterType: 'bandpass',
+      q: 1.6,
+      delay: 0.042,
+    });
+
+    // 3. Sparkling rising bubble chimes (festive Fmaj7 champagne sparkle!)
+    const bubbles = [698.46, 880.0, 1046.5, 1318.51, 1396.91, 1760.0]; // F5 A5 C6 E6 F6 A6
+    bubbles.forEach((n, idx) => {
+      const d = 0.052 + idx * 0.046;
+      const isTop = idx >= bubbles.length - 2;
+      this.playTone({
+        freq: n * j,
+        endFreq: n * j * 1.045, // tiny upward bubble-pop pitch bend!
+        duration: isTop ? 0.24 : 0.11,
+        type: 'sine',
+        gain: isTop ? 0.105 : 0.082,
+        attack: 0.003,
+        delay: d,
+      });
+      this.playTone({
+        freq: n * 2 * j,
+        duration: isTop ? 0.18 : 0.075,
+        type: 'triangle',
+        gain: isTop ? 0.042 : 0.028,
+        attack: 0.002,
+        delay: d + 0.005,
+      });
+    });
+  }
+
+  /** PR Queen [4] PR Spin Storm: Sleek megaphone swirl + glamorous ascending shimmer chord + paparazzi shutters! */
+  spinStorm(): void {
+    if (!this.canTrigger('spinStorm', 180)) return;
+    this.duckBgm(0.32, 0.62, 0.5);
+    const j = this.jitter(0.025);
+
+    // 1. Sleek swooshing PR megaphone swirl
+    this.playNoise({
+      duration: 0.38,
+      gain: 0.185,
+      attack: 0.03,
+      filterFreq: 520,
+      peakFilterFreq: 3900,
+      endFilterFreq: 960,
+      filterType: 'bandpass',
+      q: 2.9,
+    });
+    this.playTone({
+      freq: 480 * j,
+      endFreq: 1220 * j,
+      duration: 0.28,
+      type: 'sawtooth',
+      gain: 0.105,
+      attack: 0.015,
+      filterFreq: 1650,
+      filterType: 'bandpass',
+      q: 2.6,
+      vibratoHz: 14,
+      vibratoDepth: 48,
+    });
+    this.playTone({
+      freq: 640 * j,
+      endFreq: 1520 * j,
+      duration: 0.25,
+      type: 'triangle',
+      gain: 0.078,
+      attack: 0.015,
+      delay: 0.02,
+      vibratoHz: 14,
+      vibratoDepth: 40,
+    });
+
+    // 2. Glamorous ascending red-carpet shimmer chord (D5 -> F#5 -> A5 -> C#6 -> E6 -> A6)
+    const glamChord = [587.33, 739.99, 880.0, 1108.73, 1318.51, 1760.0];
+    glamChord.forEach((n, idx) => {
+      const d = 0.095 + idx * 0.038;
+      const isTop = idx >= glamChord.length - 2;
+      this.playTone({
+        freq: n * j,
+        endFreq: n * j * 1.005,
+        duration: isTop ? 0.44 : 0.24,
+        type: 'triangle',
+        gain: isTop ? 0.12 : 0.092,
+        attack: 0.005,
+        delay: d,
+        filterFreq: 4600,
+        vibratoHz: isTop ? 6.8 : 0,
+        vibratoDepth: isTop ? 5.5 : 0,
+      });
+      this.playTone({
+        freq: n * 2 * j,
+        duration: isTop ? 0.32 : 0.14,
+        type: 'sine',
+        gain: isTop ? 0.05 : 0.032,
+        attack: 0.004,
+        delay: d + 0.006,
+      });
+    });
+
+    // 3. Staggered red-carpet paparazzi camera shutters!
+    this.playCameraShutter(0.14);
+    this.playCameraShutter(0.285);
+    this.playCameraShutter(0.415);
+  }
+
+  /** Caffeine Intern [4] Take The Blame!: Frantic espresso steam hiss + heroic brass fanfare-meets-cup-clatter + shield thud! */
+  internBlame(): void {
+    if (!this.canTrigger('internBlame', 180)) return;
+    this.duckBgm(0.32, 0.68, 0.52);
+    const j = this.jitter(0.03);
+
+    // 1. Frantic espresso-shot steam wand hiss ("PSSSSSHHH!")
+    this.playNoise({
+      duration: 0.22,
+      gain: 0.165,
+      attack: 0.012,
+      filterFreq: 3700,
+      peakFilterFreq: 6600,
+      endFilterFreq: 2400,
+      filterType: 'highpass',
+    });
+    this.playNoise({
+      duration: 0.19,
+      gain: 0.095,
+      attack: 0.015,
+      filterFreq: 2300,
+      peakFilterFreq: 3500,
+      endFilterFreq: 1800,
+      filterType: 'bandpass',
+      q: 4.2,
+    });
+
+    // 2. Booming heroic scapegoat shield thud ("I'LL TAKE THE FALL!")
+    this.playTone({
+      freq: 168 * j,
+      endFreq: 38 * j,
+      duration: 0.28,
+      type: 'sine',
+      gain: 0.29,
+      attack: 0.002,
+      delay: 0.135,
+    });
+    this.playTone({
+      freq: 315 * j,
+      endFreq: 84 * j,
+      duration: 0.095,
+      type: 'triangle',
+      gain: 0.18,
+      attack: 0.002,
+      delay: 0.135,
+    });
+    // Metallic coffee-tray shield clang resonance
+    const trayRings: readonly [number, number, number][] = [
+      [518, 0.22, 0.085],
+      [882, 0.18, 0.068],
+      [1420, 0.14, 0.048],
+    ];
+    for (const [f, dur, g] of trayRings) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 0.988,
+        duration: dur,
+        type: 'triangle',
+        gain: g,
+        attack: 0.002,
+        delay: 0.138,
+      });
+    }
+
+    // 3. Comical heroic brass fanfare (F4 -> A4 -> C5 -> F5!)
+    const heroBrass: readonly [number, number, number][] = [
+      [349.23, 0.18, 0.095],
+      [440.0, 0.275, 0.095],
+      [523.25, 0.37, 0.105],
+      [698.46, 0.48, 0.34],
+    ];
+    heroBrass.forEach(([f, d, dur], idx) => {
+      const isLast = idx === heroBrass.length - 1;
+      this.playTone({
+        freq: f * j,
+        endFreq: isLast ? f * j * 1.008 : f * j,
+        duration: dur,
+        type: 'sawtooth',
+        gain: isLast ? 0.125 : 0.105,
+        attack: 0.008,
+        hold: isLast ? 0.14 : 0.03,
+        delay: d,
+        detune: 5,
+        filterFreq: 760,
+        peakFilterFreq: 2700,
+        endFilterFreq: 1150,
+        vibratoHz: isLast ? 7.2 : 0,
+        vibratoDepth: isLast ? 7.5 : 0,
+      });
+      this.playTone({
+        freq: f * j,
+        duration: dur,
+        type: 'triangle',
+        gain: 0.088,
+        attack: 0.007,
+        delay: d,
+        detune: -5,
+      });
+    });
+
+    // 4. Comical ceramic coffee-cup & saucer clatter tumbling right alongside the fanfare!
+    const clatters: readonly [number, number, number][] = [
+      [2460, 3920, 0.175],
+      [2890, 4560, 0.238],
+      [2210, 3580, 0.31],
+      [3140, 4840, 0.388],
+    ];
+    for (const [c1, c2, d] of clatters) {
+      this.playTone({
+        freq: c1 * j,
+        endFreq: c1 * j * 0.99,
+        duration: 0.052,
+        type: 'sine',
+        gain: 0.075,
+        attack: 0.002,
+        delay: d,
+      });
+      this.playTone({
+        freq: c2 * j,
+        duration: 0.038,
+        type: 'triangle',
+        gain: 0.048,
+        attack: 0.002,
+        delay: d + 0.003,
+      });
+      this.playNoise({
+        duration: 0.018,
+        gain: 0.085,
+        attack: 0.002,
+        filterFreq: 3400,
+        filterType: 'bandpass',
+        q: 2.5,
+        delay: d,
+      });
+    }
+  }
+
+  /** Short-Seller Shark Cash-Drain Laser: Menacing Wall-Street stock-ticker alarm buzz + descending red-candle laser zzzap! */
+  shortCrash(): void {
+    if (!this.canTrigger('shortCrash', 120)) return;
+    this.duckBgm(0.42, 0.44, 0.4);
+    const j = this.jitter(0.025);
+
+    // 1. Menacing Wall-Street stock-ticker alarm buzzes (3 sharp trading-floor warning ticks)
+    const tickerAlarms: readonly [number, number][] = [
+      [920, 0.0],
+      [855, 0.068],
+      [785, 0.136],
+    ];
+    for (const [f, d] of tickerAlarms) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 0.96,
+        duration: 0.052,
+        type: 'square',
+        gain: 0.095,
+        attack: 0.002,
+        delay: d,
+        filterFreq: 1750,
+        filterType: 'bandpass',
+        q: 2.6,
+      });
+      this.playNoise({
+        duration: 0.015,
+        gain: 0.125,
+        attack: 0.002,
+        filterFreq: 4500,
+        filterType: 'highpass',
+        delay: d,
+      });
+    }
+
+    // 2. Descending red-candle market-crash laser ZZZAP!
+    this.playTone({
+      freq: 1620 * j,
+      endFreq: 112 * j,
+      duration: 0.35,
+      type: 'sawtooth',
+      gain: 0.165,
+      attack: 0.004,
+      delay: 0.16,
+      filterFreq: 3600,
+      endFilterFreq: 360,
+      q: 3.4,
+      vibratoHz: 34,
+      vibratoDepth: 68,
+    });
+    this.playTone({
+      freq: 810 * j,
+      endFreq: 76 * j,
+      duration: 0.32,
+      type: 'square',
+      gain: 0.105,
+      attack: 0.004,
+      delay: 0.165,
+      filterFreq: 2200,
+      endFilterFreq: 260,
+      vibratoHz: 26,
+      vibratoDepth: 42,
+    });
+    // Sub-bass cash-drain market crash thud + electric laser static crackle
+    this.playTone({
+      freq: 192 * j,
+      endFreq: 44 * j,
+      duration: 0.26,
+      type: 'sine',
+      gain: 0.21,
+      attack: 0.004,
+      delay: 0.18,
+    });
+    this.playNoise({
+      duration: 0.28,
+      gain: 0.125,
+      attack: 0.005,
+      filterFreq: 3500,
+      endFilterFreq: 680,
+      filterType: 'bandpass',
+      q: 2.0,
+      delay: 0.16,
+    });
+  }
+
+  /** Tower Synergy Combo: Tiny, crisp, gentle electric harmonic sparkle chime (never noisy under rapid combat!) */
+  synergyCombo(): void {
+    if (!this.canTrigger('synergyCombo', 110)) return;
+    const j = this.jitter(0.025);
+    // Delicate electric micro-spark tick
+    this.playNoise({
+      duration: 0.012,
+      gain: 0.022,
+      attack: 0.002,
+      filterFreq: 6400,
+      filterType: 'highpass',
+    });
+    // Tiny ultra-crisp ascending electric harmonic fifth chime (E6 -> B6)
+    this.playTone({
+      freq: 1318.51 * j,
+      endFreq: 1340 * j,
+      duration: 0.062,
+      type: 'sine',
+      gain: 0.056,
+      attack: 0.002,
+    });
+    this.playTone({
+      freq: 1975.53 * j,
+      endFreq: 2010 * j,
+      duration: 0.105,
+      type: 'sine',
+      gain: 0.062,
+      attack: 0.002,
+      delay: 0.032,
+    });
+    this.playTone({
+      freq: 2637.02 * j,
+      duration: 0.075,
+      type: 'triangle',
+      gain: 0.024,
+      attack: 0.002,
+      delay: 0.036,
     });
   }
 
