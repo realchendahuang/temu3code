@@ -1,8 +1,8 @@
-// Pure procedural Web Audio API comedy sound effects, character voices & 7-day adaptive BGM
+// Pure procedural Web Audio API comedy sound effects, character voices & 8-day adaptive BGM
 // Zero external audio files, 100% CC0; master DynamicsCompressor bus prevents clipping under heavy combat.
 
 export type BgmIntensity = 0 | 1 | 2;
-export type StageBgmTheme = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht' | 'moon';
+export type StageBgmTheme = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht' | 'moon' | 'meta';
 export type EndingJingleKind = 'saint' | 'spin' | 'unhinged' | 'defeat';
 export type VoiceSpeaker =
   | 'theo_rage'
@@ -18,7 +18,8 @@ export type VoiceSpeaker =
   | 'intern'
   | 'shark'
   | 'ai_bot'
-  | 'orbital';
+  | 'orbital'
+  | 'algo';
 
 interface ToneOptions {
   freq: number;
@@ -36,6 +37,7 @@ interface ToneOptions {
   filterType?: BiquadFilterType;
   q?: number;
   detune?: number;
+  pan?: number;
   dest?: 'sfx' | 'bgm';
   vibratoHz?: number;
   vibratoDepth?: number;
@@ -50,6 +52,7 @@ interface NoiseOptions {
   endFilterFreq?: number;
   filterType?: BiquadFilterType;
   q?: number;
+  pan?: number;
   delay?: number;
   attack?: number;
   dest?: 'sfx' | 'bgm';
@@ -560,6 +563,103 @@ const MOON_FINALE_BASS_ROOTS: readonly number[] = [
   41, 43, // Bar 8: F2 -> G2
 ];
 
+// ============================================================================
+// DAY 8 — META ("Neon VR Metaverse Sanctuary"): Vaporwave Glitch-Electro (F#m / A-Maj) -> Cyber-Matrix Overdrive!
+// ============================================================================
+
+const META_MELODY_VAPOR: readonly number[] = [
+  // Bar 1 (F#m9 dreamy neon vaporwave hook)
+  73, 0, 76, 78, 80, 0, 78, 73,
+  // Bar 2 (Dmaj7 slick VHS lounge echo)
+  78, 0, 73, 69, 73, 0, 69, 0,
+  // Bar 3 (Amaj7 -> Eadd9 luminous VR skyline)
+  76, 0, 80, 81, 80, 0, 76, 71,
+  // Bar 4 (Bm9 -> C#m7 floating digital suspension)
+  73, 0, 71, 69, 68, 0, 0, 0,
+  // Bar 5 (F#m9 -> A/E holographic spire ascent)
+  78, 0, 80, 81, 85, 0, 81, 80,
+  // Bar 6 (Dmaj9 -> E6)
+  78, 0, 76, 73, 76, 0, 80, 76,
+  // Bar 7 (Bm7 -> Dmaj7 crystalline prism cascade)
+  74, 0, 78, 81, 78, 0, 73, 69,
+  // Bar 8 (C#m7 -> C#7sus4 glitch-electro turnaround)
+  76, 0, 73, 71, 73, 0, 68, 0,
+];
+
+const META_MELODY_OVERDRIVE: readonly number[] = [
+  // Bar 1 (F#m blazing Final Boss cyberpunk anthem!)
+  78, 78, 0, 81, 85, 0, 81, 78,
+  // Bar 2 (D -> E soaring matrix overdrive surge)
+  86, 0, 85, 81, 83, 0, 80, 76,
+  // Bar 3 (A -> E/G# electric skyline climax)
+  85, 85, 0, 81, 88, 0, 83, 80,
+  // Bar 4 (Bm -> C# dramatic harmonic-minor voltage spike)
+  86, 85, 83, 81, 80, 0, 77, 80,
+  // Bar 5 (F#m -> A ultimate neon apex!)
+  90, 90, 0, 85, 88, 0, 85, 81,
+  // Bar 6 (D -> E rave-orchestral power climb)
+  86, 0, 81, 86, 88, 0, 83, 80,
+  // Bar 7 (Bm -> D blinding laser-sweep cascade!)
+  83, 85, 86, 90, 86, 85, 81, 78,
+  // Bar 8 (C# -> C#7 relentless final-boss turnaround!)
+  80, 80, 85, 80, 89, 85, 83, 80,
+];
+
+// Rubbery syncopated acid-funk synth bassline (F#m / A-Maj); notes >= 48 pop with high-Q resonant squelch!
+const META_BASS_ACID: readonly number[] = [
+  // Bar 1 (F#m9)
+  42, 0, 54, 42, 0, 45, 49, 54,
+  // Bar 2 (Dmaj7)
+  38, 0, 50, 38, 0, 45, 49, 45,
+  // Bar 3 (Amaj7 -> Eadd9)
+  45, 0, 57, 45, 40, 0, 52, 47,
+  // Bar 4 (Bm9 -> C#m7)
+  35, 0, 47, 42, 37, 0, 49, 44,
+  // Bar 5 (F#m9 -> A/E)
+  42, 0, 54, 42, 40, 0, 52, 45,
+  // Bar 6 (Dmaj9 -> E6)
+  38, 0, 50, 45, 40, 0, 52, 47,
+  // Bar 7 (Bm7 -> Dmaj7)
+  35, 0, 47, 42, 38, 0, 50, 45,
+  // Bar 8 (C#m7 -> C#7sus4)
+  37, 0, 49, 44, 37, 49, 44, 40,
+];
+
+// Lush 4-note Vaporwave poly-synth chorus voicings (F#m9, Dmaj7, Amaj7, Eadd9, Bm9, C#m7, Dmaj9, E6, C#7sus4)
+const META_CHORDS_VAPOR: readonly (readonly [number, number, number, number])[] = [
+  [54, 57, 61, 68], [54, 57, 61, 68], // Bar 1: F#m9
+  [50, 54, 57, 61], [50, 54, 57, 61], // Bar 2: Dmaj7
+  [57, 61, 64, 68], [52, 56, 59, 66], // Bar 3: Amaj7 -> Eadd9
+  [47, 50, 54, 61], [49, 52, 56, 59], // Bar 4: Bm9 -> C#m7
+  [54, 57, 61, 68], [52, 57, 61, 64], // Bar 5: F#m9 -> A/E
+  [50, 54, 61, 64], [52, 56, 59, 61], // Bar 6: Dmaj9 -> E6
+  [47, 50, 54, 57], [50, 54, 57, 61], // Bar 7: Bm7 -> Dmaj7
+  [49, 52, 56, 59], [49, 54, 56, 59], // Bar 8: C#m7 -> C#7sus4
+];
+
+// Epic soaring Final Boss Cyber-Matrix Overdrive triads (F#-Minor harmonic progression)
+const META_CHORDS_OVERDRIVE: readonly (readonly [number, number, number])[] = [
+  [54, 57, 61], [54, 57, 61], // Bar 1: F#m
+  [50, 54, 57], [52, 56, 59], // Bar 2: D -> E
+  [57, 61, 64], [56, 59, 64], // Bar 3: A -> E/G#
+  [47, 50, 54], [49, 53, 56], // Bar 4: Bm -> C#
+  [54, 57, 61], [57, 61, 64], // Bar 5: F#m -> A
+  [50, 54, 57], [52, 56, 59], // Bar 6: D -> E
+  [47, 50, 54], [50, 54, 57], // Bar 7: Bm -> D
+  [49, 53, 56], [49, 53, 59], // Bar 8: C# -> C#7
+];
+
+const META_OVERDRIVE_BASS_ROOTS: readonly number[] = [
+  42, 42, // Bar 1: F#2
+  38, 40, // Bar 2: D2 -> E2
+  45, 44, // Bar 3: A2 -> G#2
+  35, 37, // Bar 4: B1 -> C#2
+  42, 45, // Bar 5: F#2 -> A2
+  38, 40, // Bar 6: D2 -> E2
+  35, 38, // Bar 7: B1 -> D2
+  37, 37, // Bar 8: C#2 -> C#2
+];
+
 // Counter-arpeggio index pattern across 4 eighth-notes of a half-bar
 const ARP_PATTERN: readonly number[] = [0, 1, 2, 1];
 const FURNACE_ARP_PATTERN: readonly number[] = [0, 2, 1, 2];
@@ -570,6 +670,9 @@ const YACHT_TRADING_ARP_A: readonly number[] = [0, 1, 2, 1];
 const YACHT_TRADING_ARP_B: readonly number[] = [2, 0, 1, 2];
 const MOON_STARFIGHTER_ARP_A: readonly number[] = [0, 1, 2, 1];
 const MOON_STARFIGHTER_ARP_B: readonly number[] = [2, 0, 1, 2];
+const META_CRYSTAL_ARP: readonly number[] = [0, 2, 3, 1];
+const META_MATRIX_ARP_A: readonly number[] = [0, 1, 2, 1];
+const META_MATRIX_ARP_B: readonly number[] = [2, 1, 0, 2];
 
 const MASTER_LEVEL = 0.88;
 const SFX_LEVEL = 0.94;
@@ -699,7 +802,9 @@ class SoundEngine {
                 ? 'yacht'
                 : theme === 'moon'
                   ? 'moon'
-                  : 'meadow';
+                  : theme === 'meta'
+                    ? 'meta'
+                    : 'meadow';
     if (this._stageTheme === normalized) return;
     this._stageTheme = normalized;
     // Start the new day's musical theme cleanly on Bar 1 Beat 1
@@ -924,6 +1029,14 @@ class SoundEngine {
     }
     gain.gain.exponentialRampToValueAtTime(0.0001, Math.max(decayStart + 0.004, endTime));
 
+    let outputNode: AudioNode = target;
+    if (opts.pan && Math.abs(opts.pan) > 0.001 && typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-1, Math.min(1, opts.pan)), start);
+      panner.connect(target);
+      outputNode = panner;
+    }
+
     if (opts.filterFreq) {
       const filter = ctx.createBiquadFilter();
       filter.type = opts.filterType ?? 'lowpass';
@@ -944,9 +1057,9 @@ class SoundEngine {
       if (opts.q) {
         filter.Q.setValueAtTime(opts.q, start);
       }
-      osc.connect(filter).connect(gain).connect(target);
+      osc.connect(filter).connect(gain).connect(outputNode);
     } else {
-      osc.connect(gain).connect(target);
+      osc.connect(gain).connect(outputNode);
     }
 
     osc.start(start);
@@ -997,7 +1110,13 @@ class SoundEngine {
     gain.gain.linearRampToValueAtTime(gainPeak, start + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, endTime);
 
-    src.connect(filter).connect(gain).connect(target);
+    if (opts.pan && Math.abs(opts.pan) > 0.001 && typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-1, Math.min(1, opts.pan)), start);
+      src.connect(filter).connect(gain).connect(panner).connect(target);
+    } else {
+      src.connect(filter).connect(gain).connect(target);
+    }
     const offset = Math.random() * 1.1;
     src.start(start, offset, duration + 0.025);
   }
@@ -1247,7 +1366,7 @@ class SoundEngine {
   }
 
   // =========================================================================
-  // Adaptive 7-Day Procedural BGM Scheduler (lookahead Web Audio clock)
+  // Adaptive 8-Day Procedural BGM Scheduler (lookahead Web Audio clock)
   // =========================================================================
 
   private startBgmScheduler(ctx: AudioContext): void {
@@ -1297,6 +1416,11 @@ class SoundEngine {
       const bpm = i === 2 ? 150 : i === 1 ? 122 : 110;
       return 60 / bpm / 2;
     }
+    if (this._stageTheme === 'meta') {
+      // Day 8: Vaporwave Glitch-Electro (116/128 BPM) -> Final Boss Cyber-Matrix Overdrive (154 BPM)!
+      const bpm = i === 2 ? 154 : i === 1 ? 128 : 116;
+      return 60 / bpm / 2;
+    }
     // Day 1 (meadow): Sunny cheeky medieval-comedy march -> urgent D-Minor battle
     const bpm = i === 2 ? 146 : i === 1 ? 130 : 114;
     return 60 / bpm / 2;
@@ -1343,6 +1467,9 @@ class SoundEngine {
         break;
       case 'moon':
         this.scheduleMoonStep(ctx, step, time, stepDur);
+        break;
+      case 'meta':
+        this.scheduleMetaStep(ctx, step, time, stepDur);
         break;
       case 'meadow':
       default:
@@ -4587,6 +4714,691 @@ class SoundEngine {
     }
   }
 
+  // --- DAY 8: META (Neon VR Metaverse Sanctuary: Vaporwave Glitch-Electro F#m/A -> Cyber-Matrix Overdrive!) ---
+  private scheduleMetaStep(ctx: AudioContext, step: number, time: number, stepDur: number): void {
+    const intensity = this.bgmIntensity;
+    const halfBar = Math.floor(step / 4) % 16;
+    const inHalfBar = step % 4;
+    const inBar = step % 8;
+    const barIdx = Math.floor(step / 8) % 8;
+
+    if (intensity < 2) {
+      // =====================================================================
+      // PREP / IDLE (116 / 128 BPM): Dreamy Slick Vaporwave Glitch-Electro (F#m / A-Maj)
+      // =====================================================================
+      const chord = META_CHORDS_VAPOR[halfBar];
+
+      // 1. Lush Detuned Poly-Synth Chorus Chords (wide stereo vaporwave synth wash!)
+      const isChordTrigger =
+        intensity === 0
+          ? inBar === 0 || (inBar === 4 && barIdx >= 2)
+          : inBar === 0 || inBar === 3 || inBar === 6;
+      if (isChordTrigger) {
+        const padDur =
+          intensity === 0
+            ? inBar === 0 && barIdx < 2
+              ? stepDur * 7.0
+              : stepDur * 3.85
+            : inBar === 0
+              ? stepDur * 2.4
+              : stepDur * 1.25;
+        const padAttack = intensity === 0 ? Math.min(0.28, stepDur * 0.72) : 0.012;
+        for (let idx = 0; idx < chord.length; idx++) {
+          const noteHz = midiToHz(chord[idx] + 12);
+          const stereoPan = idx % 2 === 0 ? -0.34 : 0.34;
+          // Warm detuned chorus poly-synth layer A
+          this.playTone(
+            {
+              freq: noteHz,
+              duration: padDur,
+              type: intensity === 1 ? 'sawtooth' : 'triangle',
+              gain: idx === 0 ? 0.04 : 0.032,
+              attack: padAttack,
+              hold: padDur * 0.22,
+              detune: 9,
+              pan: stereoPan,
+              filterFreq: intensity === 1 ? 1350 : 1120,
+              peakFilterFreq: intensity === 1 ? 2650 : 2150,
+              endFilterFreq: 780,
+              q: 1.5,
+              vibratoHz: 4.1,
+              vibratoDepth: 4.2,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+          // Opposite-panned detuned chorus companion for lush dreamy VHS width
+          this.playTone(
+            {
+              freq: noteHz,
+              duration: padDur * 0.96,
+              type: 'sine',
+              gain: idx === 0 ? 0.034 : 0.026,
+              attack: padAttack * 1.1,
+              detune: -9,
+              pan: -stereoPan,
+              vibratoHz: 4.4,
+              vibratoDepth: 3.6,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+      }
+
+      // 2. Crisp Rubbery Acid-Funk Synth Bass (TB-303 style resonant filter squelch!)
+      const bassMidi = META_BASS_ACID[step];
+      if (bassMidi > 0) {
+        const bassHz = midiToHz(bassMidi);
+        const isAcidPop = bassMidi >= 48;
+        this.playTone(
+          {
+            freq: bassHz,
+            endFreq: isAcidPop && inBar === 7 ? bassHz * 1.03 : bassHz,
+            duration: stepDur * (isAcidPop ? 0.66 : 0.92),
+            type: 'sawtooth',
+            gain: isAcidPop ? (intensity === 1 ? 0.118 : 0.1) : intensity === 1 ? 0.132 : 0.118,
+            attack: 0.003,
+            filterFreq: isAcidPop ? 540 : 380,
+            peakFilterFreq: isAcidPop ? (intensity === 1 ? 2350 : 1850) : intensity === 1 ? 1280 : 940,
+            endFilterFreq: isAcidPop ? 360 : 210,
+            q: isAcidPop ? 4.4 : 2.8,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        // Solid sub-sine foundation anchoring low acid roots
+        if (!isAcidPop) {
+          this.playTone(
+            {
+              freq: bassHz,
+              duration: stepDur * 1.15,
+              type: 'sine',
+              gain: intensity === 1 ? 0.14 : 0.128,
+              attack: 0.005,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+        // Extra rubbery 16th-note acid-funk bounce ghost at Intensity 1
+        if (intensity === 1 && (inBar === 3 || inBar === 7)) {
+          this.playTone(
+            {
+              freq: midiToHz(bassMidi + 12),
+              duration: stepDur * 0.42,
+              type: 'sawtooth',
+              gain: 0.068,
+              attack: 0.002,
+              filterFreq: 680,
+              peakFilterFreq: 2550,
+              endFilterFreq: 420,
+              q: 4.8,
+              dest: 'bgm',
+            },
+            ctx,
+            time + stepDur * 0.5
+          );
+        }
+      }
+
+      // 3. Hypnotic Crystalline Arpeggios (stereo ping-pong glass-prism chimes!)
+      const arpIdx = META_CRYSTAL_ARP[inHalfBar];
+      const arpOct = inHalfBar === 2 ? 24 : 12;
+      const arpHz = midiToHz(chord[arpIdx] + arpOct);
+      const arpPan = inHalfBar % 2 === 0 ? -0.46 : 0.46;
+      this.playTone(
+        {
+          freq: arpHz,
+          duration: stepDur * (intensity === 1 ? 0.85 : 1.32),
+          type: 'triangle',
+          gain: intensity === 1 ? 0.064 : 0.056,
+          attack: 0.003,
+          pan: arpPan,
+          filterFreq: 4200,
+          endFilterFreq: 1600,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // High glassy crystal overtone ping
+      this.playTone(
+        {
+          freq: arpHz * 2,
+          duration: stepDur * 0.55,
+          type: 'sine',
+          gain: intensity === 1 ? 0.028 : 0.022,
+          attack: 0.002,
+          pan: -arpPan * 0.85,
+          dest: 'bgm',
+        },
+        ctx,
+        time + (intensity === 1 ? stepDur * 0.5 : 0.006)
+      );
+
+      // 4. Dreamy Slick Vaporwave Glitch-Electro Lead
+      const melMidi = META_MELODY_VAPOR[step];
+      if (melMidi > 0) {
+        const hz = midiToHz(melMidi);
+        const nextStep = META_MELODY_VAPOR[(step + 1) % 64];
+        const noteLen = nextStep === 0 ? stepDur * 1.85 : stepDur * 0.9;
+
+        if (intensity === 0) {
+          // Dreamy VHS-chorused bell-synth lead
+          this.playTone(
+            {
+              freq: hz,
+              duration: noteLen,
+              type: 'triangle',
+              gain: 0.115,
+              attack: 0.015,
+              detune: 6,
+              pan: -0.14,
+              filterFreq: 2650,
+              endFilterFreq: 1120,
+              vibratoHz: 4.8,
+              vibratoDepth: 4.4,
+              vibratoDelay: 0.06,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+          this.playTone(
+            {
+              freq: hz * 2,
+              duration: noteLen * 0.54,
+              type: 'sine',
+              gain: 0.032,
+              attack: 0.008,
+              detune: -5,
+              pan: 0.18,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        } else {
+          // Intensity 1: Slick detuned glitch-electro poly-lead + micro-stutter echo on phrase turns!
+          this.playTone(
+            {
+              freq: hz,
+              duration: noteLen,
+              type: 'sawtooth',
+              gain: 0.08,
+              attack: 0.007,
+              detune: 7,
+              pan: -0.16,
+              filterFreq: 980,
+              peakFilterFreq: 3350,
+              endFilterFreq: 1280,
+              q: 1.9,
+              vibratoHz: 5.4,
+              vibratoDepth: 4.2,
+              vibratoDelay: 0.05,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+          this.playTone(
+            {
+              freq: hz,
+              duration: noteLen * 0.96,
+              type: 'triangle',
+              gain: 0.09,
+              attack: 0.006,
+              detune: -7,
+              pan: 0.16,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+          // Subtle glitch-electro micro-repeat echo on bar endings (step % 16 === 14)
+          if (step % 16 === 14) {
+            this.playTone(
+              {
+                freq: hz * 2,
+                duration: stepDur * 0.32,
+                type: 'square',
+                gain: 0.032,
+                attack: 0.002,
+                pan: 0.52,
+                filterFreq: 2800,
+                filterType: 'bandpass',
+                q: 3.4,
+                dest: 'bgm',
+              },
+              ctx,
+              time + stepDur * 0.5
+            );
+          }
+        }
+      }
+
+      // 5. Stereo Bit-Crushed Hi-Hats & Glitch-Electro Percussion
+      const hatPan = inBar % 2 === 0 ? -0.52 : 0.52;
+      const isOffHat = inBar % 2 === 1;
+      // Stereo bit-crushed hi-hat: sharp highpass sizzle + high-Q metallic sample-rate-reduction ring!
+      this.playNoise(
+        {
+          duration: isOffHat ? 0.036 : 0.018,
+          gain: isOffHat ? (intensity === 1 ? 0.042 : 0.032) : intensity === 1 ? 0.026 : 0.018,
+          attack: 0.002,
+          pan: hatPan,
+          filterFreq: isOffHat ? 5800 : 7600,
+          filterType: 'bandpass',
+          q: 3.6,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // Bit-crushed aliasing chirp spark layered on offbeats
+      if (isOffHat) {
+        this.playTone(
+          {
+            freq: inBar === 3 || inBar === 7 ? 6400 : 4950,
+            endFreq: 3100,
+            duration: 0.016,
+            type: 'square',
+            gain: intensity === 1 ? 0.02 : 0.014,
+            attack: 0.002,
+            pan: -hatPan * 0.8,
+            filterFreq: 5400,
+            filterType: 'bandpass',
+            q: 4.5,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      // Glitch micro-stutter 16th hi-hat bounce on bar turnaround (step % 8 === 7)
+      if (inBar === 7) {
+        this.playNoise(
+          {
+            duration: 0.016,
+            gain: intensity === 1 ? 0.036 : 0.024,
+            attack: 0.002,
+            pan: -0.58,
+            filterFreq: 6800,
+            filterType: 'bandpass',
+            q: 4.0,
+            dest: 'bgm',
+          },
+          ctx,
+          time + stepDur * 0.5
+        );
+      }
+
+      // Crisp electro kick (chill 2-beat at Int 0, tight 4-on-the-floor at Int 1)
+      if (intensity === 0 ? inBar === 0 || inBar === 4 : inBar % 2 === 0) {
+        this.playTone(
+          {
+            freq: intensity === 1 ? 132 : 112,
+            endFreq: 42,
+            duration: 0.115,
+            type: 'sine',
+            gain: intensity === 1 ? 0.195 : 0.145,
+            attack: 0.003,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      // Vaporwave gated electro clap/snare on 2 & 6
+      if (inBar === 2 || inBar === 6) {
+        this.playNoise(
+          {
+            duration: intensity === 1 ? 0.095 : 0.072,
+            gain: intensity === 1 ? 0.09 : 0.056,
+            attack: 0.002,
+            filterFreq: 2650,
+            endFilterFreq: 980,
+            filterType: 'bandpass',
+            q: 1.3,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      return;
+    }
+
+    // =========================================================================
+    // INTENSE / BATTLE (154 BPM): FINAL BOSS CYBER-MATRIX OVERDRIVE! (F#-Minor)
+    // =========================================================================
+    const chord = META_CHORDS_OVERDRIVE[halfBar];
+    const rootMidi = META_OVERDRIVE_BASS_ROOTS[halfBar];
+
+    // 1. Stuttering Glitch-Electro Bass Drops!
+    const isGlitchChop = inBar === 3 || inBar === 7;
+    const bassMidi = inBar % 2 === 0 ? rootMidi : inBar === 7 ? rootMidi + 7 : rootMidi + 12;
+    const bassHz = midiToHz(bassMidi);
+
+    if (isGlitchChop) {
+      // Rapid 16th-note stuttering glitch-electro bass chop (2 tight re-triggered bursts!)
+      this.playTone(
+        {
+          freq: bassHz,
+          endFreq: bassHz * 0.94,
+          duration: stepDur * 0.4,
+          type: 'sawtooth',
+          gain: 0.135,
+          attack: 0.002,
+          pan: -0.22,
+          filterFreq: 2450,
+          endFilterFreq: 380,
+          q: 4.2,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      this.playTone(
+        {
+          freq: bassHz * (inBar === 7 ? 1.5 : 2),
+          endFreq: bassHz,
+          duration: stepDur * 0.42,
+          type: 'square',
+          gain: 0.115,
+          attack: 0.002,
+          pan: 0.22,
+          filterFreq: 2800,
+          endFilterFreq: 420,
+          q: 3.8,
+          dest: 'bgm',
+        },
+        ctx,
+        time + stepDur * 0.5
+      );
+    } else {
+      // Aggressive cyber-matrix bass drive + heavy pitch-drop slam on bar beat 1!
+      const isDropHit = inBar === 0 && barIdx % 2 === 0;
+      this.playTone(
+        {
+          freq: isDropHit ? bassHz * 1.45 : bassHz,
+          endFreq: bassHz,
+          duration: stepDur * 0.78,
+          type: 'sawtooth',
+          gain: inBar % 2 === 0 ? 0.145 : 0.112,
+          attack: 0.003,
+          filterFreq: isDropHit ? 2600 : inBar % 2 === 0 ? 1280 : 1850,
+          endFilterFreq: 260,
+          q: 3.2,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      if (inBar % 2 === 0) {
+        this.playTone(
+          {
+            freq: isDropHit ? midiToHz(rootMidi) * 1.5 : midiToHz(rootMidi),
+            endFreq: midiToHz(rootMidi),
+            duration: stepDur * 1.15,
+            type: 'sine',
+            gain: 0.165,
+            attack: 0.003,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    }
+
+    // 2. Driving 16th-Note Rave-Orchestral Laser Arpeggios (stereo matrix cascade!)
+    const arpOctA = inHalfBar === 3 ? 24 : 12;
+    const arpA = midiToHz(chord[META_MATRIX_ARP_A[inHalfBar]] + arpOctA);
+    const arpB = midiToHz(chord[META_MATRIX_ARP_B[inHalfBar]] + 12);
+    this.playTone(
+      {
+        freq: arpA,
+        duration: stepDur * 0.44,
+        type: 'triangle',
+        gain: 0.066,
+        attack: 0.002,
+        pan: -0.42,
+        filterFreq: 4200,
+        endFilterFreq: 1650,
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+    this.playTone(
+      {
+        freq: arpB,
+        duration: stepDur * 0.42,
+        type: 'square',
+        gain: 0.038,
+        attack: 0.002,
+        pan: 0.42,
+        filterFreq: 3200,
+        endFilterFreq: 1250,
+        dest: 'bgm',
+      },
+      ctx,
+      time + stepDur * 0.5
+    );
+
+    // 3. Epic Soaring Finale Rave-Orchestral Super-Saw Chord Swells (bars & half-bars!)
+    if (inBar === 0 || inBar === 4) {
+      for (let idx = 0; idx < chord.length; idx++) {
+        const stereoPan = idx === 0 ? 0 : idx === 1 ? -0.38 : 0.38;
+        this.playTone(
+          {
+            freq: midiToHz(chord[idx] + 12),
+            duration: stepDur * (inBar === 0 ? 1.85 : 1.4),
+            type: 'sawtooth',
+            gain: 0.044,
+            attack: 0.012,
+            detune: idx % 2 === 0 ? 8 : -8,
+            pan: stereoPan,
+            filterFreq: 860,
+            peakFilterFreq: 3650,
+            endFilterFreq: 1220,
+            q: 1.7,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    }
+
+    // 4. Blazing Cyberpunk Lead Synth (triple-layered detuned neon overdrive!)
+    const melMidi = META_MELODY_OVERDRIVE[step];
+    if (melMidi > 0) {
+      const hz = midiToHz(melMidi);
+      const nextStep = META_MELODY_OVERDRIVE[(step + 1) % 64];
+      const noteLen = nextStep === 0 ? stepDur * 1.56 : stepDur * 0.86;
+      // Blazing razor cyberpunk main sawtooth
+      this.playTone(
+        {
+          freq: hz,
+          duration: noteLen,
+          type: 'sawtooth',
+          gain: 0.096,
+          attack: 0.004,
+          detune: 7,
+          pan: -0.14,
+          filterFreq: 1120,
+          peakFilterFreq: 4200,
+          endFilterFreq: 1550,
+          q: 2.0,
+          vibratoHz: 6.2,
+          vibratoDepth: 4.8,
+          vibratoDelay: 0.045,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // Stereo unison detuned cyber companion
+      this.playTone(
+        {
+          freq: hz,
+          duration: noteLen * 0.94,
+          type: 'sawtooth',
+          gain: 0.064,
+          attack: 0.005,
+          detune: -7,
+          pan: 0.14,
+          filterFreq: 1350,
+          peakFilterFreq: 3100,
+          endFilterFreq: 1180,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // Gritty lower-octave cyberpunk square bite
+      this.playTone(
+        {
+          freq: hz * 0.5,
+          duration: noteLen * 0.84,
+          type: 'square',
+          gain: 0.052,
+          attack: 0.005,
+          filterFreq: 1480,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+
+    // 5. Driving 16th-Note Rave-Orchestral Percussion & Stereo Glitch Fills!
+    // Relentless 4-on-the-floor rave kick + double-kick overdrive push at bar ends
+    if (inBar % 2 === 0 || (inBar === 7 && barIdx % 2 === 1)) {
+      this.playTone(
+        {
+          freq: inBar === 0 ? 148 : 132,
+          endFreq: 38,
+          duration: 0.115,
+          type: 'sine',
+          gain: inBar === 0 || inBar === 4 ? 0.215 : 0.18,
+          attack: 0.002,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+    // Epic orchestral timpani slam anchoring phrase peaks (Bar 1 & Bar 5)
+    if (step === 0 || step === 32) {
+      this.playTone(
+        {
+          freq: midiToHz(rootMidi + 12),
+          endFreq: midiToHz(rootMidi) * 0.92,
+          duration: 0.26,
+          type: 'triangle',
+          gain: 0.13,
+          attack: 0.004,
+          filterFreq: 500,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+    // Punchy layered rave snare/clap on 2 & 6
+    if (inBar === 2 || inBar === 6) {
+      this.playNoise(
+        {
+          duration: 0.102,
+          gain: 0.11,
+          attack: 0.002,
+          filterFreq: 2750,
+          endFilterFreq: 920,
+          filterType: 'bandpass',
+          q: 1.15,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+    // Driving stereo bit-crushed 16th-note rave hi-hats
+    const isOpenHat = inBar === 3 || inBar === 7;
+    this.playNoise(
+      {
+        duration: isOpenHat ? 0.064 : 0.019,
+        gain: isOpenHat ? 0.048 : 0.036,
+        attack: 0.002,
+        pan: -0.48,
+        filterFreq: isOpenHat ? 6400 : 7900,
+        filterType: 'bandpass',
+        q: 3.0,
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+    this.playNoise(
+      {
+        duration: 0.016,
+        gain: 0.03,
+        attack: 0.002,
+        pan: 0.48,
+        filterFreq: 8600,
+        filterType: 'bandpass',
+        q: 3.4,
+        dest: 'bgm',
+      },
+      ctx,
+      time + stepDur * 0.5
+    );
+    // Rapid cyber-matrix stutter-glitch snare & bit-crush turnaround fills at bars 4 & 8!
+    if (step === 30 || step === 31 || step === 62 || step === 63) {
+      const isFinalStep = step === 31 || step === 63;
+      this.playNoise(
+        {
+          duration: 0.038,
+          gain: isFinalStep ? 0.095 : 0.082,
+          attack: 0.002,
+          pan: isFinalStep ? 0.4 : -0.4,
+          filterFreq: isFinalStep ? 3300 : 2800,
+          filterType: 'bandpass',
+          q: 1.8,
+          dest: 'bgm',
+        },
+        ctx,
+        time + stepDur * 0.5
+      );
+      if (isFinalStep) {
+        this.playTone(
+          {
+            freq: 1480,
+            endFreq: 2960,
+            duration: stepDur * 0.45,
+            type: 'square',
+            gain: 0.046,
+            attack: 0.002,
+            pan: -0.5,
+            filterFreq: 3200,
+            filterType: 'bandpass',
+            q: 3.5,
+            dest: 'bgm',
+          },
+          ctx,
+          time + stepDur * 0.5
+        );
+      }
+    }
+  }
+
   // =========================================================================
   // Four Outcome Jingles (saint | spin | unhinged | defeat)
   // =========================================================================
@@ -5404,6 +6216,96 @@ class SoundEngine {
             filterFreq: 1450,
             filterType: 'bandpass',
             q: 4.2,
+          });
+        }
+        break;
+      }
+
+      case 'algo': {
+        // Ethereal dual-octave harmonized digital oracle synth voice with subtle crystalline shimmer! (~470ms)
+        const aj = this.jitter(0.015);
+        // 4 serene, hypnotic F#-Minor / Lydian digital oracle syllables
+        const algoSyllables: readonly [number, number, number, number][] = [
+          [369.99, 440.0, 0.0, 0.095],   // F#4 -> A4
+          [440.0, 369.99, 0.102, 0.088], // A4 -> F#4
+          [493.88, 554.37, 0.198, 0.095], // B4 -> C#5
+          [440.0, 369.99, 0.302, 0.138], // A4 -> F#4 serene oracle cadence
+        ];
+        for (const [f1, f2, d, dur] of algoSyllables) {
+          // Lower octave warm digital oracle bed
+          this.playTone({
+            freq: f1 * 0.5 * aj,
+            endFreq: f2 * 0.5 * aj,
+            duration: dur * 1.05,
+            type: 'triangle',
+            gain: 0.092,
+            attack: 0.012,
+            hold: dur * 0.25,
+            delay: d,
+            pan: -0.22,
+            filterFreq: 960,
+            peakFilterFreq: 1650,
+            endFilterFreq: 720,
+            filterType: 'bandpass',
+            q: 2.2,
+          });
+          // Main octave ethereal chorus oracle voice (stereo detuned sine + soft reed)
+          this.playTone({
+            freq: f1 * aj,
+            endFreq: f2 * aj,
+            duration: dur,
+            type: 'sine',
+            gain: 0.095,
+            attack: 0.01,
+            hold: dur * 0.28,
+            delay: d,
+            detune: 6,
+            pan: -0.28,
+            vibratoHz: 6.4,
+            vibratoDepth: 4.5,
+          });
+          this.playTone({
+            freq: f1 * aj,
+            endFreq: f2 * aj,
+            duration: dur,
+            type: 'triangle',
+            gain: 0.056,
+            attack: 0.01,
+            delay: d,
+            detune: -6,
+            pan: 0.28,
+            filterFreq: 2100,
+          });
+          // Upper octave angelic harmonized oracle sheen!
+          this.playTone({
+            freq: f1 * 2 * aj,
+            endFreq: f2 * 2 * aj,
+            duration: dur * 0.92,
+            type: 'sine',
+            gain: 0.052,
+            attack: 0.014,
+            delay: d + 0.008,
+            pan: 0.36,
+            vibratoHz: 7.4,
+            vibratoDepth: 6.0,
+          });
+        }
+        // Subtle crystalline shimmer dust trailing behind the oracle cadence
+        const crystalDust: readonly [number, number, number][] = [
+          [1479.98, 0.295, -0.42], // F#6
+          [1760.0, 0.348, 0.42],   // A6
+          [2217.46, 0.402, -0.26], // C#7
+        ];
+        for (const [f, d, pan] of crystalDust) {
+          this.playTone({
+            freq: f * aj,
+            endFreq: f * aj * 1.005,
+            duration: 0.145,
+            type: 'sine',
+            gain: 0.032,
+            attack: 0.004,
+            delay: d,
+            pan,
           });
         }
         break;
@@ -7548,6 +8450,577 @@ class SoundEngine {
         detune: -5,
       });
     });
+  }
+
+  /** Lv.4 Tower Overclock: Exhilarating rising electric turbine charge-up + triumphant golden power-chord boom & electric sparkle! */
+  overclockPower(): void {
+    if (!this.canTrigger('overclockPower', 160)) return;
+    this.duckBgm(0.32, 0.72, 0.52);
+    const j = this.jitter(0.02);
+
+    // 1. Exhilarating rising electric turbine charge-up (0.0s -> 0.27s)
+    this.playTone({
+      freq: 160 * j,
+      endFreq: 1320 * j,
+      duration: 0.27,
+      type: 'sawtooth',
+      gain: 0.125,
+      attack: 0.012,
+      filterFreq: 520,
+      endFilterFreq: 4200,
+      filterType: 'bandpass',
+      q: 2.6,
+      vibratoHz: 22,
+      vibratoDepth: 34,
+    });
+    this.playTone({
+      freq: 320 * j,
+      endFreq: 2640 * j,
+      duration: 0.26,
+      type: 'triangle',
+      gain: 0.072,
+      attack: 0.015,
+      delay: 0.008,
+      vibratoHz: 26,
+      vibratoDepth: 48,
+    });
+    this.playNoise({
+      duration: 0.26,
+      gain: 0.11,
+      attack: 0.02,
+      filterFreq: 480,
+      endFilterFreq: 5200,
+      filterType: 'bandpass',
+      q: 2.2,
+    });
+    // Accelerating high-voltage relay charge clicks locking into overdrive
+    const chargeClicks = [0.02, 0.095, 0.16, 0.215];
+    chargeClicks.forEach((d, idx) => {
+      this.playTone({
+        freq: (620 + idx * 240) * j,
+        endFreq: (960 + idx * 320) * j,
+        duration: 0.024,
+        type: 'square',
+        gain: 0.055 + idx * 0.01,
+        attack: 0.002,
+        delay: d,
+        filterFreq: 2400 + idx * 450,
+        filterType: 'bandpass',
+        q: 2.8,
+      });
+    });
+
+    // 2. Triumphant golden power-chord boom! (at 0.27s)
+    const drop = 0.27;
+    this.playTone({
+      freq: 155 * j,
+      endFreq: 38 * j,
+      duration: 0.42,
+      type: 'sine',
+      gain: 0.3,
+      attack: 0.003,
+      delay: drop,
+    });
+    this.playTone({
+      freq: 340 * j,
+      endFreq: 86 * j,
+      duration: 0.11,
+      type: 'triangle',
+      gain: 0.175,
+      attack: 0.002,
+      delay: drop,
+    });
+    const powerChord: readonly [number, number, number][] = [
+      [293.66, 0.105, -0.25], // D4
+      [440.0, 0.095, 0.25],   // A4
+      [587.33, 0.1, -0.35],   // D5
+      [739.99, 0.088, 0.35],  // F#5 bright major third
+      [880.0, 0.082, 0.0],    // A5 golden power crown
+    ];
+    for (const [f, g, pan] of powerChord) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 1.004,
+        duration: 0.5,
+        type: 'sawtooth',
+        gain: g,
+        attack: 0.008,
+        hold: 0.16,
+        delay: drop,
+        detune: pan >= 0 ? 6 : -6,
+        pan,
+        filterFreq: 980,
+        peakFilterFreq: 3800,
+        endFilterFreq: 1350,
+        q: 1.5,
+      });
+      this.playTone({
+        freq: f * j,
+        duration: 0.46,
+        type: 'triangle',
+        gain: g * 0.72,
+        attack: 0.006,
+        delay: drop,
+        pan: -pan,
+      });
+    }
+
+    // 3. Electric golden sparkle cascade & high-voltage plasma crackles!
+    const sparkles: readonly [number, number, number][] = [
+      [1174.66, 0.305, -0.45], // D6
+      [1479.98, 0.358, 0.45],  // F#6
+      [1760.0, 0.412, -0.35],  // A6
+      [2349.32, 0.468, 0.35],  // D7
+    ];
+    for (const [f, d, pan] of sparkles) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 1.01,
+        duration: 0.2,
+        type: 'sine',
+        gain: 0.068,
+        attack: 0.002,
+        delay: d,
+        pan,
+        vibratoHz: 8.5,
+        vibratoDepth: 6,
+      });
+      this.playNoise({
+        duration: 0.022,
+        gain: 0.075,
+        attack: 0.002,
+        delay: d,
+        pan: -pan,
+        filterFreq: 5600,
+        filterType: 'highpass',
+      });
+    }
+  }
+
+  /** Hype Beacon Lv.3A Aura Pulse: Warm resonant neon-broadcast chime + subtle upward shimmer sweep! */
+  beaconPulse(): void {
+    if (!this.canTrigger('beaconPulse', 220)) return;
+    const j = this.jitter(0.015);
+
+    // 1. Warm resonant neon-broadcast chime (lush A-Major broadcast bell triad)
+    this.playTone({
+      freq: 220.0 * j, // A3 warm neon tube sub-hum body
+      duration: 0.34,
+      type: 'sine',
+      gain: 0.072,
+      attack: 0.018,
+    });
+    const broadcastNotes: readonly [number, number, number, number][] = [
+      [440.0, 0.0, 0.32, -0.22],   // A4 warm resonant fundamental
+      [659.25, 0.024, 0.3, 0.22],  // E5 broadcast fifth
+      [1108.73, 0.052, 0.28, 0.0], // C#6 glowing neon sheen
+    ];
+    for (const [f, d, dur, pan] of broadcastNotes) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 1.004,
+        duration: dur,
+        type: 'sine',
+        gain: 0.078,
+        attack: 0.006,
+        delay: d,
+        pan,
+        vibratoHz: 6.2,
+        vibratoDepth: 3.5,
+      });
+      this.playTone({
+        freq: f * j,
+        duration: dur * 0.72,
+        type: 'triangle',
+        gain: 0.036,
+        attack: 0.005,
+        delay: d,
+        detune: 4,
+        pan: -pan,
+        filterFreq: 2400,
+      });
+    }
+
+    // 2. Subtle upward neon shimmer sweep!
+    this.playNoise({
+      duration: 0.24,
+      gain: 0.042,
+      attack: 0.025,
+      delay: 0.03,
+      filterFreq: 1200,
+      peakFilterFreq: 4800,
+      endFilterFreq: 2200,
+      filterType: 'bandpass',
+      q: 3.2,
+    });
+    const shimmerPings: readonly [number, number, number][] = [
+      [1318.51, 0.085, -0.34], // E6
+      [1760.0, 0.132, 0.34],   // A6
+      [2217.46, 0.18, 0.0],    // C#7
+    ];
+    for (const [f, d, pan] of shimmerPings) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 1.015,
+        duration: 0.14,
+        type: 'sine',
+        gain: 0.034,
+        attack: 0.004,
+        delay: d,
+        pan,
+      });
+    }
+  }
+
+  /** Day 8 Server Kill-Switch: Dramatic VHS tape-rewind warble + heavy electric breaker power-cut zap + glitchy digital scatter! */
+  killswitchZap(): void {
+    if (!this.canTrigger('killswitchZap', 200)) return;
+    this.duckBgm(0.24, 0.78, 0.56);
+    const j = this.jitter(0.025);
+
+    // 1. Dramatic VHS tape-rewind warble (0.0s -> 0.22s)
+    this.playTone({
+      freq: 290 * j,
+      endFreq: 1460 * j,
+      duration: 0.145,
+      type: 'sawtooth',
+      gain: 0.12,
+      attack: 0.008,
+      filterFreq: 1650,
+      endFilterFreq: 3200,
+      filterType: 'bandpass',
+      q: 2.8,
+      vibratoHz: 26,
+      vibratoDepth: 64,
+    });
+    this.playTone({
+      freq: 1460 * j,
+      endFreq: 780 * j,
+      duration: 0.082,
+      type: 'triangle',
+      gain: 0.11,
+      attack: 0.004,
+      delay: 0.135,
+      filterFreq: 2400,
+      endFilterFreq: 1100,
+      filterType: 'bandpass',
+      q: 2.4,
+      vibratoHz: 30,
+      vibratoDepth: 72,
+    });
+    // Motorized VHS cassette tape-transport whir
+    this.playNoise({
+      duration: 0.21,
+      gain: 0.09,
+      attack: 0.012,
+      filterFreq: 950,
+      peakFilterFreq: 3600,
+      endFilterFreq: 1400,
+      filterType: 'bandpass',
+      q: 2.5,
+    });
+
+    // 2. Heavy electric breaker power-cut ZAP! (at 0.215s)
+    const cut = 0.215;
+    // Heavy industrial breaker lever metallic CLUNK
+    this.playTone({
+      freq: 245 * j,
+      endFreq: 54 * j,
+      duration: 0.085,
+      type: 'triangle',
+      gain: 0.22,
+      attack: 0.002,
+      delay: cut,
+    });
+    this.playNoise({
+      duration: 0.028,
+      gain: 0.22,
+      attack: 0.002,
+      delay: cut,
+      filterFreq: 3200 * j,
+      endFilterFreq: 980,
+      filterType: 'bandpass',
+      q: 2.0,
+    });
+    // Colossal power-cut voltage drop & electric arc zap
+    this.playTone({
+      freq: 1320 * j,
+      endFreq: 56 * j,
+      duration: 0.34,
+      type: 'sawtooth',
+      gain: 0.165,
+      attack: 0.003,
+      delay: cut + 0.01,
+      filterFreq: 3800,
+      endFilterFreq: 260,
+      q: 3.2,
+      vibratoHz: 38,
+      vibratoDepth: 74,
+    });
+    this.playTone({
+      freq: 660 * j,
+      endFreq: 38 * j,
+      duration: 0.32,
+      type: 'square',
+      gain: 0.105,
+      attack: 0.003,
+      delay: cut + 0.014,
+      filterFreq: 2200,
+      endFilterFreq: 220,
+    });
+    this.playTone({
+      freq: 142 * j,
+      endFreq: 28 * j,
+      duration: 0.38,
+      type: 'sine',
+      gain: 0.28,
+      attack: 0.004,
+      delay: cut + 0.008,
+    });
+    this.playNoise({
+      duration: 0.26,
+      gain: 0.145,
+      attack: 0.004,
+      delay: cut + 0.01,
+      filterFreq: 4200,
+      endFilterFreq: 520,
+      filterType: 'bandpass',
+      q: 1.8,
+    });
+
+    // 3. Glitchy stereo digital scatter shards! (0.29s -> 0.58s)
+    const shards: readonly [number, number, number, number][] = [
+      [2180, 0.295, 0.036, -0.58],
+      [940, 0.342, 0.032, 0.54],
+      [3120, 0.388, 0.034, -0.46],
+      [1480, 0.435, 0.03, 0.6],
+      [2640, 0.482, 0.028, -0.38],
+      [680, 0.532, 0.044, 0.32],
+    ];
+    for (const [f, d, dur, pan] of shards) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 0.78,
+        duration: dur,
+        type: 'square',
+        gain: 0.068,
+        attack: 0.002,
+        delay: d,
+        pan,
+        filterFreq: f * 1.4,
+        filterType: 'bandpass',
+        q: 4.2,
+      });
+      this.playNoise({
+        duration: 0.014,
+        gain: 0.062,
+        attack: 0.002,
+        delay: d,
+        pan: -pan,
+        filterFreq: 5800,
+        filterType: 'highpass',
+      });
+    }
+  }
+
+  /** Day 8 Boss The Algorithm: Eerie iridescent sci-fi harmonic triad + robotic glitch-stutter pulse! */
+  algoScramble(): void {
+    if (!this.canTrigger('algoScramble', 160)) return;
+    this.duckBgm(0.34, 0.58, 0.46);
+    const j = this.jitter(0.02);
+
+    // 1. Eerie iridescent sci-fi harmonic triad (unsettling shimmering F# augmented + tritone sheen!)
+    const eerieTriad: readonly [number, number, number][] = [
+      [369.99, 0.095, -0.42], // F#4
+      [466.16, 0.088, 0.42],  // Bb4 eerie augmented third
+      [587.33, 0.085, -0.24], // D5 eerie augmented fifth
+      [739.99, 0.068, 0.32],  // F#5 glassy upper octave
+      [1046.5, 0.048, 0.0],   // C6 iridescent tritone shimmer!
+    ];
+    eerieTriad.forEach(([f, g, pan], idx) => {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * (idx % 2 === 0 ? 1.012 : 0.988),
+        duration: 0.44,
+        type: idx < 3 ? 'triangle' : 'sine',
+        gain: g,
+        attack: 0.022,
+        hold: 0.14,
+        delay: idx * 0.016,
+        detune: idx % 2 === 0 ? 8 : -8,
+        pan,
+        filterFreq: 950,
+        peakFilterFreq: 3800,
+        endFilterFreq: 1200,
+        filterType: 'bandpass',
+        q: 2.2,
+        vibratoHz: 7.6,
+        vibratoDepth: 7.5,
+      });
+    });
+
+    // Iridescent phase-sweep data shimmer breath
+    this.playNoise({
+      duration: 0.36,
+      gain: 0.078,
+      attack: 0.02,
+      filterFreq: 1100,
+      peakFilterFreq: 4800,
+      endFilterFreq: 1500,
+      filterType: 'bandpass',
+      q: 3.4,
+    });
+
+    // 2. Robotic glitch-stutter pulse (5 quantized vocoder-gate stutters + algorithmic lock-in sub!)
+    const glitchStutters: readonly [number, number, number][] = [
+      [880.0, 0.12, -0.5],
+      [739.99, 0.178, 0.5],
+      [1174.66, 0.236, -0.45],
+      [622.25, 0.294, 0.45],
+      [493.88, 0.352, 0.0],
+    ];
+    for (const [f, d, pan] of glitchStutters) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j,
+        duration: 0.042,
+        type: 'square',
+        gain: 0.078,
+        attack: 0.002,
+        hold: 0.022,
+        delay: d,
+        pan,
+        filterFreq: f * 2.2,
+        filterType: 'bandpass',
+        q: 4.0,
+      });
+      this.playNoise({
+        duration: 0.016,
+        gain: 0.068,
+        attack: 0.002,
+        delay: d,
+        pan: -pan,
+        filterFreq: 5200,
+        filterType: 'highpass',
+      });
+    }
+    // Ominous algorithmic lock-in sub-pulse
+    this.playTone({
+      freq: 124 * j,
+      endFreq: 46 * j,
+      duration: 0.24,
+      type: 'sine',
+      gain: 0.2,
+      attack: 0.004,
+      delay: 0.345,
+    });
+  }
+
+  /** Hero Lv.3 / Lv.5 Milestone Talents: Uplifting heroic 4-note brass-bell level-up fanfare! */
+  heroMilestone(): void {
+    if (!this.canTrigger('heroMilestone', 150)) return;
+    this.duckBgm(0.36, 0.72, 0.52);
+    const j = this.jitter(0.015);
+
+    // 1. Uplifting heroic 4-note brass-bell fanfare (A4 -> C#5 -> E5 -> A5 in triumphant A-Major!)
+    const notes: readonly [number, number, number][] = [
+      [440.0, 0.0, 0.12],    // A4
+      [554.37, 0.088, 0.12], // C#5
+      [659.25, 0.176, 0.13], // E5
+      [880.0, 0.275, 0.48],  // A5 triumphant crowning peak!
+    ];
+    notes.forEach(([f, d, dur], idx) => {
+      const isLast = idx === notes.length - 1;
+      // Warm heroic detuned brass lead
+      this.playTone({
+        freq: f * j,
+        endFreq: isLast ? f * j * 1.004 : f * j,
+        duration: dur,
+        type: 'sawtooth',
+        gain: isLast ? 0.125 : 0.098,
+        attack: 0.008,
+        hold: isLast ? 0.18 : 0.03,
+        delay: d,
+        detune: 5,
+        pan: -0.15,
+        filterFreq: 780,
+        peakFilterFreq: 3150,
+        endFilterFreq: 1280,
+        q: 1.4,
+        vibratoHz: isLast ? 5.6 : 0,
+        vibratoDepth: isLast ? 5.0 : 0,
+        vibratoDelay: 0.08,
+      });
+      // Gleaming heroic bell body
+      this.playTone({
+        freq: f * j,
+        duration: dur * 1.06,
+        type: 'triangle',
+        gain: isLast ? 0.12 : 0.095,
+        attack: 0.004,
+        delay: d,
+        detune: -5,
+        pan: 0.15,
+        filterFreq: 4200,
+      });
+      // Crisp celebratory octave bell ring
+      this.playTone({
+        freq: f * 2 * j,
+        duration: isLast ? 0.36 : 0.11,
+        type: 'sine',
+        gain: isLast ? 0.068 : 0.044,
+        attack: 0.002,
+        delay: d + 0.004,
+      });
+      // Crystalline 3rd-harmonic bell glint on crowning note
+      if (isLast) {
+        this.playTone({
+          freq: f * 3 * j,
+          duration: 0.24,
+          type: 'sine',
+          gain: 0.028,
+          attack: 0.002,
+          delay: d + 0.006,
+        });
+      }
+    });
+
+    // 2. Heroic A-Major brass-chime foundation & sparkling milestone shimmer tail on beat 4
+    const peakDelay = 0.275;
+    const triadBed: readonly [number, number, number][] = [
+      [220.0, 0.11, 0.0],    // A3 warm heroic bass
+      [329.63, 0.082, -0.3], // E4 brass fifth
+      [554.37, 0.075, 0.3],  // C#5 radiant major third
+    ];
+    for (const [f, g, pan] of triadBed) {
+      this.playTone({
+        freq: f * j,
+        duration: 0.44,
+        type: 'triangle',
+        gain: g,
+        attack: 0.012,
+        delay: peakDelay,
+        pan,
+      });
+    }
+    const milestoneSparkles: readonly [number, number, number][] = [
+      [1318.51, 0.34, -0.4], // E6
+      [1760.0, 0.4, 0.4],    // A6
+      [2217.46, 0.46, 0.0],  // C#7
+    ];
+    for (const [f, d, pan] of milestoneSparkles) {
+      this.playTone({
+        freq: f * j,
+        duration: 0.22,
+        type: 'sine',
+        gain: 0.04,
+        attack: 0.004,
+        delay: d,
+        pan,
+        vibratoHz: 7.5,
+        vibratoDepth: 5.5,
+      });
+    }
   }
 
   /** Cartoon boing spring + tiny heroic kazoo/trumpet fanfare! */

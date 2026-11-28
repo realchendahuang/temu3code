@@ -123,10 +123,41 @@ interface RoadLanternPost {
   side: number;
 }
 
-type RoadTheme = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht' | 'moon';
+type RoadTheme = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht' | 'moon' | 'meta';
 
 function getRoadTheme(stage: StageConfig): RoadTheme {
   return stage.roadTheme as RoadTheme;
+}
+
+interface MetaHexSeam {
+  x: number;
+  y: number;
+  ang: number;
+  width: number;
+  cyan: boolean;
+}
+
+interface MetaPortalArch {
+  x: number;
+  y: number;
+  ang: number;
+  laneIdx: number;
+  phase: number;
+}
+
+interface MetaFloatMote {
+  baseX: number;
+  baseY: number;
+  driftX: number;
+  riseSpeed: number;
+  swayAmp: number;
+  swaySpeed: number;
+  rotSpeed: number;
+  pulseSpeed: number;
+  phase: number;
+  radius: number;
+  sides: 3 | 4 | 6;
+  palette: 'cyan' | 'magenta' | 'gold';
 }
 
 interface MoonBlastSeam {
@@ -247,6 +278,9 @@ interface StageScenery {
   moonPitCenter: Vec2 | null;
   moonBlastSeams: MoonBlastSeam[];
   moonRunwayLights: MoonRunwayLight[];
+  metaNexusCenter: Vec2 | null;
+  metaHexSeams: MetaHexSeam[];
+  metaPortalArches: MetaPortalArch[];
   combinedRoadPath: Path2D | null;
 }
 
@@ -415,6 +449,30 @@ function getEnemyBurnTimer(enemy: Enemy): number {
 
 function getTowerFrozenTimer(tw: Tower): number {
   const val = (tw as { frozenTimer?: number }).frozenTimer;
+  return typeof val === 'number' && Number.isFinite(val) ? Math.max(0, val) : 0;
+}
+
+function isTowerOverclocked(tw: Tower): boolean {
+  return Boolean((tw as { overclocked?: boolean }).overclocked);
+}
+
+function getTowerBeaconSpeedMult(tw: Tower): number {
+  const val = (tw as { beaconSpeedMult?: number }).beaconSpeedMult;
+  return typeof val === 'number' && Number.isFinite(val) ? val : 1;
+}
+
+function getTowerBeaconRangeMult(tw: Tower): number {
+  const val = (tw as { beaconRangeMult?: number }).beaconRangeMult;
+  return typeof val === 'number' && Number.isFinite(val) ? val : 1;
+}
+
+function getEnemyMarkedTimer(enemy: Enemy): number {
+  const val = (enemy as { markedTimer?: number }).markedTimer;
+  return typeof val === 'number' && Number.isFinite(val) ? Math.max(0, val) : 0;
+}
+
+function getEnemyGlitchedTimer(enemy: Enemy): number {
+  const val = (enemy as { glitchedTimer?: number }).glitchedTimer;
   return typeof val === 'number' && Number.isFinite(val) ? Math.max(0, val) : 0;
 }
 
@@ -892,6 +950,28 @@ const MOON_LAUNCH_EMBERS: MoonLaunchEmber[] = Array.from({ length: 28 }, (_, i) 
   };
 });
 
+// Deterministic drifting neon cyan/magenta floating wireframe polyhedron light motes on Day 8 Metaverse Sanctuary
+const META_FLOAT_MOTES: MetaFloatMote[] = Array.from({ length: 30 }, (_, i) => {
+  const roll = hash01(i * 51.3 + 4.7);
+  const palette: MetaFloatMote['palette'] =
+    roll < 0.48 ? 'cyan' : roll < 0.88 ? 'magenta' : 'gold';
+  const sides: 3 | 4 | 6 = i % 3 === 0 ? 4 : i % 3 === 1 ? 6 : 3;
+  return {
+    baseX: 40 + hash01(i * 29.7 + 1.9) * (LOGICAL_W - 80),
+    baseY: 56 + hash01(i * 41.3 + 6.2) * (LOGICAL_H - 112),
+    driftX: (palette === 'cyan' ? 9 : -8) + (hash01(i * 17.9 + 2.5) - 0.5) * 14,
+    riseSpeed: 7 + hash01(i * 23.1 + 5.1) * 12,
+    swayAmp: 10 + hash01(i * 33.7 + 7.4) * 18,
+    swaySpeed: 0.45 + hash01(i * 13.3 + 4.8) * 0.65,
+    rotSpeed: (i % 2 === 0 ? 1 : -1) * (0.45 + hash01(i * 19.7 + 3.1) * 0.9),
+    pulseSpeed: 1.9 + hash01(i * 37.9 + 8.2) * 2.4,
+    phase: hash01(i * 61.7 + 1.3) * Math.PI * 2,
+    radius: 3.1 + hash01(i * 21.3 + 6.9) * 3.4,
+    sides,
+    palette,
+  };
+});
+
 // Exact waypoints along the painted top-left brook on map-meadow.webp (1280x720)
 const BROOK_UPPER_PTS: Vec2[] = [
   { x: 204, y: 4 },
@@ -959,6 +1039,7 @@ export class GameRenderer {
   >();
   private dyingUnits: DyingUnit[] = [];
   private seenTowerLevels = new Map<number, number>();
+  private seenTowerOverclock = new Set<number>();
   private towerPops = new Map<number, TowerPopAnim>();
 
   // Victory fireworks & Defeat ember stage-end FX state (ticks on wall clock so modals stay alive)
@@ -1111,7 +1192,9 @@ export class GameRenderer {
               ? 'rgba(254, 243, 199, 0.54)'
               : theme === 'moon'
                 ? 'rgba(148, 163, 184, 0.44)'
-                : theme === 'bridge'
+                : theme === 'meta'
+                  ? 'rgba(232, 121, 249, 0.44)'
+                  : theme === 'bridge'
                 ? 'rgba(203, 213, 225, 0.48)'
                 : 'rgba(217, 198, 159, 0.58)';
     const count = heavy ? 3 : 1;
@@ -1329,6 +1412,8 @@ export class GameRenderer {
     const yachtCleats: YachtCleat[] = [];
     const moonBlastSeams: MoonBlastSeam[] = [];
     const moonRunwayLights: MoonRunwayLight[] = [];
+    const metaHexSeams: MetaHexSeam[] = [];
+    const metaPortalArches: MetaPortalArch[] = [];
     const theme = getRoadTheme(stage);
     const crossingCenter = findCrossingCenter(stage.sampledPaths, stage.id);
     const furnaceJunctions = findFurnaceJunctions(stage.sampledPaths, theme);
@@ -1336,10 +1421,11 @@ export class GameRenderer {
     const courtPlazaCenter: Vec2 | null = theme === 'court' ? { x: 490, y: 355 } : null;
     const yachtHelipadCenter: Vec2 | null = theme === 'yacht' ? { x: 550, y: 355 } : null;
     const moonPitCenter: Vec2 | null = theme === 'moon' ? { x: 575, y: 355 } : null;
+    const metaNexusCenter: Vec2 | null = theme === 'meta' ? { x: 570, y: 355 } : null;
     const fiberEdgeStrips =
       theme === 'furnace'
         ? buildFiberEdgeStrips(stage.sampledPaths, stage.castlePos.x)
-        : theme === 'studio' || theme === 'yacht' || theme === 'moon'
+        : theme === 'studio' || theme === 'yacht' || theme === 'moon' || theme === 'meta'
           ? buildRoadEdgeStrips(stage.sampledPaths, stage.castlePos.x, 24.5)
           : [];
 
@@ -1858,6 +1944,74 @@ export class GameRenderer {
       }
     }
 
+    // Bespoke Stage 8 ('meta' — Neon Cyber-Grid VR Metaverse Sanctuary) glowing hexagonal grid seams & VR Portal Arch Rings!
+    if (theme === 'meta') {
+      let xSeed = 11200;
+      const nexus = metaNexusCenter ?? { x: 570, y: 355 };
+      const gateMerge = { x: 1022, y: 350 };
+      const portalTargetXs = [265, 835];
+
+      for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
+        const path = stage.sampledPaths[pIdx];
+        let nextSeamDist = 30;
+        let seamCount = 0;
+
+        for (let i = 1; i < path.points.length - 1; i++) {
+          const d = path.cumDist[i];
+          const pt = path.points[i];
+          if (pt.x < -8 || pt.x > stage.castlePos.x - 52) continue;
+          if (pIdx === 1 && pt.x > gateMerge.x - 16) continue;
+
+          const prev = path.points[Math.max(0, i - 1)];
+          const next = path.points[Math.min(path.points.length - 1, i + 1)];
+          const ang = Math.atan2(next.y - prev.y, next.x - prev.x);
+
+          const nearNexus = Math.hypot(pt.x - nexus.x, pt.y - nexus.y) < 62;
+          const nearMerge = Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34;
+
+          if (d >= nextSeamDist && !nearNexus && !nearMerge) {
+            nextSeamDist = d + 34;
+            seamCount++;
+            metaHexSeams.push({
+              x: pt.x,
+              y: pt.y,
+              ang,
+              width: 42,
+              cyan: (seamCount + pIdx) % 2 === 0,
+            });
+          }
+        }
+
+        // Place animated VR Portal Arch Rings cleanly along north & south loop transition segments
+        for (let ptIdx = 0; ptIdx < portalTargetXs.length; ptIdx++) {
+          const targetX = portalTargetXs[ptIdx];
+          let bestIdx = -1;
+          let bestDiff = Infinity;
+          for (let i = 2; i < path.points.length - 2; i++) {
+            const p = path.points[i];
+            if (Math.hypot(p.x - nexus.x, p.y - nexus.y) < 88) continue;
+            const diff = Math.abs(p.x - targetX);
+            if (diff < bestDiff) {
+              bestDiff = diff;
+              bestIdx = i;
+            }
+          }
+          if (bestIdx >= 0 && bestDiff < 48) {
+            const pt = path.points[bestIdx];
+            const prev = path.points[Math.max(0, bestIdx - 2)];
+            const next = path.points[Math.min(path.points.length - 1, bestIdx + 2)];
+            metaPortalArches.push({
+              x: pt.x,
+              y: pt.y,
+              ang: Math.atan2(next.y - prev.y, next.x - prev.x),
+              laneIdx: pIdx,
+              phase: hash01(xSeed++) * Math.PI * 2 + ptIdx * 1.4,
+            });
+          }
+        }
+      }
+    }
+
     const scenery: StageScenery = {
       roadPebbles,
       grassTufts,
@@ -1876,6 +2030,9 @@ export class GameRenderer {
       moonPitCenter,
       moonBlastSeams,
       moonRunwayLights,
+      metaNexusCenter,
+      metaHexSeams,
+      metaPortalArches,
       combinedRoadPath: buildCombinedRoadPath2D(stage.sampledPaths),
     };
     this.sceneryCache.set(stage.id, scenery);
@@ -1904,6 +2061,7 @@ export class GameRenderer {
       this.prevEnemiesSnap.clear();
       this.dyingUnits = [];
       this.seenTowerLevels.clear();
+      this.seenTowerOverclock.clear();
       this.towerPops.clear();
       this.lastEngineTime = engine.time;
       return;
@@ -1982,11 +2140,13 @@ export class GameRenderer {
         // Spawn knockback spin + comic puff for defeated enemies (skip enemies that reached castle gate)
         if (snap.x < castleGateX) {
           const spriteW = snap.isBoss
-            ? (snap.kind as string) === 'orbital'
-              ? 98
-              : snap.kind === 'judge' || (snap.kind as string) === 'shark'
-                ? 96
-                : 92
+            ? (snap.kind as string) === 'algo'
+              ? 100
+              : (snap.kind as string) === 'orbital'
+                ? 98
+                : snap.kind === 'judge' || (snap.kind as string) === 'shark'
+                  ? 96
+                  : 92
             : snap.kind === 'auditor' || snap.kind === 'veteran' || snap.kind === 'lawyer'
               ? 54
               : 46;
@@ -2044,24 +2204,38 @@ export class GameRenderer {
     for (const tw of engine.towers) {
       activeTowerIds.add(tw.id);
       const prevLv = this.seenTowerLevels.get(tw.id);
-      if (prevLv === undefined || tw.level > prevLv) {
-        const isUpgrade = prevLv !== undefined;
+      const isOc = isTowerOverclocked(tw);
+      const freshOverclock = isOc && !this.seenTowerOverclock.has(tw.id);
+      if (isOc) this.seenTowerOverclock.add(tw.id);
+
+      if (prevLv === undefined || tw.level > prevLv || freshOverclock) {
+        const isUpgrade = prevLv !== undefined || freshOverclock;
         this.seenTowerLevels.set(tw.id, tw.level);
-        this.towerPops.set(tw.id, { age: 0, duration: isUpgrade ? 0.36 : 0.28, isUpgrade });
-        const cnt = isUpgrade ? 9 : 6;
+        this.towerPops.set(tw.id, {
+          age: 0,
+          duration: freshOverclock ? 0.44 : isUpgrade ? 0.36 : 0.28,
+          isUpgrade,
+        });
+        const cnt = freshOverclock ? 14 : isUpgrade ? 9 : 6;
         for (let i = 0; i < cnt; i++) {
           const ang = (Math.PI * 2 * i) / cnt;
-          const spd = (isUpgrade ? 48 : 34) + Math.random() * 24;
+          const spd = (freshOverclock ? 64 : isUpgrade ? 48 : 34) + Math.random() * 24;
           this.pushSpark({
             x: tw.x + Math.cos(ang) * 14,
             y: tw.y + 8 + Math.sin(ang) * 6,
             vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd * 0.45 - (isUpgrade ? 26 : 12),
-            size: isUpgrade ? 5.2 : 4.4,
-            color: isUpgrade ? '#fde047' : 'rgba(226, 214, 185, 0.85)',
-            life: isUpgrade ? 0.38 : 0.26,
-            maxLife: isUpgrade ? 0.38 : 0.26,
-            kind: isUpgrade && i % 2 === 0 ? 'star' : 'smoke',
+            vy: Math.sin(ang) * spd * 0.45 - (freshOverclock ? 34 : isUpgrade ? 26 : 12),
+            size: freshOverclock ? 6.0 : isUpgrade ? 5.2 : 4.4,
+            color: freshOverclock
+              ? i % 2 === 0
+                ? '#fef08a'
+                : '#ffffff'
+              : isUpgrade
+                ? '#fde047'
+                : 'rgba(226, 214, 185, 0.85)',
+            life: freshOverclock ? 0.45 : isUpgrade ? 0.38 : 0.26,
+            maxLife: freshOverclock ? 0.45 : isUpgrade ? 0.38 : 0.26,
+            kind: freshOverclock || (isUpgrade && i % 2 === 0) ? 'star' : 'smoke',
           });
         }
       }
@@ -2069,6 +2243,7 @@ export class GameRenderer {
     for (const id of this.seenTowerLevels.keys()) {
       if (!activeTowerIds.has(id)) {
         this.seenTowerLevels.delete(id);
+        this.seenTowerOverclock.delete(id);
         this.towerPops.delete(id);
       }
     }
@@ -2207,7 +2382,9 @@ export class GameRenderer {
                 ? '#0b4f6c'
                 : roadTheme === 'moon'
                   ? '#0e172a'
-                  : roadTheme === 'bridge'
+                  : roadTheme === 'meta'
+                    ? '#09071a'
+                    : roadTheme === 'bridge'
                     ? '#4a4e16'
                     : '#477f2f';
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
@@ -2321,6 +2498,13 @@ export class GameRenderer {
         engine.comedyEffects.some((fx) => (fx.kind as string) === 'thrusterBlast'))
     ) {
       this.drawThrusterActiveHudOverlay(engine.stageGadget, engine, ui);
+    } else if (
+      engine.stageGadget &&
+      (engine.stageGadget.kind as string) === 'killswitch' &&
+      (engine.stageGadget.activeTimer > 0 ||
+        engine.comedyEffects.some((fx) => (fx.kind as string) === 'killswitchGlitch'))
+    ) {
+      this.drawKillswitchActiveHudOverlay(engine.stageGadget, engine, ui);
     }
     this.drawRendererSparks();
     if (
@@ -2343,6 +2527,8 @@ export class GameRenderer {
       this.drawYachtSunsetMotes(engine);
     } else if (roadTheme === 'moon') {
       this.drawMoonLaunchEmbers(engine);
+    } else if (roadTheme === 'meta') {
+      this.drawMetaPolyhedronMotes(engine);
     }
     this.drawFloatingTexts(engine);
 
@@ -2598,6 +2784,7 @@ export class GameRenderer {
     const isCourt = theme === 'court';
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
+    const isMeta = theme === 'meta';
 
     // Opaque stage-matched base fill
     sctx.fillStyle = isFurnace
@@ -2610,14 +2797,33 @@ export class GameRenderer {
             ? '#0b4f6c'
             : isMoon
               ? '#0e172a'
-              : isBridge
-                ? '#4a4e16'
-                : '#477f2f';
+              : isMeta
+                ? '#09071a'
+                : isBridge
+                  ? '#4a4e16'
+                  : '#477f2f';
     sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
     // 1. Hand-painted backdrop image (or crisp themed fallback gradient while loading)
     if (bg) {
       sctx.drawImage(bg, 0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isMeta) {
+      // Fallback Neon Cyber-Grid VR Metaverse Sanctuary while map-meta.webp finishes loading
+      const metaGrad = sctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+      metaGrad.addColorStop(0, '#070417');
+      metaGrad.addColorStop(0.16, '#130b2e');
+      metaGrad.addColorStop(0.5, '#191038');
+      metaGrad.addColorStop(0.84, '#130b2e');
+      metaGrad.addColorStop(1, '#080418');
+      sctx.fillStyle = metaGrad;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      const cyberWash = sctx.createRadialGradient(570, 355, 36, 570, 355, 760);
+      cyberWash.addColorStop(0, 'rgba(232, 121, 249, 0.16)');
+      cyberWash.addColorStop(0.45, 'rgba(34, 211, 238, 0.10)');
+      cyberWash.addColorStop(1, 'rgba(7, 4, 22, 0.36)');
+      sctx.fillStyle = cyberWash;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     } else if (isMoon) {
       // Fallback Starlit Desert Rocket Launchpad while map-moon.webp finishes loading
       const spaceGrad = sctx.createLinearGradient(0, 0, 0, LOGICAL_H);
@@ -2762,6 +2968,14 @@ export class GameRenderer {
       spaceVignette.addColorStop(1, 'rgba(3, 7, 18, 0.34)');
       sctx.fillStyle = spaceVignette;
       sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isMeta) {
+      const metaVignette = sctx.createRadialGradient(570, 355, 76, 640, 360, 900);
+      metaVignette.addColorStop(0, 'rgba(34, 211, 238, 0.07)');
+      metaVignette.addColorStop(0.45, 'rgba(232, 121, 249, 0.06)');
+      metaVignette.addColorStop(0.82, 'rgba(15, 7, 38, 0.16)');
+      metaVignette.addColorStop(1, 'rgba(5, 2, 18, 0.38)');
+      sctx.fillStyle = metaVignette;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     } else if (isBridge) {
       const goldenHour = sctx.createRadialGradient(210, 95, 50, 640, 360, 860);
       goldenHour.addColorStop(0, 'rgba(255, 210, 128, 0.17)');
@@ -2792,7 +3006,91 @@ export class GameRenderer {
     const isCourt = theme === 'court';
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
+    const isMeta = theme === 'meta';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
+
+    if (isMeta) {
+      // Day 8 (Neon Cyber-Grid VR Metaverse Sanctuary): Glowing holographic horizon scanlines along top/bottom margins + floating prism glints!
+      ctx.save();
+
+      // Subtle synthwave horizon scanlines tucked strictly inside top (y <= 104) & bottom (y >= 614) margins
+      const drawHorizonBand = (yStart: number, yEnd: number, fromTop: boolean) => {
+        const lines = 5;
+        for (let i = 0; i < lines; i++) {
+          const u = (i + ((animT * 0.28) % 1)) / lines;
+          const eased = u * u;
+          const y = fromTop ? yEnd - eased * (yEnd - yStart) : yStart + eased * (yEnd - yStart);
+          const alpha = (1 - Math.abs(u - 0.5) * 1.45) * 0.24;
+          if (alpha <= 0.01) continue;
+          const grad = ctx.createLinearGradient(0, y, LOGICAL_W, y);
+          grad.addColorStop(0, 'rgba(34, 211, 238, 0)');
+          grad.addColorStop(0.18, `rgba(34, 211, 238, ${alpha})`);
+          grad.addColorStop(0.5, `rgba(232, 121, 249, ${alpha * 1.15})`);
+          grad.addColorStop(0.82, `rgba(34, 211, 238, ${alpha})`);
+          grad.addColorStop(1, 'rgba(232, 121, 249, 0)');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(LOGICAL_W, y);
+          ctx.stroke();
+        }
+
+        // Crisp luminous holographic horizon border seam
+        const edgeY = fromTop ? yEnd : yStart;
+        const pulse = 0.72 + 0.28 * Math.sin(animT * 2.6 + (fromTop ? 0 : 1.7));
+        const seamGrad = ctx.createLinearGradient(0, edgeY, LOGICAL_W, edgeY);
+        seamGrad.addColorStop(0, 'rgba(34, 211, 238, 0.04)');
+        seamGrad.addColorStop(0.22, `rgba(34, 211, 238, ${0.30 * pulse})`);
+        seamGrad.addColorStop(0.5, `rgba(232, 121, 249, ${0.34 * pulse})`);
+        seamGrad.addColorStop(0.78, `rgba(34, 211, 238, ${0.30 * pulse})`);
+        seamGrad.addColorStop(1, 'rgba(232, 121, 249, 0.04)');
+        ctx.strokeStyle = seamGrad;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, edgeY);
+        ctx.lineTo(LOGICAL_W, edgeY);
+        ctx.stroke();
+      };
+
+      drawHorizonBand(8, 102, true);
+      drawHorizonBand(618, 712, false);
+
+      // Subtle holographic floating wireframe octahedrons tucked cleanly in corner margins
+      const cornerPrisms: ReadonlyArray<{ x: number; y: number; r: number; cyan: boolean; phase: number }> = [
+        { x: 142, y: 54, r: 15, cyan: true, phase: 0.4 },
+        { x: 1124, y: 54, r: 16, cyan: false, phase: 2.1 },
+        { x: 154, y: 666, r: 15, cyan: false, phase: 3.6 },
+        { x: 1110, y: 666, r: 16, cyan: true, phase: 5.0 },
+      ];
+      for (const cp of cornerPrisms) {
+        const bob = Math.sin(animT * 2.1 + cp.phase) * 4;
+        const rot = animT * 0.7 + cp.phase;
+        const tw = 0.55 + 0.45 * Math.sin(animT * 3.2 + cp.phase);
+        ctx.save();
+        ctx.translate(cp.x, cp.y + bob);
+        ctx.rotate(rot);
+        ctx.strokeStyle = cp.cyan
+          ? `rgba(103, 232, 249, ${0.42 * tw})`
+          : `rgba(240, 171, 252, ${0.42 * tw})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -cp.r);
+        ctx.lineTo(cp.r * 0.82, 0);
+        ctx.lineTo(0, cp.r);
+        ctx.lineTo(-cp.r * 0.82, 0);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-cp.r * 0.82, 0);
+        ctx.lineTo(cp.r * 0.82, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
+      return;
+    }
 
     if (isMoon) {
       // Day 7 (Midnight Rocket Launchpad): Twinkling top-sky starlight sparkles, subtle cyan radar-sweep arcs on margins & warm blast-pit heat vent pulse!
@@ -3707,6 +4005,80 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  private drawMetaPolyhedronMotes(engine: GameEngine): void {
+    const ctx = this.ctx;
+    const t = engine.time > 0 ? engine.time : this.uiAnimTime;
+    const cyanHalo = this.getGlowSprite('meta-mote-cyan', 48, [
+      [0, 'rgba(207, 250, 254, 0.85)'],
+      [0.4, 'rgba(34, 211, 238, 0.38)'],
+      [1, 'rgba(6, 182, 212, 0)'],
+    ]);
+    const magHalo = this.getGlowSprite('meta-mote-mag', 48, [
+      [0, 'rgba(250, 232, 255, 0.85)'],
+      [0.4, 'rgba(232, 121, 249, 0.38)'],
+      [1, 'rgba(192, 38, 211, 0)'],
+    ]);
+    const goldHalo = this.getGlowSprite('meta-mote-gold', 48, [
+      [0, 'rgba(254, 249, 195, 0.82)'],
+      [0.4, 'rgba(250, 204, 21, 0.34)'],
+      [1, 'rgba(217, 119, 6, 0)'],
+    ]);
+
+    ctx.save();
+    const wrapW = LOGICAL_W + 72;
+    const wrapH = LOGICAL_H - 76;
+    for (const m of META_FLOAT_MOTES) {
+      const rawX = (((m.baseX + t * m.driftX) % wrapW) + wrapW) % wrapW;
+      const x = rawX - 36 + Math.sin(t * m.swaySpeed + m.phase) * m.swayAmp;
+      const rawY = (((m.baseY - t * m.riseSpeed) % wrapH) + wrapH) % wrapH;
+      const y = 38 + rawY;
+      const pulse = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * m.pulseSpeed + m.phase));
+      const haloR = m.radius * (2.6 + pulse * 1.4);
+
+      const sprite =
+        m.palette === 'cyan' ? cyanHalo : m.palette === 'magenta' ? magHalo : goldHalo;
+      if (sprite) {
+        ctx.globalAlpha = pulse * 0.62;
+        ctx.drawImage(sprite, x - haloR, y - haloR, haloR * 2, haloR * 2);
+      }
+
+      // Rotating translucent wireframe polyhedron silhouette
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(t * m.rotSpeed + m.phase);
+      const r = m.radius * (0.78 + 0.26 * pulse);
+      ctx.globalAlpha = 0.42 + 0.46 * pulse;
+      ctx.strokeStyle =
+        m.palette === 'cyan' ? '#67e8f9' : m.palette === 'magenta' ? '#f0abfc' : '#fef08a';
+      ctx.fillStyle =
+        m.palette === 'cyan'
+          ? 'rgba(34, 211, 238, 0.16)'
+          : m.palette === 'magenta'
+            ? 'rgba(232, 121, 249, 0.16)'
+            : 'rgba(250, 204, 21, 0.14)';
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      for (let v = 0; v < m.sides; v++) {
+        const a = (v / m.sides) * Math.PI * 2;
+        const vx = Math.cos(a) * r;
+        const vy = Math.sin(a) * r * (m.sides === 4 ? 1.25 : 1);
+        if (v === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny crisp specular core dot
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(0.9, r * 0.22), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   private drawBrookHighlights(engine: GameEngine): void {
     const ctx = this.ctx;
     const t = engine.time;
@@ -3796,6 +4168,7 @@ export class GameRenderer {
     const isCourt = theme === 'court';
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
+    const isMeta = theme === 'meta';
 
     const strokeStaticPaths = (
       width: number,
@@ -3841,6 +4214,184 @@ export class GameRenderer {
       sctx.fill();
       sctx.restore();
     };
+
+    if (isMeta) {
+      // Stage 8 (Neon Cyber-Grid VR Metaverse Sanctuary): Iridescent midnight-obsidian cyber-grid highway, dual neon cyan & magenta edge strips, glowing hexagonal grid seams & Central Glitch Nexus Ring (570, 355)!
+      strokeStaticPaths(74, 'rgba(3, 2, 16, 0.64)', undefined, 2.4);
+      strokeStaticPaths(63, '#070416', undefined, 1.2); // Deep obsidian cyber highway trench
+      strokeStaticPaths(56, '#140f33', undefined, 0.4); // Midnight-indigo neon rim curb
+      strokeStaticPaths(48, '#1a1440', undefined, 0.1); // Iridescent midnight-obsidian road bed
+      strokeStaticPaths(42, '#221b52', undefined, -0.35); // Sleek synthwave highway deck
+      strokeStaticPaths(24, 'rgba(129, 140, 248, 0.14)', undefined, -0.75); // Subtle iridescent top sheen
+      strokeStaticPaths(1.8, 'rgba(34, 211, 238, 0.32)', [12, 16], 0); // Neon cyan centerline data rail
+
+      // Subtle glowing hexagonal grid seams baked cleanly along the cyber-grid highway
+      sctx.save();
+      for (const seam of scenery.metaHexSeams) {
+        sctx.save();
+        sctx.translate(seam.x, seam.y);
+        sctx.rotate(seam.ang);
+
+        const colPrimary = seam.cyan
+          ? 'rgba(34, 211, 238, 0.32)'
+          : 'rgba(232, 121, 249, 0.30)';
+        const colFill = seam.cyan
+          ? 'rgba(34, 211, 238, 0.06)'
+          : 'rgba(232, 121, 249, 0.06)';
+
+        // Central elongated cyber-hex tile embedded flush in the road surface
+        const rx = 12;
+        const ry = 14.5;
+        sctx.fillStyle = colFill;
+        sctx.strokeStyle = colPrimary;
+        sctx.lineWidth = 1.15;
+        sctx.beginPath();
+        sctx.moveTo(-rx, 0);
+        sctx.lineTo(-rx * 0.52, -ry);
+        sctx.lineTo(rx * 0.52, -ry);
+        sctx.lineTo(rx, 0);
+        sctx.lineTo(rx * 0.52, ry);
+        sctx.lineTo(-rx * 0.52, ry);
+        sctx.closePath();
+        sctx.fill();
+        sctx.stroke();
+
+        // Lateral grid seam connectors touching highway rails
+        sctx.strokeStyle = seam.cyan
+          ? 'rgba(103, 232, 249, 0.22)'
+          : 'rgba(240, 171, 252, 0.22)';
+        sctx.lineWidth = 0.95;
+        sctx.beginPath();
+        sctx.moveTo(-rx * 0.52, -ry);
+        sctx.lineTo(-rx * 0.85, -21);
+        sctx.moveTo(rx * 0.52, -ry);
+        sctx.lineTo(rx * 0.85, -21);
+        sctx.moveTo(-rx * 0.52, ry);
+        sctx.lineTo(-rx * 0.85, 21);
+        sctx.moveTo(rx * 0.52, ry);
+        sctx.lineTo(rx * 0.85, 21);
+        sctx.stroke();
+
+        // Tiny glowing vertex data node at hex center
+        sctx.fillStyle = seam.cyan
+          ? 'rgba(165, 243, 252, 0.42)'
+          : 'rgba(245, 208, 254, 0.42)';
+        sctx.beginPath();
+        sctx.arc(0, 0, 1.5, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.restore();
+      }
+      sctx.restore();
+
+      // Glowing neon cyan & magenta dual edge strips hugging both outer cyber-highway curbs
+      sctx.save();
+      sctx.lineCap = 'round';
+      sctx.lineJoin = 'round';
+      const strokeMetaStrip = (strip: FiberEdgeStrip) => {
+        if (strip.path2d) {
+          sctx.stroke(strip.path2d);
+        } else {
+          sctx.beginPath();
+          strip.points.forEach((p, idx) => {
+            if (idx === 0) sctx.moveTo(p.x, p.y);
+            else sctx.lineTo(p.x, p.y);
+          });
+          sctx.stroke();
+        }
+      };
+      for (const strip of scenery.fiberEdgeStrips) {
+        const isCyanEdge = (strip.laneIdx + (strip.side > 0 ? 1 : 0)) % 2 === 0;
+        // Soft wide neon halo rail
+        sctx.strokeStyle = isCyanEdge
+          ? 'rgba(34, 211, 238, 0.34)'
+          : 'rgba(232, 121, 249, 0.34)';
+        sctx.lineWidth = 7.4;
+        strokeMetaStrip(strip);
+
+        // Saturated dual neon tube
+        sctx.strokeStyle = isCyanEdge ? '#06b6d4' : '#d946ef';
+        sctx.lineWidth = 3.2;
+        strokeMetaStrip(strip);
+
+        // Crisp luminous white-neon filament core
+        sctx.strokeStyle = isCyanEdge ? '#cffafe' : '#fae8ff';
+        sctx.lineWidth = 1.15;
+        strokeMetaStrip(strip);
+      }
+      sctx.restore();
+
+      // Central Glitch Nexus Ring (570, 355) beneath the Giant Red Emergency Kill-Switch Console!
+      if (scenery.metaNexusCenter) {
+        const nx = scenery.metaNexusCenter.x;
+        const ny = scenery.metaNexusCenter.y;
+        sctx.save();
+        sctx.translate(nx, ny);
+
+        // Soft outer cyan-magenta nexus aura
+        const outerAura = sctx.createRadialGradient(0, 0, 26, 0, 0, 68);
+        outerAura.addColorStop(0, 'rgba(232, 121, 249, 0.26)');
+        outerAura.addColorStop(0.58, 'rgba(34, 211, 238, 0.16)');
+        outerAura.addColorStop(1, 'rgba(15, 7, 38, 0)');
+        sctx.fillStyle = outerAura;
+        sctx.beginPath();
+        sctx.arc(0, 0, 68, 0, Math.PI * 2);
+        sctx.fill();
+
+        // Deep recessed obsidian octagonal-ring cyber platform
+        sctx.fillStyle = '#070417';
+        sctx.strokeStyle = '#06b6d4';
+        sctx.lineWidth = 2.6;
+        sctx.beginPath();
+        sctx.arc(0, 0, 54, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.stroke();
+
+        // Inner iridescent indigo nexus core disc
+        const coreGrad = sctx.createRadialGradient(0, 0, 6, 0, 0, 46);
+        coreGrad.addColorStop(0, '#31105c');
+        coreGrad.addColorStop(0.58, '#17103b');
+        coreGrad.addColorStop(1, '#09061d');
+        sctx.fillStyle = coreGrad;
+        sctx.strokeStyle = '#e879f9';
+        sctx.lineWidth = 1.9;
+        sctx.beginPath();
+        sctx.arc(0, 0, 46, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.stroke();
+
+        // Embedded hexagonal cyber-circuit lattice inside Glitch Nexus
+        sctx.strokeStyle = 'rgba(34, 211, 238, 0.36)';
+        sctx.lineWidth = 1.3;
+        sctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const hx = Math.cos(a) * 34;
+          const hy = Math.sin(a) * 34;
+          if (i === 0) sctx.moveTo(hx, hy);
+          else sctx.lineTo(hx, hy);
+        }
+        sctx.closePath();
+        sctx.stroke();
+
+        // Radial neon circuit traces
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          sctx.strokeStyle = i % 2 === 0 ? 'rgba(34, 211, 238, 0.45)' : 'rgba(232, 121, 249, 0.45)';
+          sctx.lineWidth = 1.6;
+          sctx.beginPath();
+          sctx.moveTo(Math.cos(a) * 26, Math.sin(a) * 26);
+          sctx.lineTo(Math.cos(a) * 45, Math.sin(a) * 45);
+          sctx.stroke();
+
+          sctx.fillStyle = i % 2 === 0 ? '#67e8f9' : '#f0abfc';
+          sctx.beginPath();
+          sctx.arc(Math.cos(a) * 49.5, Math.sin(a) * 49.5, 2.2, 0, Math.PI * 2);
+          sctx.fill();
+        }
+        sctx.restore();
+      }
+      return;
+    }
 
     if (isMoon) {
       // Stage 7 (Midnight Rocket Launchpad): Brushed titanium-slate rocket crawlerway slabs, crisp black-and-amber hazard chevron trim, heavy blast-plate seams & central Launch Blast Pit Grate (575, 355)!
@@ -4906,6 +5457,7 @@ export class GameRenderer {
     const isCourt = theme === 'court';
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
+    const isMeta = theme === 'meta';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
 
     const strokeDynamicPaths = (
@@ -4951,8 +5503,12 @@ export class GameRenderer {
         const spacing = 115;
         const shift = (animT * 52) % spacing;
         const alpha = laneOpen ? 0.52 : 0.24;
-        ctx.strokeStyle = isFurnace || isMoon
-          ? `rgba(103, 232, 249, ${alpha})`
+        ctx.strokeStyle = isMeta
+          ? laneIdx === 0
+            ? `rgba(103, 232, 249, ${Math.min(0.85, alpha * 1.25)})`
+            : `rgba(240, 171, 252, ${Math.min(0.85, alpha * 1.25)})`
+          : isFurnace || isMoon
+            ? `rgba(103, 232, 249, ${alpha})`
           : isCourt
             ? `rgba(161, 98, 7, ${Math.min(0.82, alpha * 1.25)})`
             : isYacht
@@ -4977,6 +5533,144 @@ export class GameRenderer {
         }
       }
       ctx.restore();
+    }
+
+    if (isMeta) {
+      // Travelling neon cyan/magenta data pulses along the dual cyber-grid highway rails
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.setLineDash([12, 36]);
+      for (const strip of scenery.fiberEdgeStrips) {
+        const isCyanEdge = (strip.laneIdx + (strip.side > 0 ? 1 : 0)) % 2 === 0;
+        ctx.strokeStyle = isCyanEdge ? 'rgba(165, 243, 252, 0.78)' : 'rgba(245, 208, 254, 0.78)';
+        ctx.lineWidth = 2.4;
+        ctx.lineDashOffset = -animT * (isCyanEdge ? 58 : 48);
+        if (strip.path2d) {
+          ctx.stroke(strip.path2d);
+        } else {
+          ctx.beginPath();
+          strip.points.forEach((p, idx) => {
+            if (idx === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          });
+          ctx.stroke();
+        }
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Animated VR Portal Arch Rings pulsing near north/south loop transitions!
+      const portalGlowCyan = this.getGlowSprite('meta-portal-cyan', 64, [
+        [0, 'rgba(207, 250, 254, 0.65)'],
+        [0.42, 'rgba(34, 211, 238, 0.28)'],
+        [1, 'rgba(6, 182, 212, 0)'],
+      ]);
+      const portalGlowMag = this.getGlowSprite('meta-portal-mag', 64, [
+        [0, 'rgba(250, 232, 255, 0.65)'],
+        [0.42, 'rgba(232, 121, 249, 0.28)'],
+        [1, 'rgba(192, 38, 211, 0)'],
+      ]);
+      for (const arch of scenery.metaPortalArches) {
+        const isCyan = arch.laneIdx === 0;
+        const pulse = 0.72 + 0.28 * Math.sin(animT * 4.4 + arch.phase);
+        const ripple = (animT * 0.85 + arch.phase * 0.15) % 1;
+        ctx.save();
+        ctx.translate(arch.x, arch.y);
+        ctx.rotate(arch.ang);
+
+        const glowSpr = isCyan ? portalGlowCyan : portalGlowMag;
+        if (glowSpr) {
+          ctx.globalAlpha = 0.48 * pulse;
+          ctx.drawImage(glowSpr, -22, -38, 44, 76);
+          ctx.globalAlpha = 1;
+        }
+
+        // Outer neon VR portal ring (perspective-foreshortened arch across highway)
+        ctx.strokeStyle = isCyan
+          ? `rgba(34, 211, 238, ${0.86 * pulse})`
+          : `rgba(232, 121, 249, ${0.86 * pulse})`;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12, 31, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Counter-color inner rotating holographic dash ring
+        ctx.strokeStyle = isCyan
+          ? `rgba(240, 171, 252, ${0.82 * pulse})`
+          : `rgba(103, 232, 249, ${0.82 * pulse})`;
+        ctx.lineWidth = 1.7;
+        ctx.setLineDash([7, 5]);
+        ctx.lineDashOffset = -animT * 26;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 8.5, 25.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Subtle drifting holographic warp ring pulsing through the arch
+        ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - ripple) * 0.56})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse((ripple - 0.5) * 18, 0, 10 + ripple * 4, 28 + ripple * 6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Twin glowing anchor pylon nodes flanking the VR Portal Arch
+        for (const py of [-30, 30]) {
+          ctx.fillStyle = '#09061d';
+          ctx.strokeStyle = isCyan ? '#67e8f9' : '#f0abfc';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(0, py, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Dynamic Central Glitch Nexus Ring (570, 355) counter-spinning cyber telemetry rings
+      if (scenery.metaNexusCenter) {
+        const nx = scenery.metaNexusCenter.x;
+        const ny = scenery.metaNexusCenter.y;
+        const np = 0.5 + 0.5 * Math.sin(animT * 4.8);
+        ctx.save();
+        ctx.translate(nx, ny);
+
+        ctx.strokeStyle = `rgba(34, 211, 238, ${0.42 + 0.34 * np})`;
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([10, 8]);
+        ctx.lineDashOffset = -animT * 24;
+        ctx.beginPath();
+        ctx.arc(0, 0, 41, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(232, 121, 249, ${0.42 + 0.34 * (1 - np)})`;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([6, 8]);
+        ctx.lineDashOffset = animT * 20;
+        ctx.beginPath();
+        ctx.arc(0, 0, 33, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Flickering cyber-nexus perimeter LEDs
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + animT * 0.3;
+          const tw = 0.4 + 0.6 * Math.sin(animT * 5.8 + i * 1.1);
+          ctx.fillStyle =
+            i % 2 === 0
+              ? `rgba(103, 232, 249, ${0.48 + 0.48 * tw})`
+              : `rgba(240, 171, 252, ${0.48 + 0.48 * tw})`;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * 49.5, Math.sin(a) * 49.5, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (engine.waveIndex === 0) {
+        strokeDynamicPaths(3, 'rgba(232, 121, 249, 0.46)', [10, 18], -animT * 40);
+      }
+      return;
     }
 
     if (isMoon) {
@@ -5940,12 +6634,13 @@ export class GameRenderer {
     const isCourt = theme === 'court';
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
+    const isMeta = theme === 'meta';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
 
     // Crisp entry gate stone/wood/obsidian-portal bollards flanking the left road entrances
     const drawGateMarkers = (y: number, active: boolean, vipOnLane: boolean, laneIdx: number) => {
       ctx.save();
-      if (isFurnace) {
+      if (isFurnace || isMeta) {
         const isCyan = laneIdx === 0;
         const pulse = 0.72 + 0.28 * Math.sin(animT * 4.0 + laneIdx * 1.9);
 
@@ -6197,7 +6892,7 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(x, y);
 
-      if (isFurnace) {
+      if (isFurnace || isMeta) {
         const isCyan = laneIdx === 0;
         const pulse = 0.78 + 0.22 * Math.sin(animT * 3.8 + laneIdx * 1.7);
 
@@ -7228,6 +7923,119 @@ export class GameRenderer {
         ctx.arc(Math.cos(ang) * rEnd, Math.sin(ang) * rEnd, 2.2 + (1 - p) * 1.6, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if ((g.kind as string) === 'killswitch') {
+      // Day 8 Emergency Kill-Switch: electric cyan-magenta VR Matrix Glitch Grid & stuttering rewind wave rings covering g.radius!
+      const glitchTick = Math.floor(t * 18);
+      const jitter = (hash01(glitchTick * 13.7) - 0.5) * 4.5;
+      const matrixGrad = ctx.createRadialGradient(0, 0, 12, 0, 0, g.radius);
+      matrixGrad.addColorStop(0, `rgba(239, 68, 68, ${0.34 * fade})`);
+      matrixGrad.addColorStop(0.28, `rgba(232, 121, 249, ${0.26 * fade})`);
+      matrixGrad.addColorStop(0.68, `rgba(34, 211, 238, ${0.20 * fade})`);
+      matrixGrad.addColorStop(0.92, `rgba(232, 121, 249, ${0.28 * fade})`);
+      matrixGrad.addColorStop(1, 'rgba(6, 182, 212, 0)');
+      ctx.fillStyle = matrixGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Clipped VR Matrix Glitch Grid + periodic RGB horizontal scan-bar flickers
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius - 2, 0, Math.PI * 2);
+      ctx.clip();
+
+      const gridStep = 28;
+      ctx.lineWidth = 1.1;
+      for (let gx = -g.radius; gx <= g.radius; gx += gridStep) {
+        ctx.strokeStyle = `rgba(34, 211, 238, ${0.24 * fade})`;
+        ctx.beginPath();
+        ctx.moveTo(gx + jitter * 0.4, -g.radius);
+        ctx.lineTo(gx + jitter * 0.4, g.radius);
+        ctx.stroke();
+      }
+      for (let gy = -g.radius; gy <= g.radius; gy += gridStep) {
+        ctx.strokeStyle = `rgba(232, 121, 249, ${0.24 * fade})`;
+        ctx.beginPath();
+        ctx.moveTo(-g.radius, gy);
+        ctx.lineTo(g.radius, gy);
+        ctx.stroke();
+      }
+
+      // Quantized electric cyan & magenta horizontal matrix glitch bars
+      for (let b = 0; b < 8; b++) {
+        const by = (hash01(glitchTick * 7.3 + b * 19.1) - 0.5) * g.radius * 1.65;
+        const bx = (hash01(glitchTick * 11.9 + b * 31.3) - 0.5) * g.radius * 1.25;
+        const bw = 42 + hash01(glitchTick * 5.1 + b * 13.7) * 90;
+        const bh = 2.5 + (b % 3) * 1.6;
+        ctx.fillStyle =
+          b % 3 === 0
+            ? `rgba(248, 113, 113, ${0.52 * fade})`
+            : b % 2 === 0
+              ? `rgba(34, 211, 238, ${0.56 * fade})`
+              : `rgba(232, 121, 249, ${0.56 * fade})`;
+        ctx.fillRect(bx - bw / 2, by - bh / 2, bw, bh);
+      }
+      ctx.restore();
+
+      // 3 stuttering INWARD-contracting rewind wave rings (time-rewind visual!)
+      for (let wIdx = 0; wIdx < 3; wIdx++) {
+        const rawP = (t * 1.35 + wIdx * 0.333) % 1;
+        // Slight stutter quantization for VHS rewind feel
+        const quantP = Math.floor(rawP * 14) / 14;
+        const wr = g.radius * (1 - quantP * 0.84);
+        const wFade = Math.sin(rawP * Math.PI) * fade;
+        ctx.strokeStyle =
+          wIdx === 0
+            ? `rgba(103, 232, 249, ${0.92 * wFade})`
+            : wIdx === 1
+              ? `rgba(240, 171, 252, ${0.90 * wFade})`
+              : `rgba(248, 113, 113, ${0.84 * wFade})`;
+        ctx.lineWidth = 3.2 - quantP * 1.4;
+        ctx.setLineDash([16, 10]);
+        ctx.lineDashOffset = t * 65 * (wIdx % 2 === 0 ? 1 : -1);
+        ctx.beginPath();
+        ctx.arc(0, 0, wr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // Glowing outer glitch boundary + active countdown arc
+      ctx.strokeStyle = `rgba(34, 211, 238, ${0.92 * fade})`;
+      ctx.lineWidth = 3.0;
+      ctx.setLineDash([18, 9]);
+      ctx.lineDashOffset = t * 56;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = `rgba(240, 171, 252, ${0.88 * fade})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius * 0.89, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * activeFrac);
+      ctx.stroke();
+
+      // 8 glowing rewind double-chevron '<<' icons orbiting inside the glitch field
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 - t * 1.15;
+        const rd = g.radius * (0.48 + (i % 2) * 0.24);
+        const cx = Math.cos(ang) * rd;
+        const cy = Math.sin(ang) * rd;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = i % 2 === 0 ? `rgba(103, 232, 249, ${0.88 * fade})` : `rgba(240, 171, 252, ${0.88 * fade})`;
+        ctx.lineWidth = 2.1;
+        for (const ox of [-4.5, 2.5]) {
+          ctx.beginPath();
+          ctx.moveTo(ox + 3.5, -4.5);
+          ctx.lineTo(ox - 2.5, 0);
+          ctx.lineTo(ox + 3.5, 4.5);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     } else {
       // Day 3 Server Reboot: crisp icy-blue coolant field shimmer across g.radius!
       const shimmer = 0.8 + 0.2 * Math.sin(t * 7.5);
@@ -7695,6 +8503,109 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  private drawKillswitchActiveHudOverlay(
+    g: StageGadgetState,
+    engine: GameEngine,
+    ui: RenderUIState
+  ): void {
+    const ctx = this.ctx;
+    const isHover = Boolean(ui.hoveredGadget);
+    const canAfford = engine.gold >= g.cost;
+    const scale = isHover ? 1.07 : 1;
+    const r = 25;
+
+    ctx.save();
+    ctx.translate(g.x, g.y);
+
+    // Always-unoccluded Kill-Switch label pill drawn ON TOP of active cyan-magenta VR Matrix Glitch Grid!
+    const shortLbl = translate(engine.lang, 'gadget.killswitch.short');
+    const nameLbl = translate(engine.lang, 'gadget.killswitch.name');
+    const labelText =
+      shortLbl !== 'gadget.killswitch.short'
+        ? shortLbl
+        : nameLbl !== 'gadget.killswitch.name'
+          ? nameLbl
+          : 'KILL-SWITCH';
+    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    ctx.font = labelFont;
+    const pillW = Math.max(60, Math.min(134, Math.ceil(ctx.measureText(labelText).width) + 14));
+    const pillH = 16;
+    const pillY = -(r + 24) * scale;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2 + 1, pillY + 1.5, pillW, pillH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = '#1e0b2e';
+    ctx.strokeStyle = isHover ? '#ffffff' : '#f43f5e';
+    ctx.lineWidth = 1.75;
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2, pillY, pillW, pillH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#67e8f9';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labelText, 0, pillY + pillH / 2 + 0.5, pillW - 8);
+
+    // Bottom flanking pills: Cooldown (left) + Price $55 (right) always legible above glitch waves!
+    const badgeY = (r - 3) * scale;
+    const badgeH = 16;
+    const badgeFont = '900 10px monospace';
+    ctx.font = badgeFont;
+
+    if (g.cd > 0) {
+      const cdText = `${Math.ceil(g.cd)}s`;
+      const cdW = Math.max(34, Math.ceil(ctx.measureText(cdText).width) + 10);
+      const cdX = -20 * scale;
+
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+      ctx.beginPath();
+      ctx.roundRect(cdX - cdW / 2 + 1, badgeY - badgeH / 2 + 1.5, cdW, badgeH, 6);
+      ctx.fill();
+
+      ctx.fillStyle = '#170a2b';
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(cdX - cdW / 2, badgeY - badgeH / 2, cdW, badgeH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#cffafe';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cdText, cdX, badgeY + 0.5);
+    }
+
+    const priceText = `$${g.cost}`;
+    const priceW = Math.max(34, Math.ceil(ctx.measureText(priceText).width) + 10);
+    const priceX = (g.cd > 0 ? 20 : 16) * scale;
+    const shortGold = !canAfford;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+    ctx.beginPath();
+    ctx.roundRect(priceX - priceW / 2 + 1, badgeY - badgeH / 2 + 1.5, priceW, badgeH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = g.cd > 0 ? '#1e293b' : shortGold ? '#450a0a' : '#451a03';
+    ctx.strokeStyle = g.cd > 0 ? '#64748b' : shortGold ? '#dc2626' : '#facc15';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(priceX - priceW / 2, badgeY - badgeH / 2, priceW, badgeH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = g.cd > 0 ? '#94a3b8' : shortGold ? '#fca5a5' : '#fde047';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(priceText, priceX, badgeY + 0.5);
+
+    ctx.restore();
+  }
+
   private drawSpotlightAirOverlay(g: StageGadgetState, engine: GameEngine): void {
     const ctx = this.ctx;
     const t = engine.time > 0 ? engine.time : this.uiAnimTime;
@@ -7866,6 +8777,7 @@ export class GameRenderer {
     const isFilibuster = g.kind === 'filibuster';
     const isChampagne = (g.kind as string) === 'champagne';
     const isThruster = (g.kind as string) === 'thruster';
+    const isKillswitch = (g.kind as string) === 'killswitch';
     const isReady = g.cd <= 0 && g.activeTimer <= 0;
     const isActive = g.activeTimer > 0;
     const canAfford = engine.gold >= g.cost;
@@ -7901,6 +8813,10 @@ export class GameRenderer {
         halo.addColorStop(0, isActive ? 'rgba(224, 242, 254, 0.85)' : isHover ? 'rgba(254, 215, 170, 0.75)' : 'rgba(251, 146, 60, 0.48)');
         halo.addColorStop(0.55, isActive ? 'rgba(251, 146, 60, 0.48)' : isHover ? 'rgba(249, 115, 22, 0.34)' : 'rgba(234, 88, 12, 0.18)');
         halo.addColorStop(1, 'rgba(234, 88, 12, 0)');
+      } else if (isKillswitch) {
+        halo.addColorStop(0, isActive ? 'rgba(103, 232, 249, 0.85)' : isHover ? 'rgba(254, 202, 202, 0.78)' : 'rgba(244, 63, 94, 0.52)');
+        halo.addColorStop(0.55, isActive ? 'rgba(232, 121, 249, 0.46)' : isHover ? 'rgba(34, 211, 238, 0.34)' : 'rgba(34, 211, 238, 0.20)');
+        halo.addColorStop(1, 'rgba(15, 7, 38, 0)');
       } else {
         halo.addColorStop(0, isHover ? 'rgba(103, 232, 249, 0.62)' : 'rgba(34, 211, 238, 0.38)');
         halo.addColorStop(0.6, isHover ? 'rgba(56, 189, 248, 0.28)' : 'rgba(14, 165, 233, 0.14)');
@@ -7925,7 +8841,9 @@ export class GameRenderer {
               ? `rgba(255, 251, 235, ${(1 - ringF) * 0.88})`
               : isThruster
                 ? `rgba(251, 146, 60, ${(1 - ringF) * 0.90})`
-                : `rgba(103, 232, 249, ${(1 - ringF) * 0.78})`;
+                : isKillswitch
+                  ? `rgba(244, 63, 94, ${(1 - ringF) * 0.92})`
+                  : `rgba(103, 232, 249, ${(1 - ringF) * 0.78})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, r + 2 + ringF * 14, 0, Math.PI * 2);
@@ -8132,6 +9050,46 @@ export class GameRenderer {
         ctx.arc(Math.cos(a) * (r + 0.2), Math.sin(a) * (r + 0.2), 1.25, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (isKillswitch) {
+      // Day 8 Emergency Kill-Switch Breaker Console: sleek crimson-and-cyan cyber housing with 4 neon circuit clamps!
+      for (let c = 0; c < 4; c++) {
+        const ca = (c * Math.PI) / 2 + Math.PI / 4;
+        ctx.save();
+        ctx.rotate(ca);
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(r - 1.5, -4.5, 9.5, 9, 2.2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isActive ? '#f0abfc' : '#f43f5e';
+        ctx.fillRect(r + 1.5, -1.8, 4, 3.6);
+        ctx.restore();
+      }
+
+      // Midnight-obsidian cyber bezel with glowing electric cyan rim
+      const ksBezel = ctx.createLinearGradient(-r, -r, r, r);
+      ksBezel.addColorStop(0, '#1e1b4b');
+      ksBezel.addColorStop(0.5, '#09061d');
+      ksBezel.addColorStop(1, '#3b0764');
+      ctx.fillStyle = ksBezel;
+      ctx.strokeStyle = isHover ? '#ffffff' : isActive ? '#e879f9' : '#22d3ee';
+      ctx.lineWidth = isHover ? 3 : 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Crimson-and-cyan dual segmented breaker collar
+      ctx.strokeStyle = isActive ? '#67e8f9' : '#f43f5e';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([7, 5]);
+      ctx.lineDashOffset = -t * (isActive ? 36 : 14);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 0.3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
     } else {
       // Glowing cyan Server Reboot console bezel
       ctx.fillStyle = '#0c192c';
@@ -8221,6 +9179,22 @@ export class GameRenderer {
         dishGrad.addColorStop(0.52, '#1e293b');
         dishGrad.addColorStop(1, '#090d16');
       }
+    } else if (isKillswitch) {
+      // Glossy Giant Red Emergency Kill-Switch Dome Button!
+      if (isActive) {
+        dishGrad.addColorStop(0, '#ffffff');
+        dishGrad.addColorStop(0.38, '#67e8f9');
+        dishGrad.addColorStop(0.75, '#e879f9');
+        dishGrad.addColorStop(1, '#701a75');
+      } else if (g.cd > 0) {
+        dishGrad.addColorStop(0, '#334155');
+        dishGrad.addColorStop(1, '#0f172a');
+      } else {
+        dishGrad.addColorStop(0, '#fca5a5');
+        dishGrad.addColorStop(0.28, '#ef4444');
+        dishGrad.addColorStop(0.75, '#b91c1c');
+        dishGrad.addColorStop(1, '#450a0a');
+      }
     } else {
       if (isActive) {
         dishGrad.addColorStop(0, '#e0f2fe');
@@ -8248,7 +9222,11 @@ export class GameRenderer {
               ? isActive
                 ? '#e0f2fe'
                 : '#fb923c'
-              : '#38bdf8';
+              : isKillswitch
+                ? isActive
+                  ? '#cffafe'
+                  : '#fca5a5'
+                : '#38bdf8';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
@@ -8391,6 +9369,45 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
       ctx.restore();
+    } else if (isKillswitch) {
+      // Crisp glowing Giant Red Emergency Kill-Switch Power-Cut Emblem + glossy dome highlight!
+      ctx.save();
+      const vib = isActive ? Math.sin(t * 42) * 1.1 : 0;
+      ctx.translate(vib, 0);
+
+      // Glossy emergency dome specular arc at upper-left
+      if (g.cd <= 0 && !isActive) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(-5.5, -8.5, 7.5, 3.8, -0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Bold glowing Power-Cut symbol (open ring + vertical breaker stem)
+      const iconCol = isActive
+        ? '#0f172a'
+        : g.cd > 0
+          ? '#64748b'
+          : canAfford
+            ? '#ffffff'
+            : '#fecaca';
+      ctx.strokeStyle = iconCol;
+      ctx.lineWidth = 3.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 1.5, 8.8, -Math.PI * 0.26, Math.PI * 1.26);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -10.5);
+      ctx.lineTo(0, -0.8);
+      ctx.stroke();
+
+      // Subtle cyan-white electric spark when ready or active
+      if (isActive || (isReady && canAfford)) {
+        const sp = 0.65 + 0.35 * Math.sin(t * 10);
+        this.drawFourPointStar(0, -10.5, 4.2 * sp, isActive ? '#ffffff' : '#67e8f9');
+      }
+      ctx.restore();
     } else {
       // Glowing cyan cooling fan + power ring emblem
       const fanSpeed = isActive ? 14 : g.cd > 0 ? 0.4 : 2.8;
@@ -8432,9 +9449,11 @@ export class GameRenderer {
         ? '#fef08a'
         : isSpotlight || isChampagne || isThruster
           ? '#ffffff'
-          : isFilibuster
-            ? '#fca5a5'
-            : '#e0f2fe';
+          : isKillswitch
+            ? '#67e8f9'
+            : isFilibuster
+              ? '#fca5a5'
+              : '#e0f2fe';
       ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.arc(0, 0, r + 1.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * aFrac);
@@ -8462,7 +9481,9 @@ export class GameRenderer {
           ? 'rgba(250, 204, 21, 0.85)'
           : isThruster
             ? 'rgba(251, 146, 60, 0.90)'
-            : 'rgba(56, 189, 248, 0.9)';
+            : isKillswitch
+              ? 'rgba(244, 63, 94, 0.92)'
+              : 'rgba(56, 189, 248, 0.9)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, r - 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cdFrac);
@@ -8478,19 +9499,23 @@ export class GameRenderer {
       ctx.fillStyle =
         isRoadblock || isSpotlight || isFilibuster || isChampagne || isThruster
           ? '#fef08a'
-          : '#bae6fd';
+          : isKillswitch
+            ? '#67e8f9'
+            : '#bae6fd';
       ctx.fillText(secLabel, 0, 1);
     }
 
     ctx.restore(); // end scale
 
-    // When Day 5 Filibuster paper mountain, Day 6 Champagne foam, or Day 7 Thruster plasma is active, draw label/cooldown/cost pills ON TOP so they are NEVER occluded!
+    // When Day 5 Filibuster paper mountain, Day 6 Champagne foam, Day 7 Thruster plasma, or Day 8 Kill-Switch glitch grid is active, draw label/cooldown/cost pills ON TOP so they are NEVER occluded!
     if (
       (isFilibuster && isActive) ||
       (isChampagne &&
         (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'champagneWave'))) ||
       (isThruster &&
-        (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'thrusterBlast')))
+        (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'thrusterBlast'))) ||
+      (isKillswitch &&
+        (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'killswitchGlitch')))
     ) {
       ctx.restore();
       return;
@@ -8523,6 +9548,12 @@ export class GameRenderer {
         const n = translate(engine.lang, 'gadget.thruster.name');
         return n !== 'gadget.thruster.name' ? n : 'THRUSTER';
       }
+      if (isKillswitch) {
+        const s = translate(engine.lang, 'gadget.killswitch.short');
+        if (s !== 'gadget.killswitch.short') return s;
+        const n = translate(engine.lang, 'gadget.killswitch.name');
+        return n !== 'gadget.killswitch.name' ? n : 'KILL-SWITCH';
+      }
       return translate(engine.lang, 'canvas.reboot');
     };
     const labelText = resolveGadgetLabel();
@@ -8547,7 +9578,9 @@ export class GameRenderer {
             ? '#0c2340'
             : isThruster
               ? '#0f172a'
-              : '#082f49';
+              : isKillswitch
+                ? '#1e0b2e'
+                : '#082f49';
     ctx.strokeStyle = isHover
       ? '#ffffff'
       : isRoadblock
@@ -8558,7 +9591,9 @@ export class GameRenderer {
             ? '#eab308'
             : isThruster
               ? '#fb923c'
-              : '#38bdf8';
+              : isKillswitch
+                ? '#f43f5e'
+                : '#38bdf8';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.roundRect(-pillW / 2, pillY, pillW, pillH, 6);
@@ -8568,7 +9603,9 @@ export class GameRenderer {
     ctx.fillStyle =
       isRoadblock || isSpotlight || isFilibuster || isChampagne || isThruster
         ? '#fef08a'
-        : '#e0f2fe';
+        : isKillswitch
+          ? '#67e8f9'
+          : '#e0f2fe';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(labelText, 0, pillY + pillH / 2 + 0.5, pillW - 8);
@@ -8673,6 +9710,7 @@ export class GameRenderer {
     const isCourt = theme === 'court';
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
+    const isMeta = theme === 'meta';
     const pulse = 0.5 + 0.5 * Math.sin((engine.time > 0 ? engine.time : this.uiAnimTime) * 4.2);
 
     for (const pad of stage.pads) {
@@ -8685,8 +9723,8 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(pad.x, pad.y);
 
-      // Stage 3/4/7: Subtle outer rim light around dark build pedestals so they pop cleanly
-      if (isFurnace || isStudio || isMoon) {
+      // Stage 3/4/7/8: Subtle outer rim light around dark build pedestals so they pop cleanly
+      if (isFurnace || isStudio || isMoon || isMeta) {
         const padRim = isFurnace
           ? this.getGlowSprite(
               'pad-rim-furnace',
@@ -8698,27 +9736,38 @@ export class GameRenderer {
               ],
               0.35
             )
-          : isMoon
+          : isMeta
             ? this.getGlowSprite(
-                'pad-rim-moon',
+                'pad-rim-meta',
                 64,
                 [
-                  [0, 'rgba(56, 189, 248, 0.28)'],
-                  [0.62, 'rgba(245, 158, 11, 0.14)'],
-                  [1, 'rgba(14, 23, 42, 0)'],
+                  [0, 'rgba(232, 121, 249, 0.30)'],
+                  [0.58, 'rgba(34, 211, 238, 0.20)'],
+                  [1, 'rgba(9, 7, 26, 0)'],
                 ],
                 0.35
               )
-            : this.getGlowSprite(
-                'pad-rim-studio',
-                64,
-                [
-                  [0, 'rgba(251, 191, 36, 0.24)'],
-                  [0.65, 'rgba(244, 63, 94, 0.14)'],
-                  [1, 'rgba(25, 23, 41, 0)'],
-                ],
-                0.35
-              );
+            : isMoon
+              ? this.getGlowSprite(
+                  'pad-rim-moon',
+                  64,
+                  [
+                    [0, 'rgba(56, 189, 248, 0.28)'],
+                    [0.62, 'rgba(245, 158, 11, 0.14)'],
+                    [1, 'rgba(14, 23, 42, 0)'],
+                  ],
+                  0.35
+                )
+              : this.getGlowSprite(
+                  'pad-rim-studio',
+                  64,
+                  [
+                    [0, 'rgba(251, 191, 36, 0.24)'],
+                    [0.65, 'rgba(244, 63, 94, 0.14)'],
+                    [1, 'rgba(25, 23, 41, 0)'],
+                  ],
+                  0.35
+                );
         if (padRim) {
           ctx.globalAlpha = 0.7 + pulse * 0.3;
           ctx.drawImage(padRim, -46, -24, 92, 52);
@@ -8726,8 +9775,8 @@ export class GameRenderer {
         }
       }
 
-      // Soft ground shadow under stone/aerospace foundation
-      ctx.fillStyle = isFurnace || isStudio || isMoon
+      // Soft ground shadow under stone/aerospace/neon-crystal foundation
+      ctx.fillStyle = isFurnace || isStudio || isMoon || isMeta
         ? 'rgba(4, 8, 18, 0.62)'
         : isYacht
           ? 'rgba(6, 26, 46, 0.42)'
@@ -8740,56 +9789,66 @@ export class GameRenderer {
       ctx.ellipse(0, 7, 37, 20, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Golden/cyan selection/hover aura
+      // Golden/cyan/magenta selection/hover aura
       if (isSelected || isHover) {
         ctx.strokeStyle = isSelected
           ? `rgba(250, 204, 21, ${0.7 + pulse * 0.3})`
-          : isFurnace || isMoon
-            ? 'rgba(103, 232, 249, 0.88)'
-            : 'rgba(254, 240, 138, 0.75)';
+          : isMeta
+            ? 'rgba(240, 171, 252, 0.92)'
+            : isFurnace || isMoon
+              ? 'rgba(103, 232, 249, 0.88)'
+              : 'rgba(254, 240, 138, 0.75)';
         ctx.lineWidth = isSelected ? 3.5 : 2.5;
         ctx.beginPath();
         ctx.ellipse(0, 0, 39, 21, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // Beveled stone / obsidian / studio / marble / yacht / aerospace titanium pad rim
+      // Beveled stone / obsidian / studio / marble / yacht / aerospace titanium / neon crystal pad rim
       ctx.fillStyle = isFurnace
         ? '#1e293b'
         : isMoon
           ? '#1e293b'
-          : isStudio
-            ? '#2c223c'
-            : isYacht
-              ? '#0c2340'
-              : isCourt
-                ? '#7c5d36'
-                : isBridge
-                  ? '#576071'
-                  : '#64748b';
+          : isMeta
+            ? '#130c2e'
+            : isStudio
+              ? '#2c223c'
+              : isYacht
+                ? '#0c2340'
+                : isCourt
+                  ? '#7c5d36'
+                  : isBridge
+                    ? '#576071'
+                    : '#64748b';
       ctx.strokeStyle =
         isFurnace || isStudio
           ? '#070b14'
-          : isMoon
-            ? '#f59e0b'
-            : isYacht
-              ? '#ca8a04'
-              : isCourt
-                ? '#3b2e20'
-                : '#1e293b';
+          : isMeta
+            ? '#22d3ee'
+            : isMoon
+              ? '#f59e0b'
+              : isYacht
+                ? '#ca8a04'
+                : isCourt
+                  ? '#3b2e20'
+                  : '#1e293b';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.ellipse(0, 3, 35, 18.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Sunlit / midnight-steel / soundstage / courthouse marble / yacht white-gold / aerospace titanium deck top surface
+      // Sunlit / midnight-steel / soundstage / courthouse marble / yacht / titanium / neon crystal deck surface
       const grad = ctx.createLinearGradient(0, -18, 0, 18);
       if (isSelected) {
         grad.addColorStop(0, '#fef9c3');
         grad.addColorStop(1, '#facc15');
       } else if (isHover) {
-        if (isFurnace || isMoon) {
+        if (isMeta) {
+          grad.addColorStop(0, '#fae8ff');
+          grad.addColorStop(0.55, '#a855f7');
+          grad.addColorStop(1, '#0891b2');
+        } else if (isFurnace || isMoon) {
           grad.addColorStop(0, '#bae6fd');
           grad.addColorStop(1, '#0284c7');
         } else if (isStudio) {
@@ -8802,6 +9861,10 @@ export class GameRenderer {
           grad.addColorStop(0, '#fffdf7');
           grad.addColorStop(1, '#e2d7be');
         }
+      } else if (isMeta) {
+        grad.addColorStop(0, '#3b1d6a');
+        grad.addColorStop(0.52, '#22154d');
+        grad.addColorStop(1, '#110b2e');
       } else if (isFurnace) {
         grad.addColorStop(0, '#4b6182');
         grad.addColorStop(1, '#2a3954');
@@ -8829,41 +9892,47 @@ export class GameRenderer {
       ctx.fillStyle = grad;
       ctx.strokeStyle = isSelected
         ? '#a16207'
-        : isFurnace || isMoon
+        : isMeta
           ? isHover
-            ? '#e0f2fe'
-            : isMoon
-              ? 'rgba(56, 189, 248, 0.78)'
-              : 'rgba(56, 189, 248, 0.65)'
-          : isStudio
+            ? '#ffffff'
+            : 'rgba(232, 121, 249, 0.84)'
+          : isFurnace || isMoon
             ? isHover
-              ? '#fef9c3'
-              : 'rgba(250, 204, 21, 0.68)'
-            : isYacht
+              ? '#e0f2fe'
+              : isMoon
+                ? 'rgba(56, 189, 248, 0.78)'
+                : 'rgba(56, 189, 248, 0.65)'
+            : isStudio
               ? isHover
-                ? '#0c2340'
-                : '#ca8a04'
-              : isCourt
-                ? '#6b4e2b'
-                : '#334155';
+                ? '#fef9c3'
+                : 'rgba(250, 204, 21, 0.68)'
+              : isYacht
+                ? isHover
+                  ? '#0c2340'
+                  : '#ca8a04'
+                : isCourt
+                  ? '#6b4e2b'
+                  : '#334155';
       ctx.lineWidth = isSelected ? 2.8 : 2.2;
       ctx.beginPath();
       ctx.ellipse(0, 0, 34, 17.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Carved stone / brass / aerospace hazard deck segment notches around edge
-      ctx.strokeStyle = isFurnace
-        ? 'rgba(125, 211, 252, 0.34)'
-        : isMoon
-          ? 'rgba(251, 146, 60, 0.56)'
-          : isStudio
-            ? 'rgba(253, 224, 71, 0.34)'
-            : isYacht
-              ? 'rgba(180, 124, 22, 0.45)'
-              : isCourt
-                ? 'rgba(120, 88, 46, 0.34)'
-                : 'rgba(51, 65, 85, 0.35)';
+      // Carved stone / brass / aerospace / neon-crystal facet notches around edge
+      ctx.strokeStyle = isMeta
+        ? 'rgba(103, 232, 249, 0.52)'
+        : isFurnace
+          ? 'rgba(125, 211, 252, 0.34)'
+          : isMoon
+            ? 'rgba(251, 146, 60, 0.56)'
+            : isStudio
+              ? 'rgba(253, 224, 71, 0.34)'
+              : isYacht
+                ? 'rgba(180, 124, 22, 0.45)'
+                : isCourt
+                  ? 'rgba(120, 88, 46, 0.34)'
+                  : 'rgba(51, 65, 85, 0.35)';
       ctx.lineWidth = 1.4;
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
@@ -8873,20 +9942,22 @@ export class GameRenderer {
         ctx.stroke();
       }
 
-      // Inner carved / aerospace docking ring
+      // Inner carved / aerospace / holographic docking ring
       ctx.strokeStyle = isSelected
         ? 'rgba(133, 77, 14, 0.55)'
-        : isFurnace
-          ? 'rgba(192, 132, 252, 0.48)'
-          : isMoon
-            ? 'rgba(103, 232, 249, 0.65)'
-            : isStudio
-              ? 'rgba(251, 113, 133, 0.50)'
-              : isYacht
-                ? 'rgba(12, 35, 64, 0.55)'
-                : isCourt
-                  ? 'rgba(161, 98, 7, 0.48)'
-                  : 'rgba(71, 85, 105, 0.48)';
+        : isMeta
+          ? 'rgba(34, 211, 238, 0.72)'
+          : isFurnace
+            ? 'rgba(192, 132, 252, 0.48)'
+            : isMoon
+              ? 'rgba(103, 232, 249, 0.65)'
+              : isStudio
+                ? 'rgba(251, 113, 133, 0.50)'
+                : isYacht
+                  ? 'rgba(12, 35, 64, 0.55)'
+                  : isCourt
+                    ? 'rgba(161, 98, 7, 0.48)'
+                    : 'rgba(71, 85, 105, 0.48)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.ellipse(0, 0, 23, 11.5, 0, 0, Math.PI * 2);
@@ -8895,25 +9966,29 @@ export class GameRenderer {
       // Crisp plus icon
       ctx.fillStyle = isSelected
         ? '#713f12'
-        : isFurnace || isMoon
+        : isMeta
           ? isHover
             ? '#ffffff'
-            : '#67e8f9'
-          : isStudio
+            : '#f0abfc'
+          : isFurnace || isMoon
             ? isHover
-              ? '#451a03'
-              : '#fde047'
-            : isYacht
+              ? '#ffffff'
+              : '#67e8f9'
+            : isStudio
               ? isHover
-                ? '#ca8a04'
-                : '#0c2340'
-              : isCourt
+                ? '#451a03'
+                : '#fde047'
+              : isYacht
                 ? isHover
-                  ? '#451a03'
-                  : '#6b4e2b'
-                : isHover
-                  ? '#0f172a'
-                  : '#475569';
+                  ? '#ca8a04'
+                  : '#0c2340'
+                : isCourt
+                  ? isHover
+                    ? '#451a03'
+                    : '#6b4e2b'
+                  : isHover
+                    ? '#0f172a'
+                    : '#475569';
       ctx.font = '900 18px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -8926,6 +10001,91 @@ export class GameRenderer {
   private drawRangesAndTargeting(engine: GameEngine, ui: RenderUIState): void {
     const ctx = this.ctx;
     const stage = engine.getStage();
+    const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
+
+    // Subtle translucent golden-magenta PR Broadcast Aura ring for all active Hype Beacon towers!
+    for (const tw of engine.towers) {
+      if ((tw.type as string) !== 'beacon') continue;
+      const isDisabled = (tw.jamTimer ?? 0) > 0 || getTowerFrozenTimer(tw) > 0;
+      const isFocused = ui.selectedPadId === tw.padId || ui.hoveredPadId === tw.padId;
+      if (isDisabled && !isFocused) continue;
+
+      const stat = getTowerStat(tw.type, tw.level, tw.branch);
+      const auraR = stat.range * (isTowerOverclocked(tw) ? 1.1 : 1);
+      const pulse = 0.72 + 0.28 * Math.sin(animT * 3.4 + tw.id * 1.1);
+      ctx.save();
+
+      if (isFocused) {
+        // Rich crisp golden-magenta PR Broadcast Aura ring + synergy tethers when selected or hovered!
+        const auraGrad = ctx.createRadialGradient(tw.x, tw.y, 18, tw.x, tw.y, auraR);
+        auraGrad.addColorStop(0, 'rgba(254, 240, 138, 0.05)');
+        auraGrad.addColorStop(0.68, `rgba(232, 121, 249, ${0.10 * pulse})`);
+        auraGrad.addColorStop(0.95, `rgba(250, 204, 21, ${0.18 * pulse})`);
+        auraGrad.addColorStop(1, 'rgba(232, 121, 249, 0)');
+        ctx.fillStyle = auraGrad;
+        ctx.beginPath();
+        ctx.arc(tw.x, tw.y, auraR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = `rgba(240, 171, 252, ${0.84 * pulse})`;
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([12, 8]);
+        ctx.lineDashOffset = -animT * 28;
+        ctx.beginPath();
+        ctx.arc(tw.x, tw.y, auraR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.52 * pulse})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(tw.x, tw.y, auraR - 4, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Crisp golden-magenta dashed broadcast tethers to every non-beacon tower boosted inside range!
+        for (const other of engine.towers) {
+          if (other.id === tw.id || (other.type as string) === 'beacon') continue;
+          if (Math.hypot(other.x - tw.x, other.y - tw.y) > auraR + 4) continue;
+          ctx.strokeStyle = `rgba(254, 240, 138, ${0.42 * pulse})`;
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([5, 5]);
+          ctx.lineDashOffset = -animT * 26;
+          ctx.beginPath();
+          ctx.moveTo(tw.x, tw.y - 10);
+          ctx.lineTo(other.x, other.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      } else {
+        // Gentle faint ambient golden-magenta broadcast pulse ring so active Beacons read effortlessly!
+        const faintGrad = ctx.createRadialGradient(tw.x, tw.y, auraR * 0.55, tw.x, tw.y, auraR);
+        faintGrad.addColorStop(0, 'rgba(232, 121, 249, 0)');
+        faintGrad.addColorStop(0.86, `rgba(232, 121, 249, ${0.045 * pulse})`);
+        faintGrad.addColorStop(1, `rgba(250, 204, 21, ${0.075 * pulse})`);
+        ctx.fillStyle = faintGrad;
+        ctx.beginPath();
+        ctx.arc(tw.x, tw.y, auraR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = `rgba(240, 171, 252, ${0.24 + 0.12 * pulse})`;
+        ctx.lineWidth = 1.3;
+        ctx.setLineDash([8, 12]);
+        ctx.lineDashOffset = -animT * 14;
+        ctx.beginPath();
+        ctx.arc(tw.x, tw.y, auraR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Gentle faint expanding golden-magenta broadcast wave pulse inside aura
+        const waveP = (animT * 0.42 + tw.id * 0.29) % 1;
+        ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - waveP) * 0.24})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(tw.x, tw.y, 26 + waveP * (auraR - 26), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Range preview for selected tower
     const preview = ui.previewRange ?? null;
@@ -8933,23 +10093,30 @@ export class GameRenderer {
       const tw = engine.getTowerAtPad(ui.selectedPadId);
       if (tw) {
         const stat = getTowerStat(tw.type, tw.level, tw.branch);
+        const isBeacon = (tw.type as string) === 'beacon';
+        const effectiveRange =
+          stat.range *
+          (isTowerOverclocked(tw) ? 1.1 : 1) *
+          (isBeacon ? 1 : getTowerBeaconRangeMult(tw));
         const dimmingForUpgrade =
           preview !== null && Math.hypot(preview.x - tw.x, preview.y - tw.y) < 8;
         ctx.save();
-        const isArtillery = tw.type === 'artillery';
-        ctx.strokeStyle = isArtillery
-          ? dimmingForUpgrade
-            ? 'rgba(249, 115, 22, 0.36)'
-            : 'rgba(249, 115, 22, 0.82)'
-          : dimmingForUpgrade
-            ? 'rgba(56, 189, 248, 0.36)'
-            : 'rgba(56, 189, 248, 0.8)';
-        ctx.fillStyle = isArtillery ? 'rgba(249, 115, 22, 0.11)' : 'rgba(56, 189, 248, 0.10)';
-        ctx.lineWidth = dimmingForUpgrade ? 1.6 : 2.2;
-        ctx.beginPath();
-        ctx.arc(tw.x, tw.y, stat.range, 0, Math.PI * 2);
-        if (!dimmingForUpgrade) ctx.fill();
-        ctx.stroke();
+        if (!isBeacon) {
+          const isArtillery = tw.type === 'artillery';
+          ctx.strokeStyle = isArtillery
+            ? dimmingForUpgrade
+              ? 'rgba(249, 115, 22, 0.36)'
+              : 'rgba(249, 115, 22, 0.82)'
+            : dimmingForUpgrade
+              ? 'rgba(56, 189, 248, 0.36)'
+              : 'rgba(56, 189, 248, 0.8)';
+          ctx.fillStyle = isArtillery ? 'rgba(249, 115, 22, 0.11)' : 'rgba(56, 189, 248, 0.10)';
+          ctx.lineWidth = dimmingForUpgrade ? 1.6 : 2.2;
+          ctx.beginPath();
+          ctx.arc(tw.x, tw.y, effectiveRange, 0, Math.PI * 2);
+          if (!dimmingForUpgrade) ctx.fill();
+          ctx.stroke();
+        }
 
         // @bot Scrapers Lv.3B speed-aura buff radius preview (185px)
         if (tw.type === 'barracks' && tw.level === 3 && tw.branch === 'b') {
@@ -9199,6 +10366,7 @@ export class GameRenderer {
     const isCourt = theme === 'court';
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
+    const isMeta = theme === 'meta';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
     const img = assets.get('castle-t3');
     const maxLives = Math.max(1, engine.maxLives);
@@ -9253,6 +10421,28 @@ export class GameRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
+    } else if (isMeta) {
+      // Stage 8 (Metaverse Sanctuary): Holographic neon cyan-magenta cyber-nexus floor halo beneath castle!
+      const pulse = 0.8 + 0.2 * Math.sin(animT * 2.8);
+      const metaHalo = ctx.createRadialGradient(2, 54, 18, 2, 54, 148);
+      metaHalo.addColorStop(0, `rgba(232, 121, 249, ${0.34 * pulse})`);
+      metaHalo.addColorStop(0.5, `rgba(34, 211, 238, ${0.22 * pulse})`);
+      metaHalo.addColorStop(1, 'rgba(9, 7, 26, 0)');
+      ctx.fillStyle = metaHalo;
+      ctx.beginPath();
+      ctx.ellipse(2, 54, 148, 56, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(34, 211, 238, ${0.52 * pulse})`;
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([12, 8]);
+      ctx.lineDashOffset = -animT * 24;
+      ctx.beginPath();
+      ctx.ellipse(4, 55, 116, 44, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     // Stage 3 (4 AM Server Furnace): Extra cool cyan/violet server-glow reflection halo on the ground beneath the castle!
@@ -9293,7 +10483,7 @@ export class GameRenderer {
     }
 
     // Ground shadow
-    ctx.fillStyle = isFurnace || isStudio || isMoon
+    ctx.fillStyle = isFurnace || isStudio || isMoon || isMeta
       ? 'rgba(4, 8, 20, 0.62)'
       : isYacht
         ? 'rgba(8, 28, 52, 0.40)'
@@ -10175,11 +11365,16 @@ export class GameRenderer {
 
   private drawTower(tw: Tower, engine: GameEngine, isSelected = false): void {
     const ctx = this.ctx;
-    const isFurnace = getRoadTheme(engine.getStage()) === 'furnace';
+    const roadTheme = getRoadTheme(engine.getStage());
+    const isFurnace = roadTheme === 'furnace' || roadTheme === 'meta';
+    const isBeacon = (tw.type as string) === 'beacon';
+    const isOverclocked = isTowerOverclocked(tw);
+    const isBeaconBuffed = !isBeacon && getTowerBeaconSpeedMult(tw) < 0.99;
     const key = `tower-${tw.type}` as AssetKey;
     const img = assets.get(key);
     const { w, h } = this.getTowerSpriteSize(tw, img);
-    const sizeScale = tw.level === 1 ? 0.92 : tw.level === 2 ? 1.0 : 1.08;
+    const sizeScale = tw.level === 1 ? 0.92 : tw.level === 2 ? 1.0 : isOverclocked ? 1.12 : 1.08;
+    const t = engine.time > 0 ? engine.time : this.uiAnimTime;
     const pop = this.towerPops.get(tw.id);
     let popSx = 1;
     let popSy = 1;
@@ -10208,9 +11403,60 @@ export class GameRenderer {
       ctx.fillRect(-26 * sizeScale, -110, 52 * sizeScale, 122);
     }
 
-    // Stage 3: Subtle dark-blue rim light behind tower silhouette & base
+    // Stage 3/8: Subtle rim light behind tower silhouette & base
     if (isFurnace) {
-      this.drawFurnaceUnitRim(36 * sizeScale, 40 * sizeScale, -22 * sizeScale, 'blue');
+      this.drawFurnaceUnitRim(36 * sizeScale, 40 * sizeScale, -22 * sizeScale, isOverclocked ? 'gold' : 'blue');
+    }
+
+    // 0. Lv.4 Overclock Radiant Rotating Golden-Lightning Star Halo beneath tower base!
+    if (isOverclocked) {
+      const ocPulse = 0.8 + 0.2 * Math.sin(t * 7.5 + tw.id);
+      const ocGlow = this.getGlowSprite('overclock-gold-halo', 128, [
+        [0, 'rgba(254, 249, 195, 0.52)'],
+        [0.48, 'rgba(250, 204, 21, 0.28)'],
+        [0.82, 'rgba(245, 158, 11, 0.12)'],
+        [1, 'rgba(217, 119, 6, 0)'],
+      ]);
+      if (ocGlow) {
+        ctx.save();
+        ctx.globalAlpha = ocPulse;
+        const gw = 64 * sizeScale;
+        const gh = 34 * sizeScale;
+        ctx.drawImage(ocGlow, -gw, 7 - gh, gw * 2, gh * 2);
+        ctx.restore();
+      }
+
+      // Rotating 8-point golden-lightning star halo flattened into 2.5D ground plane
+      ctx.save();
+      ctx.translate(0, 7);
+      ctx.scale(1, 0.5);
+      ctx.rotate(t * 1.35 + tw.id * 0.6);
+      const outerR = 49 * sizeScale;
+      const innerR = 35 * sizeScale;
+      ctx.fillStyle = `rgba(250, 204, 21, ${0.18 * ocPulse})`;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.92 * ocPulse})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const r = i % 2 === 0 ? outerR : innerR;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Counter-rotating crackling electric gold dash ring
+      ctx.rotate(-t * 2.8);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.78 * ocPulse})`;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([8, 9]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 42 * sizeScale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     // 1. Ground shadow
@@ -10240,6 +11486,60 @@ export class GameRenderer {
 
     if (img) {
       ctx.drawImage(img, -w / 2, 16 - h, w, h);
+    } else if (isBeacon) {
+      // Crisp styled Hype Beacon fallback silhouette (royal-violet & gold shrine + broadcast dish!)
+      ctx.save();
+      // Stone pedestal base
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-24, -12, 48, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Ornate royal-violet & gold tower spire
+      const spireGrad = ctx.createLinearGradient(-16, -68, 16, -8);
+      spireGrad.addColorStop(0, '#a855f7');
+      spireGrad.addColorStop(0.55, '#6b21a8');
+      spireGrad.addColorStop(1, '#3b0764');
+      ctx.fillStyle = spireGrad;
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-16, -10);
+      ctx.lineTo(-10, -60);
+      ctx.lineTo(10, -60);
+      ctx.lineTo(16, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Gleaming golden satellite-megaphone broadcast dish at top
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, -68, 18, 10, -0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing magenta broadcast core orb + signal arcs
+      ctx.fillStyle = '#f0abfc';
+      ctx.beginPath();
+      ctx.arc(2, -70, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      const bPulse = 0.6 + 0.4 * Math.sin(t * 6 + tw.id);
+      ctx.strokeStyle = `rgba(254, 240, 138, ${bPulse})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(4, -74, 12, -Math.PI * 0.85, -Math.PI * 0.15);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(240, 171, 252, ${bPulse * 0.85})`;
+      ctx.beginPath();
+      ctx.arc(4, -74, 18, -Math.PI * 0.82, -Math.PI * 0.18);
+      ctx.stroke();
+      ctx.restore();
     } else {
       ctx.fillStyle = tw.type === 'mage' ? '#7c3aed' : tw.type === 'artillery' ? '#b91c1c' : '#334155';
       ctx.fillRect(-24, -48, 48, 56);
@@ -10257,20 +11557,133 @@ export class GameRenderer {
 
     ctx.restore();
 
-    // 5. Level Stars below base
+    // 4b. Lv.4 Overclock: Subtle rising electric gold sparks & micro-lightning arcs around turret!
+    if (isOverclocked) {
+      ctx.save();
+      const topLocalY = (16 - h) * sizeScale;
+      for (let s = 0; s < 5; s++) {
+        const sf = (t * (1.25 + (s % 3) * 0.25) + s * 0.21 + tw.id * 0.37) % 1;
+        const sx = Math.sin(t * 4.2 + s * 2.1 + tw.id) * (24 * sizeScale);
+        const sy = 6 - sf * (h * sizeScale * 0.92);
+        const sa = Math.sin(sf * Math.PI);
+        if (s % 2 === 0) {
+          this.drawFourPointStar(sx, sy, (3.2 + (s % 3) * 0.9) * sa, `rgba(254, 240, 138, ${0.92 * sa})`);
+        } else {
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * sa})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 1.8 * sa, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Quantized crisp electric gold spark arc flickering near upper turret rim
+      const arcStep = Math.floor(t * 14) + tw.id * 11;
+      if (arcStep % 3 !== 0) {
+        const side = arcStep % 2 === 0 ? 1 : -1;
+        const ax1 = side * (16 * sizeScale);
+        const ay1 = topLocalY + 26 * sizeScale;
+        const ax2 = side * (28 * sizeScale);
+        const ay2 = topLocalY + 12 * sizeScale;
+        const amx = (ax1 + ax2) * 0.5 + (hash01(arcStep * 9.1) - 0.5) * 9;
+        const amy = (ay1 + ay2) * 0.5 + (hash01(arcStep * 13.7) - 0.5) * 9;
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.88)';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ax1, ay1);
+        ctx.lineTo(amx, amy);
+        ctx.lineTo(ax2, ay2);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 4c. Beacon Buff Live Indicator: tiny crisp upward golden chevron/spark badge on any buffed tower!
+    if (isBeaconBuffed) {
+      const bob = Math.sin(t * 6.2 + tw.id * 1.3) * 2.2;
+      const bx = 26 * sizeScale;
+      const by = (16 - h * 0.72) * sizeScale + bob;
+      ctx.save();
+      ctx.translate(bx, by);
+
+      // Warm golden-magenta micro-badge disc
+      ctx.fillStyle = 'rgba(88, 28, 135, 0.88)';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Crisp double upward golden chevron (buffed speed/range synergy!)
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.9;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-3.8, 0.6);
+      ctx.lineTo(0, -3.4);
+      ctx.lineTo(3.8, 0.6);
+      ctx.moveTo(-3.4, 4.0);
+      ctx.lineTo(0, 0.4);
+      ctx.lineTo(3.4, 4.0);
+      ctx.stroke();
+
+      // Tiny gleaming 4-point spark perched at top-right rim
+      this.drawFourPointStar(6.2, -5.8, 3.2, '#f0abfc');
+      ctx.restore();
+    }
+
+    // 5. Level Stars below base (+ sleek glowing ⚡MAX golden crown-bolt pip when Overclocked!)
     const starCount = Math.max(1, Math.min(3, tw.level));
     const starR = tw.level === 3 ? 5.2 : 4.7;
     const starSpacing = tw.level === 3 ? 12 : 11;
-    const starStartX = -((starCount - 1) * starSpacing) / 2;
+    const starShiftX = isOverclocked ? -18 : 0;
+    const starStartX = -((starCount - 1) * starSpacing) / 2 + starShiftX;
     const starFill = tw.level === 3 ? '#facc15' : '#fef08a';
     for (let i = 0; i < starCount; i++) {
       drawCanvasStar(ctx, starStartX + i * starSpacing, 19.5, starR, starFill, '#0f172a');
     }
 
-    // 5b. Target Priority Micro-Indicator on selected non-barracks towers (when set to Strong / Weak)
+    if (isOverclocked) {
+      const ocPipX = starStartX + starCount * starSpacing + 14;
+      const ocPipY = 19.5;
+      const ocGlowP = 0.78 + 0.22 * Math.sin(t * 7.5 + tw.id);
+      ctx.save();
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.68)';
+      ctx.beginPath();
+      ctx.roundRect(ocPipX - 18.5, ocPipY - 6.5, 39, 14, 7);
+      ctx.fill();
+
+      const pipGrad = ctx.createLinearGradient(ocPipX - 19, ocPipY - 7, ocPipX + 19, ocPipY + 7);
+      pipGrad.addColorStop(0, '#fef08a');
+      pipGrad.addColorStop(0.48, '#f59e0b');
+      pipGrad.addColorStop(1, '#b45309');
+      ctx.fillStyle = pipGrad;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.7 + 0.3 * ocGlowP})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(ocPipX - 19, ocPipY - 7, 38, 13.5, 6.75);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny crisp lightning bolt vector + bold MAX text
+      drawCanvasIcon(ctx, 'zap', ocPipX - 11.5, ocPipY - 0.2, 9.2, '#451a03', 2.4, '#ffffff');
+      ctx.font = '900 8.5px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = '#451a03';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('MAX', ocPipX - 6.5, ocPipY + 0.4);
+      ctx.restore();
+    }
+
+    // 5b. Target Priority Micro-Indicator on selected non-barracks, non-beacon towers (when set to Strong / Weak)
     if (
       isSelected &&
       tw.type !== 'barracks' &&
+      !isBeacon &&
       tw.targetPriority &&
       tw.targetPriority !== 'first'
     ) {
@@ -10373,6 +11786,18 @@ export class GameRenderer {
           labelKey: 'canvas.badge.artillery.b',
           bg: '#854d0e',
           rim: '#fef08a',
+        },
+        'beacon:a': {
+          icon: 'radio',
+          labelKey: 'canvas.badge.beacon.a',
+          bg: '#86198f',
+          rim: '#f0abfc',
+        },
+        'beacon:b': {
+          icon: 'coins',
+          labelKey: 'canvas.badge.beacon.b',
+          bg: '#854d0e',
+          rim: '#fde047',
         },
       };
       const meta = badgeMap[`${tw.type}:${tw.branch}`] ?? {
@@ -10859,10 +12284,12 @@ export class GameRenderer {
     const bannerFill =
       tw.level === 3
         ? tw.branch === 'a'
-          ? '#b91c1c'
+          ? (tw.type as string) === 'beacon'
+            ? '#a21caf'
+            : '#b91c1c'
           : tw.type === 'barracks'
             ? '#0891b2'
-            : tw.type === 'archer' || tw.type === 'artillery'
+            : tw.type === 'archer' || tw.type === 'artillery' || (tw.type as string) === 'beacon'
               ? '#ca8a04'
               : '#7e22ce'
         : '#d97706';
@@ -10976,6 +12403,42 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.ellipse(0, 6, rx + sf * 24, ry + sf * 12, 0, 0, Math.PI * 2);
       ctx.stroke();
+      return;
+    }
+
+    if ((tw.type as string) === 'beacon' && tw.branch === 'a') {
+      // Trend Booster: vibrant golden-magenta pulsing PR broadcast ground halo + expanding wave!
+      const bf = (t * 0.8 + tw.id * 0.27) % 1;
+      ctx.fillStyle = 'rgba(192, 38, 211, 0.24)';
+      ctx.strokeStyle = '#f0abfc';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 6, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - bf) * 0.72})`;
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.ellipse(0, 6, rx + bf * 28, ry + bf * 14, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      return;
+    }
+
+    if ((tw.type as string) === 'beacon' && tw.branch === 'b') {
+      // Venture Vault: opulent golden-emerald dividend halo + orbiting coin glints!
+      ctx.fillStyle = 'rgba(234, 179, 8, 0.24)';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 6, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      for (let i = 0; i < 4; i++) {
+        const a = t * 1.5 + (i * Math.PI) / 2 + tw.id;
+        this.drawFourPointStar(Math.cos(a) * rx, 6 + Math.sin(a) * ry, 4.4, '#fef08a');
+      }
       return;
     }
 
@@ -11389,6 +12852,53 @@ export class GameRenderer {
 
       // Golden glint on collar rim
       this.drawFourPointStar(-14, 0, 3.5 + pulse * 3, '#fef9c3');
+      ctx.restore();
+      return;
+    }
+
+    // 9. BEACON A (Trend Booster): glowing magenta-gold broadcast dish waves rising from spire!
+    if ((tw.type as string) === 'beacon' && tw.branch === 'a') {
+      const dishY = topY + h * 0.16;
+      const pulse = 0.6 + 0.4 * Math.sin(t * 6.5 + tw.id);
+      ctx.save();
+      for (let i = 0; i < 2; i++) {
+        const wf = (t * 1.45 + i * 0.5 + tw.id * 0.2) % 1;
+        const rad = 11 + wf * 22;
+        ctx.strokeStyle =
+          i === 0
+            ? `rgba(240, 171, 252, ${(1 - wf) * 0.92})`
+            : `rgba(254, 240, 138, ${(1 - wf) * 0.9})`;
+        ctx.lineWidth = 2.4 * (1 - wf * 0.45);
+        ctx.beginPath();
+        ctx.arc(0, dishY, rad, -Math.PI * 0.85, -Math.PI * 0.15);
+        ctx.stroke();
+      }
+      this.drawFourPointStar(0, dishY - 4, 4.2 + pulse * 2.8, '#fef08a');
+      ctx.restore();
+      return;
+    }
+
+    // 10. BEACON B (Venture Vault): gleaming golden dividend coins & crown glint rising from spire!
+    if ((tw.type as string) === 'beacon' && tw.branch === 'b') {
+      const topDishY = topY + h * 0.16;
+      ctx.save();
+      for (let i = 0; i < 3; i++) {
+        const cf = (t * 1.15 + i * 0.33 + tw.id * 0.19) % 1;
+        const cx = (i - 1) * 12 + Math.sin(t * 4.5 + i * 2) * 3;
+        const cy = topDishY + 4 - cf * 24;
+        const ca = Math.sin(cf * Math.PI);
+        ctx.fillStyle = `rgba(250, 204, 21, ${0.95 * ca})`;
+        ctx.strokeStyle = `rgba(120, 53, 15, ${0.9 * ca})`;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = `rgba(254, 249, 195, ${0.95 * ca})`;
+        ctx.beginPath();
+        ctx.arc(cx - 1, cy - 1, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
   }
@@ -11856,7 +13366,8 @@ export class GameRenderer {
     }
 
     // Stance floor ring (Gold when escorting VIP, Red when raging, Hero-themed idle)
-    if (getRoadTheme(engine.getStage()) === 'furnace') {
+    const heroRoadTheme = getRoadTheme(engine.getStage());
+    if (heroRoadTheme === 'furnace' || heroRoadTheme === 'meta') {
       this.drawFurnaceUnitRim(24, 28, -22, h.stance === 'vip' ? 'gold' : 'blue');
     }
     const ringPulse = 1 + Math.sin(engine.time * 5.5) * 0.05;
@@ -12385,7 +13896,8 @@ export class GameRenderer {
     ctx.translate(g.x, g.y);
 
     // Ground shadow
-    if (getRoadTheme(engine.getStage()) === 'furnace') {
+    const guardRoadTheme = getRoadTheme(engine.getStage());
+    if (guardRoadTheme === 'furnace' || guardRoadTheme === 'meta') {
       this.drawFurnaceUnitRim(15, 18, -14, 'blue');
     }
     ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
@@ -12531,7 +14043,7 @@ export class GameRenderer {
     ctx.translate(v.x, v.y);
 
     const vipRoadTheme = getRoadTheme(engine.getStage());
-    const isFurnace = vipRoadTheme === 'furnace' || vipRoadTheme === 'studio';
+    const isFurnace = vipRoadTheme === 'furnace' || vipRoadTheme === 'studio' || vipRoadTheme === 'meta';
 
     // Stage 3: Warm golden midnight rim bounce so Golden VIP & red carpet pop vividly on dark obsidian
     if (isFurnace && !v.fleeing) {
@@ -12754,8 +14266,17 @@ export class GameRenderer {
     const t = engine.time;
     const isFlying = isEnemyFlying(e);
     const isOrbital = (e.kind as string) === 'orbital';
+    const isAlgo = (e.kind as string) === 'algo';
     const burnTimer = getEnemyBurnTimer(e);
-    const flyLift = isFlying ? -26 + Math.sin(t * 7 + e.id) * 4 : isOrbital ? -6 + Math.sin(t * 4.2 + e.id) * 3.5 : 0;
+    const markedTimer = getEnemyMarkedTimer(e);
+    const glitchedTimer = getEnemyGlitchedTimer(e);
+    const flyLift = isFlying
+      ? -26 + Math.sin(t * 7 + e.id) * 4
+      : isAlgo
+        ? -9 + Math.sin(t * 4.5 + e.id) * 4.2
+        : isOrbital
+          ? -6 + Math.sin(t * 4.2 + e.id) * 3.5
+          : 0;
 
     ctx.save();
     ctx.translate(e.x, e.y);
@@ -12765,9 +14286,14 @@ export class GameRenderer {
       this.drawSelectionHalo(e.radius, t, false);
     }
 
-    // Stage 3/4/7: Subtle rim light behind every chibi enemy so outlines pop crisply on dark roads
+    // Stage 3/4/7/8: Subtle rim light behind every chibi enemy so outlines pop crisply on dark roads
     const curRoadTheme = getRoadTheme(engine.getStage());
-    if (curRoadTheme === 'furnace' || curRoadTheme === 'studio' || curRoadTheme === 'moon') {
+    if (
+      curRoadTheme === 'furnace' ||
+      curRoadTheme === 'studio' ||
+      curRoadTheme === 'moon' ||
+      curRoadTheme === 'meta'
+    ) {
       this.drawFurnaceUnitRim(
         e.radius * (e.isBoss ? 1.15 : 1.05),
         e.radius * (e.isBoss ? 1.35 : 1.18),
@@ -13130,6 +14656,90 @@ export class GameRenderer {
             this.drawFourPointStar(sx, sy, 5.2, '#fde047');
           }
         }
+      } else if (isAlgo) {
+        // Day 8 Ultimate Boss (The Algorithm): Hovering iridescent obsidian-gold data-rune rings & cyber-matrix halo!
+        const pulse = 0.84 + 0.16 * Math.sin(t * 6.4 + e.id);
+        const algoGlow = this.getGlowSprite(
+          'algo-matrix-aura',
+          128,
+          [
+            [0, 'rgba(232, 121, 249, 0.44)'],
+            [0.46, 'rgba(126, 34, 206, 0.26)'],
+            [0.78, 'rgba(250, 204, 21, 0.16)'],
+            [1, 'rgba(9, 7, 26, 0)'],
+          ],
+          0.08
+        );
+        if (algoGlow) {
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.drawImage(
+            algoGlow,
+            -e.radius * 2.0,
+            4 - e.radius * 1.04,
+            e.radius * 4.0,
+            e.radius * 2.08
+          );
+          ctx.restore();
+        }
+
+        // Deep obsidian-violet cyber-rune floor ring with gleaming gold trim
+        ctx.fillStyle = `rgba(46, 16, 101, ${0.38 * pulse})`;
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, e.radius * 1.42, e.radius * 0.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Twin counter-tilted hovering iridescent obsidian-gold data-rune rings around the floating pyramid
+        ctx.save();
+        ctx.translate(0, -28 + flyLift * 0.6);
+        ctx.rotate(0.28);
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.92)';
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([11, 5]);
+        ctx.lineDashOffset = -t * 38;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, e.radius * 1.54, e.radius * 0.54, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(0, -28 + flyLift * 0.6);
+        ctx.rotate(-0.28);
+        ctx.strokeStyle = 'rgba(232, 121, 249, 0.88)';
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([7, 6]);
+        ctx.lineDashOffset = t * 32;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, e.radius * 1.38, e.radius * 0.48, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // 6 orbiting golden data-rune diamonds & electric cyan glitch sparks
+        for (let i = 0; i < 6; i++) {
+          const a = t * 1.65 + (i * Math.PI * 2) / 6;
+          const sx = Math.cos(a) * e.radius * 1.42;
+          const sy = 4 + Math.sin(a) * e.radius * 0.7;
+          if (i % 2 === 0) {
+            ctx.fillStyle = '#09061d';
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - 4.8);
+            ctx.lineTo(sx + 4.2, sy);
+            ctx.lineTo(sx, sy + 4.8);
+            ctx.lineTo(sx - 4.2, sy);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            this.drawFourPointStar(sx, sy, 5.0, i % 3 === 0 ? '#67e8f9' : '#f0abfc');
+          }
+        }
       } else {
         // Gold-crimson judicial ring for GDPR Enforcer
         ctx.fillStyle = 'rgba(153, 27, 27, 0.28)';
@@ -13168,6 +14778,39 @@ export class GameRenderer {
       ctx.ellipse(0, 4, e.radius * 1.22, e.radius * 0.61, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Hype Beacon Marked (e.markedTimer > 0): crisp magenta-gold target reticle ring beneath enemy!
+    if (markedTimer > 0) {
+      const markFade = Math.min(1, markedTimer * 2.5);
+      const mPulse = 0.85 + 0.15 * Math.sin(t * 9.5 + e.id);
+      const mrX = e.radius * 1.26;
+      const mrY = e.radius * 0.63;
+      ctx.save();
+      ctx.globalAlpha = markFade;
+      ctx.fillStyle = `rgba(232, 121, 249, ${0.18 * mPulse})`;
+      ctx.strokeStyle = `rgba(240, 171, 252, ${0.94 * mPulse})`;
+      ctx.lineWidth = 2.1;
+      ctx.setLineDash([7, 5]);
+      ctx.lineDashOffset = -t * 28;
+      ctx.beginPath();
+      ctx.ellipse(0, 4, mrX, mrY, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 4 crisp golden target reticle notches around foot ellipse
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (mrX - 4.5), 4 + Math.sin(a) * (mrY - 2.4));
+        ctx.lineTo(Math.cos(a) * (mrX + 3.5), 4 + Math.sin(a) * (mrY + 2.0));
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -13284,7 +14927,7 @@ export class GameRenderer {
     const attackCd = e.engagedByHero ? 1.0 : 1.05;
     const lunge = this.computeMeleeLunge(getLungeTimer(e), isMelee && e.stunTimer <= 0, e.attackTimer, attackCd);
     const unitFacing = isMelee ? meleeDir : (e.facing ?? 1);
-    if (isMoving && !engine.paused && !isFlying && !isOrbital) {
+    if (isMoving && !engine.paused && !isFlying && !isOrbital && !isAlgo) {
       this.emitFootDust(
         `e-${e.id}`,
         e.x,
@@ -13296,7 +14939,7 @@ export class GameRenderer {
       );
     }
     const walkKey = `enemy-${e.kind}-walk` as AssetKey;
-    const walkFrame = isMoving || isFlying ? this.getWalkStripFrame(walkKey, e.walkPhase) : null;
+    const walkFrame = isMoving || isFlying || isAlgo ? this.getWalkStripFrame(walkKey, e.walkPhase) : null;
     const stridePulse = isMoving ? Math.abs(Math.sin(e.walkPhase)) : 0;
     const idleBreath = isMoving ? 0 : Math.sin(t * 3.4 + e.id) * 0.018;
     const baseForwardLean = isFlying
@@ -13305,7 +14948,7 @@ export class GameRenderer {
         ? unitFacing * (e.kind === 'fork' || e.kind === 'troll' ? 0.07 : e.isBoss ? 0.025 : 0.04)
         : 0;
     const walkLean = baseForwardLean + (isMoving && !isFlying ? Math.sin(e.walkPhase) * (e.isBoss ? 0.025 : 0.035) : 0);
-    const hop = isFlying || isOrbital
+    const hop = isFlying || isOrbital || isAlgo
       ? 0
       : isMoving
         ? stridePulse *
@@ -13341,11 +14984,13 @@ export class GameRenderer {
     if (unitFacing < 0) ctx.scale(-1, 1);
 
     const spriteW = e.isBoss
-      ? isOrbital
-        ? 98
-        : e.kind === 'judge' || (e.kind as string) === 'shark'
-          ? 96
-          : 92
+      ? isAlgo
+        ? 100
+        : isOrbital
+          ? 98
+          : e.kind === 'judge' || (e.kind as string) === 'shark'
+            ? 96
+            : 92
       : isFlying
         ? 50
         : e.kind === 'auditor' || e.kind === 'veteran' || e.kind === 'lawyer'
@@ -13483,6 +15128,31 @@ export class GameRenderer {
         ctx.arc(8, -14, 5.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+      } else if (isAlgo) {
+        // Day 8 Ultimate Boss The Algorithm fallback silhouette (iridescent obsidian-gold pyramid + blazing magenta eye!)
+        ctx.fillStyle = flash ? '#ffffff' : '#1a1033';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, -82);
+        ctx.lineTo(36, -14);
+        ctx.lineTo(-36, -14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Blazing magenta all-seeing eye core
+        ctx.fillStyle = '#e879f9';
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(0, -40, 14, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, -40, 4.2, 0, Math.PI * 2);
+        ctx.fill();
       } else if (isOrbital) {
         // Day 7 Ultimate Boss Orbital Regulator fallback silhouette
         ctx.fillStyle = flash ? '#ffffff' : '#e2e8f0';
@@ -13714,6 +15384,94 @@ export class GameRenderer {
       ctx.restore();
     }
 
+    // Day 8 Boss The Algorithm: Glowing magenta-gold cyber shield dome when bossShieldTimer > 0!
+    if (isAlgo && (e.bossShieldTimer ?? 0) > 0) {
+      const shieldFade = Math.min(1, (e.bossShieldTimer ?? 0) * 2.2);
+      const shieldPulse = 0.84 + 0.16 * Math.sin(t * 10.4);
+      const scy = -44 + flyLift;
+      const sr = e.radius * 1.56;
+      ctx.save();
+      ctx.globalAlpha = shieldFade;
+      ctx.translate(0, scy);
+
+      const domeGrad = ctx.createRadialGradient(-8, -10, 8, 0, 0, sr);
+      domeGrad.addColorStop(0, `rgba(250, 232, 255, ${0.18 * shieldPulse})`);
+      domeGrad.addColorStop(0.55, `rgba(232, 121, 249, ${0.30 * shieldPulse})`);
+      domeGrad.addColorStop(0.88, `rgba(250, 204, 21, ${0.36 * shieldPulse})`);
+      domeGrad.addColorStop(1, 'rgba(88, 28, 135, 0.04)');
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, sr, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating faceted hexagonal magenta-gold matrix barrier
+      ctx.save();
+      ctx.rotate(t * 1.55);
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.95 * shieldPulse})`;
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([16, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, sr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const nx = Math.cos(a) * sr;
+        const ny = Math.sin(a) * sr;
+        ctx.fillStyle = '#3b0764';
+        ctx.strokeStyle = i % 2 === 0 ? '#fde047' : '#67e8f9';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(nx, ny - 5.5);
+        ctx.lineTo(nx + 4.8, ny);
+        ctx.lineTo(nx, ny + 5.5);
+        ctx.lineTo(nx - 4.8, ny);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Counter-rotating inner neon magenta cyber-rune arc
+      ctx.save();
+      ctx.rotate(-t * 2.25);
+      ctx.strokeStyle = 'rgba(240, 171, 252, 0.90)';
+      ctx.lineWidth = 2.1;
+      ctx.setLineDash([10, 9]);
+      ctx.beginPath();
+      ctx.arc(0, 0, sr * 0.84, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+    }
+
+    // Glitched status (e.glitchedTimer > 0): brief cyan-magenta horizontal RGB scanline flicker shimmer over enemy!
+    if (glitchedTimer > 0) {
+      const gFade = Math.min(1, glitchedTimer * 2.4);
+      const gTick = Math.floor(t * 20) + e.id * 7;
+      const bodyH = e.isBoss ? 86 : 44;
+      const bodyW = e.isBoss ? 68 : 34;
+      const baseY = flyLift - 4;
+      ctx.save();
+      ctx.globalAlpha = gFade;
+      const sliceCount = e.isBoss ? 6 : 4;
+      for (let s = 0; s < sliceCount; s++) {
+        const u = (s + 0.5) / sliceCount;
+        const sy = baseY - u * bodyH;
+        const shift = (hash01(gTick * 11.3 + s * 17.9) - 0.5) * (e.isBoss ? 22 : 13);
+        const sw = bodyW * (0.55 + hash01(gTick * 5.7 + s * 13.1) * 0.6);
+        const sh = e.isBoss ? 3.2 : 2.3;
+        // Cyan RGB offset scanline
+        ctx.fillStyle = `rgba(34, 211, 238, ${0.72 * gFade})`;
+        ctx.fillRect(shift - sw / 2 - 2.5, sy - sh / 2, sw, sh);
+        // Magenta RGB offset scanline
+        ctx.fillStyle = `rgba(232, 121, 249, ${0.72 * gFade})`;
+        ctx.fillRect(shift - sw / 2 + 2.5, sy - sh / 2 + 1.2, sw, sh);
+      }
+      ctx.restore();
+    }
+
     // Subtle spinning cyan rotor wisps & red camera glint on flying drones
     if (isFlying) {
       const glint = 0.55 + 0.45 * Math.sin(t * 14 + e.id * 2.3);
@@ -13812,14 +15570,16 @@ export class GameRenderer {
       this.drawMeleeSlashArc(meleeDir, e.isBoss ? 26 : 16, (e.isBoss ? -34 : -18) + flyLift, lunge, e.isBoss ? '#fde047' : '#fb923c');
     }
 
-    // Clean HP bar + crisp vector Air / Armor / MR / Rage / LIVE / Spotlight status readability
+    // Clean HP bar + crisp vector Air / Armor / MR / Rage / LIVE / Spotlight / Marked status readability
     const barY =
       (e.isBoss
-        ? isOrbital
-          ? -106
-          : e.kind === 'judge' || (e.kind as string) === 'shark'
-            ? -102
-            : -98
+        ? isAlgo
+          ? -110
+          : isOrbital
+            ? -106
+            : e.kind === 'judge' || (e.kind as string) === 'shark'
+              ? -102
+              : -98
         : -58) + flyLift;
     const barW = e.isBoss ? 74 : 36;
     const hpColor = e.isBoss
@@ -13835,13 +15595,47 @@ export class GameRenderer {
                 ? '#ef4444'
                 : isOrbital
                   ? '#38bdf8'
-                  : '#dc2626'
+                  : isAlgo
+                    ? '#e879f9'
+                    : '#dc2626'
       : e.enraged
         ? '#f97316'
         : isFlying
           ? '#38bdf8'
           : '#ef4444';
     this.drawHealthBar(0, barY, barW, Math.max(0, e.hp / e.maxHp), hpColor);
+
+    // Hype Beacon Marked target reticle crest perched cleanly above/beside HP bar!
+    if (markedTimer > 0) {
+      const mPulse = 0.8 + 0.2 * Math.sin(t * 10 + e.id);
+      const rx = barW / 2 + (e.magicResist >= 0.25 ? 21 : 10) + ((e.spotlightDebuffTimer ?? 0) > 0 ? 12 : 0);
+      const ry = barY + 2;
+      ctx.save();
+      ctx.fillStyle = `rgba(134, 25, 143, ${0.88 * mPulse})`;
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 5.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#f0abfc';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(rx - 7.5, ry);
+      ctx.lineTo(rx - 3.5, ry);
+      ctx.moveTo(rx + 3.5, ry);
+      ctx.lineTo(rx + 7.5, ry);
+      ctx.moveTo(rx, ry - 7.5);
+      ctx.lineTo(rx, ry - 3.5);
+      ctx.moveTo(rx, ry + 3.5);
+      ctx.lineTo(rx, ry + 7.5);
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(rx, ry, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Day 4 Boss Streamer: Vibrant pulsing "LIVE" broadcast crown accent above Boss HP bar!
     if (e.kind === 'streamer') {
@@ -13928,6 +15722,40 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.arc(11.5, oy - 2.2, 1.8, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    } else if (isAlgo) {
+      // Day 8 Ultimate Boss The Algorithm: miniature obsidian-gold cyber-pyramid + blazing magenta eye crest!
+      const ay = barY - 12;
+      ctx.save();
+      ctx.fillStyle = '#14082b';
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-22, ay - 6.5, 44, 13, 6.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Golden cyber-pyramid silhouette + magenta eye dot
+      ctx.fillStyle = '#3b0764';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(0, ay - 5.2);
+      ctx.lineTo(7.5, ay + 4.4);
+      ctx.lineTo(-7.5, ay + 4.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f0abfc';
+      ctx.beginPath();
+      ctx.arc(0, ay + 0.6, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Flanking cyan glitch pips
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillRect(-15, ay - 1, 4.5, 2);
+      ctx.fillRect(10.5, ay - 1, 4.5, 2);
       ctx.restore();
     }
 
@@ -16095,6 +17923,389 @@ export class GameRenderer {
         this.drawFourPointStar(0, 0, flashR * 0.56, `rgba(186, 230, 253, ${0.88 * fade})`);
         ctx.restore();
         ctx.restore();
+      } else if ((fx.kind as string) === 'beaconPulse') {
+        // Hype Beacon Lv.3A: expanding golden-magenta PR broadcast wave + sparkling trend stars!
+        const targetR = fx.radius ?? 225;
+        const ease = 1 - Math.pow(1 - prog, 2.1);
+        const curR = 18 + ease * (targetR - 18);
+        const fade = Math.max(0, 1 - prog);
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        const waveGrad = ctx.createRadialGradient(0, 0, Math.max(1, curR * 0.48), 0, 0, curR);
+        waveGrad.addColorStop(0, 'rgba(232, 121, 249, 0)');
+        waveGrad.addColorStop(0.72, `rgba(232, 121, 249, ${0.22 * fade})`);
+        waveGrad.addColorStop(0.94, `rgba(250, 204, 21, ${0.34 * fade})`);
+        waveGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = waveGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer golden-magenta broadcast wave ring + inner harmonic ring
+        ctx.strokeStyle = `rgba(240, 171, 252, ${0.94 * fade})`;
+        ctx.lineWidth = 4.2 * fade + 1.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.90 * fade})`;
+        ctx.lineWidth = 2.4 * fade + 0.8;
+        ctx.setLineDash([12, 8]);
+        ctx.lineDashOffset = -prog * 60;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR * 0.84, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 12 twinkling golden-magenta trend sparkles riding the broadcast wave crest
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2 + prog * 0.5;
+          const sx = Math.cos(a) * curR;
+          const sy = Math.sin(a) * curR;
+          this.drawFourPointStar(
+            sx,
+            sy,
+            (i % 2 === 0 ? 6.2 : 4.2) * fade + 1.0,
+            i % 2 === 0 ? `rgba(254, 240, 138, ${fade})` : `rgba(240, 171, 252, ${fade})`
+          );
+        }
+        ctx.restore();
+      } else if ((fx.kind as string) === 'overclockBurst') {
+        // Lv.4 Tower Overclock: blazing golden lightning nova burst + ascending crown sparks!
+        const targetR = fx.radius ?? 96;
+        const ease = 1 - Math.pow(1 - prog, 2.4);
+        const curR = 14 + ease * (targetR - 14);
+        const fade = Math.max(0, 1 - prog);
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y - 18);
+
+        // Radiant golden-white core bloom
+        const novaGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, curR);
+        novaGrad.addColorStop(0, `rgba(255, 255, 255, ${0.90 * fade})`);
+        novaGrad.addColorStop(0.35, `rgba(254, 240, 138, ${0.58 * fade})`);
+        novaGrad.addColorStop(0.75, `rgba(245, 158, 11, ${0.26 * fade})`);
+        novaGrad.addColorStop(1, 'rgba(217, 119, 6, 0)');
+        ctx.fillStyle = novaGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Twin electric gold nova shockwave rings
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.98 * fade})`;
+        ctx.lineWidth = 4.6 * fade + 1.1;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.90 * fade})`;
+        ctx.lineWidth = 2.0 * fade + 0.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 8 jagged crackling golden lightning bolts radiating outward!
+        const boltSeed = Math.floor(t * 24);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let b = 0; b < 8; b++) {
+          const a = (b / 8) * Math.PI * 2 + prog * 0.25;
+          const nx = -Math.sin(a);
+          const ny = Math.cos(a);
+          const len = curR * (0.9 + (b % 2) * 0.22);
+          const p1x = Math.cos(a) * len * 0.36 + nx * (hash01(boltSeed * 7 + b * 11) - 0.5) * 14;
+          const p1y = Math.sin(a) * len * 0.36 + ny * (hash01(boltSeed * 7 + b * 11) - 0.5) * 14;
+          const p2x = Math.cos(a) * len * 0.72 + nx * (hash01(boltSeed * 13 + b * 19) - 0.5) * 14;
+          const p2y = Math.sin(a) * len * 0.72 + ny * (hash01(boltSeed * 13 + b * 19) - 0.5) * 14;
+          const ex = Math.cos(a) * len;
+          const ey = Math.sin(a) * len;
+
+          ctx.strokeStyle = `rgba(250, 204, 21, ${0.95 * fade})`;
+          ctx.lineWidth = 3.2 * fade + 0.8;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(p1x, p1y);
+          ctx.lineTo(p2x, p2y);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+
+          ctx.strokeStyle = `rgba(255, 255, 255, ${0.92 * fade})`;
+          ctx.lineWidth = 1.2 * fade + 0.4;
+          ctx.stroke();
+
+          this.drawFourPointStar(ex, ey, 5.8 * fade + 1.2, `rgba(254, 249, 195, ${fade})`);
+        }
+        ctx.restore();
+      } else if ((fx.kind as string) === 'killswitchGlitch') {
+        // Day 8 Emergency Kill-Switch: horizontal cyber scan-bar shatter + rewind arcs!
+        const targetR = fx.radius ?? 220;
+        const ease = 1 - Math.pow(1 - prog, 2.2);
+        const curR = 24 + ease * (targetR - 24);
+        const fade = Math.max(0, 1 - prog);
+        const gSeed = Math.floor(t * 24);
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        // Stuttering crimson-cyan-magenta shockwave rings
+        ctx.strokeStyle = `rgba(244, 63, 94, ${0.95 * fade})`;
+        ctx.lineWidth = 5.0 * fade + 1.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(34, 211, 238, ${0.92 * fade})`;
+        ctx.lineWidth = 3.0 * fade + 0.8;
+        ctx.setLineDash([18, 10]);
+        ctx.lineDashOffset = prog * 110;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR * 0.86, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(232, 121, 249, ${0.90 * fade})`;
+        ctx.lineWidth = 2.4 * fade + 0.6;
+        ctx.lineDashOffset = -prog * 95;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR * 0.68, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 16 shattering horizontal cyan/magenta/crimson RGB cyber scan-bars
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2 + (hash01(i * 13.7) - 0.5) * 0.25;
+          const dist = curR * (0.28 + hash01(i * 23.1 + 3.1) * 0.72);
+          const bx = Math.cos(ang) * dist + (hash01(gSeed + i * 7.3) - 0.5) * 14;
+          const by = Math.sin(ang) * dist;
+          const bw = (22 + (i % 4) * 14) * (0.55 + fade * 0.7);
+          const bh = 2.6 + (i % 3) * 1.4;
+          ctx.fillStyle =
+            i % 3 === 0
+              ? `rgba(34, 211, 238, ${0.9 * fade})`
+              : i % 3 === 1
+                ? `rgba(232, 121, 249, ${0.9 * fade})`
+                : `rgba(248, 113, 113, ${0.86 * fade})`;
+          ctx.fillRect(bx - bw / 2, by - bh / 2, bw, bh);
+        }
+
+        // Bold counter-clockwise rewind arcs + arrowheads around the blast zone
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let k = 0; k < 4; k++) {
+          const aStart = (k * Math.PI) / 2 - prog * 1.8;
+          const rArc = curR * 0.54;
+          ctx.strokeStyle = k % 2 === 0 ? `rgba(103, 232, 249, ${0.94 * fade})` : `rgba(240, 171, 252, ${0.94 * fade})`;
+          ctx.lineWidth = 3.2 * fade + 1.0;
+          ctx.beginPath();
+          ctx.arc(0, 0, rArc, aStart, aStart + 0.85);
+          ctx.stroke();
+
+          // Rewind chevron tip at aStart
+          const tx = Math.cos(aStart) * rArc;
+          const ty = Math.sin(aStart) * rArc;
+          ctx.save();
+          ctx.translate(tx, ty);
+          ctx.rotate(aStart - Math.PI / 2);
+          ctx.beginPath();
+          ctx.moveTo(-6, -5);
+          ctx.lineTo(0, 3);
+          ctx.lineTo(6, -5);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+      } else if ((fx.kind as string) === 'algoScramble') {
+        // Day 8 Ultimate Boss The Algorithm: magenta-cyan glitch beam + scrambled rune sparks!
+        const x1 = fx.x;
+        const y1 = fx.y;
+        const x2 = fx.toX ?? fx.x;
+        const y2 = fx.toY ?? fx.y;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const dist = Math.hypot(dx, dy);
+        const fade = Math.max(0, 1 - prog);
+
+        ctx.save();
+        if (dist > 6) {
+          const nx = -dy / dist;
+          const ny = dx / dist;
+          const segs = Math.max(8, Math.min(18, Math.round(dist / 26)));
+          const stepSeed = Math.floor(t * 24);
+          const pts: Vec2[] = [];
+          for (let i = 0; i <= segs; i++) {
+            const u = i / segs;
+            let off = 0;
+            if (i > 0 && i < segs) {
+              const env = Math.sin(u * Math.PI);
+              off = (hash01(stepSeed * 19.1 + i * 13.3 + x1) - 0.5) * 18 * env;
+            }
+            pts.push({ x: x1 + dx * u + nx * off, y: y1 + dy * u + ny * off });
+          }
+
+          const traceBeam = (ox: number, oy: number) => {
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x + ox, pts[0].y + oy);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x + ox, pts[i].y + oy);
+          };
+
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          // Wide magenta glitch halo
+          traceBeam(0, 0);
+          ctx.strokeStyle = `rgba(217, 70, 239, ${0.46 * fade})`;
+          ctx.lineWidth = 12 * fade + 2.5;
+          ctx.stroke();
+
+          // Offset electric cyan chromatic glitch channel
+          traceBeam(3, -2);
+          ctx.strokeStyle = `rgba(34, 211, 238, ${0.92 * fade})`;
+          ctx.lineWidth = 3.2 * fade + 1.0;
+          ctx.stroke();
+
+          // Primary blazing magenta-gold core
+          traceBeam(-1.5, 1);
+          ctx.strokeStyle = `rgba(240, 171, 252, ${0.96 * fade})`;
+          ctx.lineWidth = 3.6 * fade + 1.0;
+          ctx.stroke();
+
+          traceBeam(0, 0);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${0.95 * fade})`;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          this.drawFourPointStar(x1, y1, 9 * fade + 2, `rgba(240, 171, 252, ${fade})`);
+        }
+
+        // Scrambled rune diamonds & glitch burst ring at target
+        const targetBurst = fx.radius ?? 50;
+        const burstR = 12 + prog * targetBurst;
+        ctx.translate(x2, y2);
+        ctx.strokeStyle = `rgba(232, 121, 249, ${0.94 * fade})`;
+        ctx.lineWidth = 3.2 * fade + 0.8;
+        ctx.setLineDash([10, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, burstR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + prog * 1.1;
+          const sd = 10 + prog * (targetBurst * 0.9 + (i % 2) * 12);
+          const rx = Math.cos(a) * sd;
+          const ry = Math.sin(a) * sd;
+          ctx.fillStyle = i % 3 === 0 ? `rgba(254, 240, 138, ${0.94 * fade})` : i % 2 === 0 ? `rgba(34, 211, 238, ${0.94 * fade})` : `rgba(240, 171, 252, ${0.94 * fade})`;
+          ctx.beginPath();
+          ctx.moveTo(rx, ry - 5.2 * fade - 1.2);
+          ctx.lineTo(rx + 4.4 * fade + 1.0, ry);
+          ctx.lineTo(rx, ry + 5.2 * fade + 1.2);
+          ctx.lineTo(rx - 4.4 * fade - 1.0, ry);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if ((fx.kind as string) === 'portalWarp') {
+        // Swirling neon VR portal ring (minion warp / teleportation burst!)
+        const targetR = fx.radius ?? 46;
+        const env = Math.sin(prog * Math.PI);
+        const curR = targetR * (0.35 + 0.65 * Math.sin(Math.min(1, prog * 1.4) * (Math.PI / 2)));
+        const fade = Math.max(0, 1 - prog);
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y - 10);
+
+        const warpGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, curR);
+        warpGrad.addColorStop(0, `rgba(255, 255, 255, ${0.78 * env})`);
+        warpGrad.addColorStop(0.4, `rgba(34, 211, 238, ${0.46 * env})`);
+        warpGrad.addColorStop(0.78, `rgba(232, 121, 249, ${0.34 * env})`);
+        warpGrad.addColorStop(1, 'rgba(88, 28, 135, 0)');
+        ctx.fillStyle = warpGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Twin counter-swirling neon cyan & magenta VR portal spiral rings
+        ctx.save();
+        ctx.rotate(prog * 5.2);
+        ctx.strokeStyle = `rgba(103, 232, 249, ${0.95 * fade})`;
+        ctx.lineWidth = 3.2 * fade + 1.0;
+        ctx.setLineDash([12, 7]);
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        ctx.rotate(-prog * 6.5);
+        ctx.strokeStyle = `rgba(240, 171, 252, ${0.92 * fade})`;
+        ctx.lineWidth = 2.4 * fade + 0.8;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, curR * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Swirling neon diamond warp sparks
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + prog * 4.2;
+          const rSp = curR * (0.45 + prog * 0.65);
+          this.drawFourPointStar(
+            Math.cos(a) * rSp,
+            Math.sin(a) * rSp,
+            4.8 * fade + 1.0,
+            i % 2 === 0 ? `rgba(165, 243, 252, ${fade})` : `rgba(245, 208, 254, ${fade})`
+          );
+        }
+        ctx.restore();
+      } else if ((fx.kind as string) === 'heroMilestone') {
+        // Hero Lv.3 / Lv.5 Milestone Talent: ascending golden-white level-up pillar & star burst!
+        const fade = Math.max(0, 1 - prog);
+        const pillarW = (34 + prog * 18) * (0.45 + 0.55 * fade);
+        const pillarH = 150 + prog * 65;
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        // Majestic ascending golden-white radiant level-up pillar
+        const beamGrad = ctx.createLinearGradient(0, 12, 0, -pillarH);
+        beamGrad.addColorStop(0, `rgba(255, 255, 255, ${0.78 * fade})`);
+        beamGrad.addColorStop(0.28, `rgba(254, 240, 138, ${0.62 * fade})`);
+        beamGrad.addColorStop(0.7, `rgba(250, 204, 21, ${0.28 * fade})`);
+        beamGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(-pillarW / 2, -pillarH, pillarW, pillarH + 10);
+
+        // Bright slender white-gold core shaft
+        const coreW = pillarW * 0.38;
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.72 * fade})`;
+        ctx.fillRect(-coreW / 2, -pillarH * 0.85, coreW, pillarH * 0.85 + 6);
+
+        // Concentric expanding golden ground elevation rings
+        const ringR = 18 + prog * (fx.radius ?? 76);
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.95 * fade})`;
+        ctx.lineWidth = 3.4 * fade + 0.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, ringR, ringR * 0.48, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.88 * fade})`;
+        ctx.lineWidth = 2.0 * fade + 0.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 4 - prog * 46, ringR * 0.72, ringR * 0.34, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Ascending golden & white-hot celebratory star burst!
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2 + prog * 1.4;
+          const sx = Math.cos(a) * (14 + prog * 42);
+          const sy = -18 - prog * (78 + (i % 3) * 26) + Math.sin(a) * 10;
+          if (i % 2 === 0) {
+            this.drawFivePointStar(sx, sy, 6.2 * fade + 1.5, '#fef08a', '#92400e');
+          } else {
+            this.drawFourPointStar(sx, sy, 6.8 * fade + 1.4, `rgba(255, 255, 255, ${fade})`);
+          }
+        }
+        ctx.restore();
       }
     }
   }
@@ -16571,7 +18782,14 @@ export class GameRenderer {
     for (const e of engine.enemies) {
       if (!e.isBoss || !e.bubbleText) continue;
       const isOrbital = (e.kind as string) === 'orbital';
-      const barY = isOrbital ? -108 : e.kind === 'judge' || (e.kind as string) === 'shark' ? -102 : -98;
+      const isAlgo = (e.kind as string) === 'algo';
+      const barY = isAlgo
+        ? -112
+        : isOrbital
+          ? -108
+          : e.kind === 'judge' || (e.kind as string) === 'shark'
+            ? -102
+            : -98;
       const bubbleOffset = e.enraged || e.stunTimer > 0 || getEnemyConfusedTimer(e) > 0 ? 28 : 18;
       const bBg =
         e.kind === 'blogger'
@@ -16586,7 +18804,9 @@ export class GameRenderer {
                   ? '#fee2e2'
                   : isOrbital
                     ? '#e0f2fe'
-                    : '#dbeafe';
+                    : isAlgo
+                      ? '#fae8ff'
+                      : '#dbeafe';
       const bBorder =
         e.kind === 'blogger'
           ? '#9a3412'
@@ -16600,7 +18820,9 @@ export class GameRenderer {
                   ? '#991b1b'
                   : isOrbital
                     ? '#1d4ed8'
-                    : '#1e3a8a';
+                    : isAlgo
+                      ? '#a21caf'
+                      : '#1e3a8a';
       this.drawSpeechBubble(e.x, e.y + barY - bubbleOffset, e.bubbleText, bBg, placedBoxes, bBorder);
     }
     for (const e of engine.enemies) {
@@ -16674,7 +18896,9 @@ export class GameRenderer {
     const isJudgeBoss = boss.kind === 'judge';
     const isSharkBoss = (boss.kind as string) === 'shark';
     const isOrbitalBoss = (boss.kind as string) === 'orbital';
-    const isJudgeShielded = (isJudgeBoss || isSharkBoss || isOrbitalBoss) && (boss.bossShieldTimer ?? 0) > 0;
+    const isAlgoBoss = (boss.kind as string) === 'algo';
+    const isJudgeShielded =
+      (isJudgeBoss || isSharkBoss || isOrbitalBoss || isAlgoBoss) && (boss.bossShieldTimer ?? 0) > 0;
 
     // Soft ambient glow behind banner (themed per Boss!)
     const glow = ctx.createRadialGradient(
@@ -16692,7 +18916,9 @@ export class GameRenderer {
           ? 'rgba(239, 68, 68, 0.50)'
           : isOrbitalBoss
             ? 'rgba(56, 189, 248, 0.54)'
-            : 'rgba(250, 204, 21, 0.45)'
+            : isAlgoBoss
+              ? 'rgba(232, 121, 249, 0.58)'
+              : 'rgba(250, 204, 21, 0.45)'
         : phase2
           ? 'rgba(239, 68, 68, 0.34)'
           : isBloggerBoss
@@ -16707,7 +18933,9 @@ export class GameRenderer {
                     ? 'rgba(220, 38, 38, 0.44)'
                     : isOrbitalBoss
                       ? 'rgba(37, 99, 235, 0.46)'
-                      : 'rgba(220, 38, 38, 0.34)'
+                      : isAlgoBoss
+                        ? 'rgba(217, 70, 239, 0.50)'
+                        : 'rgba(220, 38, 38, 0.34)'
     );
     glow.addColorStop(1, 'rgba(15, 23, 42, 0)');
     ctx.fillStyle = glow;
@@ -16747,6 +18975,11 @@ export class GameRenderer {
       bgGrad.addColorStop(0, phase2 ? '#1e1b4b' : '#0f285e');
       bgGrad.addColorStop(0.52, '#0c1d44');
       bgGrad.addColorStop(1, '#050b1c');
+    } else if (isAlgoBoss) {
+      // Ultimate Cyber-Matrix Overlord iridescent obsidian-violet command plaque
+      bgGrad.addColorStop(0, phase2 ? '#4a044e' : '#2e1065');
+      bgGrad.addColorStop(0.52, '#18082e');
+      bgGrad.addColorStop(1, '#070312');
     } else {
       bgGrad.addColorStop(0, phase2 ? '#450a0a' : '#7f1d1d');
       bgGrad.addColorStop(0.55, '#3b0712');
@@ -16760,7 +18993,7 @@ export class GameRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Subtle Wall-Street pinstripe + live scrolling crimson crash sparkline inside Shark plaque, OR cosmic starfield + gold orbital arcs inside Orbital Boss plaque!
+    // Subtle Wall-Street pinstripe + live scrolling crimson crash sparkline inside Shark plaque, cosmic starfield inside Orbital plaque, OR Cyber-Matrix scanline grid inside Algo plaque!
     if (isSharkBoss) {
       ctx.save();
       ctx.beginPath();
@@ -16813,6 +19046,27 @@ export class GameRenderer {
       ctx.ellipse(left + bannerW * 0.56, top + bannerH * 0.85, bannerW * 0.44, 24, -0.06, Math.PI, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
+    } else if (isAlgoBoss) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(left + 2, top + 2, bannerW - 4, bannerH - 4, 10);
+      ctx.clip();
+      // Cyber-Matrix subtle vertical data grid & drifting neon cyan/magenta matrix bits
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.10)';
+      ctx.lineWidth = 1;
+      for (let gx = left + 48; gx < left + bannerW - 8; gx += 20) {
+        ctx.beginPath();
+        ctx.moveTo(gx, top);
+        ctx.lineTo(gx, top + bannerH);
+        ctx.stroke();
+      }
+      for (let m = 0; m < 10; m++) {
+        const mx = left + 52 + ((hash01(m * 31.3 + 2.7) * (bannerW - 64) + t * 22) % (bannerW - 64));
+        const my = top + 6 + hash01(m * 17.9 + 5.1) * (bannerH - 12);
+        ctx.fillStyle = m % 2 === 0 ? 'rgba(103, 232, 249, 0.30)' : 'rgba(240, 171, 252, 0.30)';
+        ctx.fillRect(mx, my, 8, 1.8);
+      }
+      ctx.restore();
     }
 
     // Gleaming metallic outer border
@@ -16837,6 +19091,11 @@ export class GameRenderer {
       goldGrad.addColorStop(0.32, '#38bdf8');
       goldGrad.addColorStop(0.66, '#fde047');
       goldGrad.addColorStop(1, '#1d4ed8');
+    } else if (isAlgoBoss) {
+      goldGrad.addColorStop(0, '#67e8f9');
+      goldGrad.addColorStop(0.32, '#e879f9');
+      goldGrad.addColorStop(0.68, '#fde047');
+      goldGrad.addColorStop(1, '#a21caf');
     } else {
       goldGrad.addColorStop(0, '#fef08a');
       goldGrad.addColorStop(0.35, '#eab308');
@@ -16849,7 +19108,7 @@ export class GameRenderer {
     ctx.roundRect(left + 0.8, top + 0.8, bannerW - 1.6, bannerH - 1.6, 11.5);
     ctx.stroke();
 
-    // Left Boss Medallion (Blogger, Sniffer, GDPR, Streamer, Judge, Shark, Orbital)
+    // Left Boss Medallion (Blogger, Sniffer, GDPR, Streamer, Judge, Shark, Orbital, Algo)
     const medX = left + 25;
     const medY = top + bannerH / 2;
     const medGrad = ctx.createRadialGradient(medX - 4, medY - 4, 2, medX, medY, 17);
@@ -16873,6 +19132,10 @@ export class GameRenderer {
       medGrad.addColorStop(0, '#38bdf8');
       medGrad.addColorStop(0.55, '#1d4ed8');
       medGrad.addColorStop(1, '#0b1636');
+    } else if (isAlgoBoss) {
+      medGrad.addColorStop(0, '#e879f9');
+      medGrad.addColorStop(0.52, '#6b21a8');
+      medGrad.addColorStop(1, '#09061d');
     } else {
       medGrad.addColorStop(0, '#dc2626');
       medGrad.addColorStop(1, '#7f1d1d');
@@ -16884,7 +19147,9 @@ export class GameRenderer {
         ? '#fbcfe8'
         : isOrbitalBoss
           ? '#7dd3fc'
-          : '#fde047';
+          : isAlgoBoss
+            ? '#f0abfc'
+            : '#fde047';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.arc(medX, medY, 16.5, 0, Math.PI * 2);
@@ -16972,6 +19237,39 @@ export class GameRenderer {
       );
       ctx.restore();
       drawCanvasIcon(ctx, isJudgeShielded ? 'snowflake' : 'globe', medX, medY, 15, '#e0f2fe', 2.2);
+    } else if (isAlgoBoss) {
+      // Cyber-Matrix Overlord golden cyber-pyramid + blazing magenta all-seeing eye + orbiting cyan glyph!
+      ctx.save();
+      ctx.strokeStyle = 'rgba(103, 232, 249, 0.84)';
+      ctx.lineWidth = 1.3;
+      ctx.setLineDash([4, 4]);
+      ctx.lineDashOffset = -t * 16;
+      ctx.beginPath();
+      ctx.arc(medX, medY, 12.8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Golden cyber-pyramid + blazing magenta eye
+      ctx.fillStyle = '#1e0b36';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(medX, medY - 9.5);
+      ctx.lineTo(medX + 9.2, medY + 6.8);
+      ctx.lineTo(medX - 9.2, medY + 6.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f0abfc';
+      ctx.beginPath();
+      ctx.ellipse(medX, medY + 1.2, 4.4, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(medX, medY + 1.2, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     } else {
       for (let i = 0; i < 8; i++) {
         const a = t * 0.65 + (i * Math.PI * 2) / 8;
@@ -17077,6 +19375,11 @@ export class GameRenderer {
         fillGrad.addColorStop(0, '#1e3a8a');
         fillGrad.addColorStop(0.48, '#2563eb');
         fillGrad.addColorStop(0.82, '#38bdf8');
+        fillGrad.addColorStop(1, '#fef08a');
+      } else if (isAlgoBoss) {
+        fillGrad.addColorStop(0, '#581c87');
+        fillGrad.addColorStop(0.42, '#c026d3');
+        fillGrad.addColorStop(0.76, '#22d3ee');
         fillGrad.addColorStop(1, '#fef08a');
       } else {
         fillGrad.addColorStop(0, '#991b1b');

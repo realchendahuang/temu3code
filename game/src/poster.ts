@@ -13,6 +13,7 @@ export interface SharePosterData {
   titleText: string; // big headline
   quoteText: string; // story ending / epilogue quote (1-2 lines)
   metrics: Array<{ label: string; value: string; accent?: 'gold' | 'crimson' | 'purple' | 'cyan' }>; // 4 key stats
+  mvpTowerText?: string; // optional post-match MVP tower highlight line below metrics (e.g. 'MVP · 暴论加特林 ⚡')
   footerUrl: string; // e.g. 'temu3code.com/game/'
   footerNote: string; // e.g. 'CC0 · Zero Tracking'
   portraitSrc: string; // e.g. './assets/hero-vip.webp' or './assets/hero-rage.webp'
@@ -1788,11 +1789,16 @@ function drawContentColumn(
   ctx.restore();
 
   // ---- Row 3: Editorial Quote Box ----
-  const metricsH = 98;
-  const metricsY = colY + colH - metricsH;
+  const cleanMvpText = (data.mvpTowerText ?? '').trim();
+  const hasMvpRow = cleanMvpText.length > 0;
+  const mvpH = hasMvpRow ? 28 : 0;
+  const mvpGap = hasMvpRow ? 10 : 0;
+  const metricsH = hasMvpRow ? 88 : 98;
+  const mvpY = colY + colH - mvpH + (hasMvpRow ? 4 : 0);
+  const metricsY = hasMvpRow ? mvpY - mvpGap - metricsH : colY + colH - metricsH;
   const quoteSlotTop = titleStartY + titleTotalH + 16;
-  const quoteSlotBottom = metricsY - 20;
-  const quoteSlotH = Math.max(88, quoteSlotBottom - quoteSlotTop);
+  const quoteSlotBottom = metricsY - (hasMvpRow ? 14 : 20);
+  const quoteSlotH = Math.max(82, quoteSlotBottom - quoteSlotTop);
 
   const quotePadX = 24;
   const quoteAccentSpace = 14;
@@ -1874,6 +1880,89 @@ function drawContentColumn(
   // ---- Row 4: 4 Crisp Stat Metric Tiles ----
   drawMetricTiles(ctx, data, theme, colX, metricsY, colW, metricsH, isRtl);
 
+  // ---- Row 5 (Optional): Crisp Subtle Gold MVP Tower Highlight Pill ----
+  if (hasMvpRow) {
+    drawMvpHighlightRow(ctx, cleanMvpText, data.dir, theme, colX, mvpY, colW, mvpH, isRtl);
+  }
+
+  ctx.restore();
+}
+
+function drawMvpHighlightRow(
+  ctx: CanvasRenderingContext2D,
+  mvpText: string,
+  dir: 'ltr' | 'rtl',
+  theme: PosterTheme,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  isRtl: boolean
+): void {
+  ctx.save();
+  ctx.direction = dir;
+  const iconSpace = 22;
+  const padStart = 14;
+  const padEnd = 16;
+  const maxTextW = Math.max(120, w - padStart - iconSpace - padEnd - 8);
+  const fit = fitSingleLine(ctx, mvpText, maxTextW, 800, FONT_DISPLAY, 13.5, 10.5);
+  const pillW = Math.min(w, Math.ceil(padStart + iconSpace + fit.width + padEnd));
+  const pillX = isRtl ? x + w - pillW : x;
+  const cy = y + h / 2;
+
+  // Subtle fading gold accent hairline trailing alongside the pill for balanced editorial framing
+  const remainingW = w - pillW - 14;
+  if (remainingW > 24) {
+    const lineStart = isRtl ? x : pillX + pillW + 12;
+    const lineEnd = isRtl ? pillX - 12 : x + w;
+    const ruleGrad = ctx.createLinearGradient(lineStart, cy, lineEnd, cy);
+    if (isRtl) {
+      ruleGrad.addColorStop(0, 'rgba(250, 204, 21, 0)');
+      ruleGrad.addColorStop(1, 'rgba(250, 204, 21, 0.34)');
+    } else {
+      ruleGrad.addColorStop(0, 'rgba(250, 204, 21, 0.34)');
+      ruleGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    }
+    ctx.fillStyle = ruleGrad;
+    ctx.fillRect(lineStart, cy - 0.6, lineEnd - lineStart, 1.2);
+  }
+
+  // Soft gold ambient shadow + pill body
+  ctx.save();
+  ctx.shadowColor = 'rgba(250, 204, 21, 0.24)';
+  ctx.shadowBlur = 12;
+  roundRectPath(ctx, pillX, y, pillW, h, h / 2);
+  const bgGrad = ctx.createLinearGradient(pillX, y, pillX + pillW, y + h);
+  bgGrad.addColorStop(0, 'rgba(120, 53, 15, 0.42)');
+  bgGrad.addColorStop(0.55, 'rgba(30, 27, 46, 0.88)');
+  bgGrad.addColorStop(1, 'rgba(15, 23, 42, 0.92)');
+  ctx.fillStyle = bgGrad;
+  ctx.fill();
+  ctx.restore();
+
+  // Metallic gold border
+  const borderGrad = ctx.createLinearGradient(pillX, y, pillX + pillW, y + h);
+  borderGrad.addColorStop(0, theme.goldLight);
+  borderGrad.addColorStop(0.55, 'rgba(250, 204, 21, 0.62)');
+  borderGrad.addColorStop(1, 'rgba(250, 204, 21, 0.26)');
+  roundRectPath(ctx, pillX, y, pillW, h, h / 2);
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = borderGrad;
+  ctx.stroke();
+
+  // Crisp vector crown/star emblem on reading-start edge
+  const iconCx = isRtl ? pillX + pillW - padStart - 7 : pillX + padStart + 7;
+  drawMiniCrownIcon(ctx, iconCx, cy, 13.5);
+
+  // Gleaming warm gold MVP label
+  ctx.direction = dir;
+  ctx.font = `800 ${fit.fontSize}px ${FONT_DISPLAY}`;
+  ctx.fillStyle = '#fef08a';
+  ctx.textAlign = isRtl ? 'right' : 'left';
+  ctx.textBaseline = 'middle';
+  const textX = isRtl ? pillX + pillW - padStart - iconSpace : pillX + padStart + iconSpace;
+  ctx.fillText(fit.text, textX, cy + 0.5);
+
   ctx.restore();
 }
 
@@ -1945,7 +2034,7 @@ function drawMetricTiles(
     ctx.textBaseline = 'middle';
     ctx.shadowColor = palette.glow;
     ctx.shadowBlur = 10;
-    ctx.fillText(valFit.text, tx + tileW / 2, y + 42);
+    ctx.fillText(valFit.text, tx + tileW / 2, y + Math.round(h * 0.43));
     ctx.shadowBlur = 0;
 
     // Metric label
@@ -1955,7 +2044,7 @@ function drawMetricTiles(
     ctx.fillStyle = '#9aa9be';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(lblFit.text, tx + tileW / 2, y + 74);
+    ctx.fillText(lblFit.text, tx + tileW / 2, y + Math.round(h * 0.755));
 
     ctx.restore();
   }

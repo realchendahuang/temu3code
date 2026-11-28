@@ -47,6 +47,7 @@ import {
   Pause,
   Plane,
   Play,
+  Power,
   Radio,
   Rocket,
   RotateCcw,
@@ -158,6 +159,7 @@ export type IconName =
   | 'rocket'
   | 'calendar'
   | 'plane'
+  | 'power'
   | 'wifi';
 
 const ICON_NODES: Record<IconName, LucideIconNode> = {
@@ -237,6 +239,7 @@ const ICON_NODES: Record<IconName, LucideIconNode> = {
   rocket: Rocket,
   calendar: Calendar,
   plane: Plane,
+  power: Power,
   wifi: Wifi,
 };
 

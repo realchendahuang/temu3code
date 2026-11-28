@@ -71,6 +71,7 @@ import type {
   Tower,
   TowerBaseType,
   TowerBranch,
+  TowerMvpSummary,
   TowerStat,
   VipUnit,
   WaveDef,
@@ -107,6 +108,11 @@ interface ExtendedSfx {
   orbitalFreeze?: () => void;
   droneBuzz?: () => void;
   bossRushHorn?: () => void;
+  overclockPower?: () => void;
+  beaconPulse?: () => void;
+  killswitchZap?: () => void;
+  algoScramble?: () => void;
+  heroMilestone?: () => void;
 }
 const audioExt = sfx as unknown as ExtendedSfx;
 
@@ -265,6 +271,7 @@ const resultTrilogyBanner = document.getElementById('result-trilogy-banner') as 
 const resultTitle = document.getElementById('result-title') as HTMLHeadingElement;
 const resultSubtitle = document.getElementById('result-subtitle') as HTMLParagraphElement;
 const resultMetrics = document.getElementById('result-metrics') as HTMLDivElement;
+const resultMvp = document.getElementById('result-mvp') as HTMLDivElement;
 const resultPolicies = document.getElementById('result-policies') as HTMLDivElement;
 const resultRecap = document.getElementById('result-recap') as HTMLDivElement;
 const btnCopyReport = document.getElementById('btn-copy-report') as HTMLButtonElement;
@@ -305,6 +312,14 @@ const STAGE_STORAGE_KEY = 'temu3_kingdom_stage_v1';
 const HERO_STORAGE_KEY = 'temu3_kingdom_hero_v1';
 const IRON_MODE_STORAGE_KEY = 'temu3_kingdom_iron_mode_v1';
 const BOSS_RUSH_STORAGE_KEY = 'temu3_kingdom_boss_rush_v1';
+type StageAct = 1 | 2;
+const STAGE_ACTS: Record<StageAct, StageId[]> = {
+  1: ['meadow', 'bridge', 'furnace', 'studio'],
+  2: ['court', 'yacht', 'moon', 'meta'],
+};
+function getActForStage(stageId: StageId): StageAct {
+  return STAGE_ACTS[2].includes(stageId) ? 2 : 1;
+}
 const STAGE_ICONS: Record<StageId, IconName> = {
   meadow: 'sun',
   bridge: 'flame',
@@ -313,6 +328,7 @@ const STAGE_ICONS: Record<StageId, IconName> = {
   court: 'scale',
   yacht: 'anchor',
   moon: 'rocket',
+  meta: 'cpu',
 };
 const STAGE_ICON_COLORS: Record<StageId, string> = {
   meadow: 'ico-emerald',
@@ -322,6 +338,7 @@ const STAGE_ICON_COLORS: Record<StageId, string> = {
   court: 'ico-gold',
   yacht: 'ico-gold',
   moon: 'ico-cyan',
+  meta: 'ico-purple',
 };
 interface HeroUiMeta {
   id: HeroId;
@@ -388,6 +405,7 @@ const UPGRADE_ACCENTS: Record<StarUpgradeId, string> = {
   thick_rug: 'ico-purple',
   media_school: 'ico-crimson',
   anti_air: 'ico-cyan',
+  beacon_mastery: 'ico-purple',
 };
 const BRANCH_ICONS: Record<TowerBaseType, { a: { ico: IconName; cls: string }; b: { ico: IconName; cls: string } }> = {
   barracks: {
@@ -405,6 +423,10 @@ const BRANCH_ICONS: Record<TowerBaseType, { a: { ico: IconName; cls: string }; b
   artillery: {
     a: { ico: 'bomb', cls: 'ico-amber' },
     b: { ico: 'wind', cls: 'ico-crimson' },
+  },
+  beacon: {
+    a: { ico: 'sparkles', cls: 'ico-purple' },
+    b: { ico: 'coins', cls: 'ico-gold' },
   },
 };
 
@@ -681,6 +703,13 @@ const WAVE_STORY_CUTINS: Record<StageId, Partial<Record<number, WaveCutInDef>>> 
     8: { avatar: './assets/hero-bot.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
     10: { avatar: './assets/enemy-orbital.webp', speakerKey: 'story.speaker.orbital', tone: 'purple' },
   },
+  meta: {
+    1: { avatar: './assets/hero-bot.webp', speakerKey: 'story.speaker.theo', tone: 'purple' },
+    3: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
+    5: { avatar: './assets/vip-exec.webp', speakerKey: 'story.speaker.vip', tone: 'gold' },
+    8: { avatar: './assets/hero-bot.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
+    10: { avatar: './assets/enemy-algo.webp', speakerKey: 'story.speaker.algo', tone: 'purple' },
+  },
 };
 
 const CHAPTER_CAST_AVATARS: Record<StageId, string[]> = {
@@ -691,6 +720,7 @@ const CHAPTER_CAST_AVATARS: Record<StageId, string[]> = {
   court: ['./assets/hero-rage.webp', './assets/enemy-judge.webp', './assets/enemy-lawyer.webp'],
   yacht: ['./assets/hero-queen.webp', './assets/enemy-shark.webp', './assets/vip-exec.webp'],
   moon: ['./assets/hero-bot.webp', './assets/enemy-orbital.webp', './assets/enemy-drone.webp'],
+  meta: ['./assets/hero-bot.webp', './assets/enemy-algo.webp', './assets/vip-exec.webp'],
 };
 
 let prologueReturnTarget: 'launch' | 'title' | 'resume' | 'chapter' = 'title';
@@ -950,7 +980,9 @@ function handleWaveStoryDialogue(stageId: StageId, waveNumber: number): void {
                       ? 'shark'
                       : def.speakerKey === 'story.speaker.orbital'
                         ? 'orbital'
-                        : 'dev';
+                        : def.speakerKey === 'story.speaker.algo'
+                          ? 'algo'
+                          : 'dev';
   audioExt.playVoice?.(voiceSpeaker);
   if (storyDialogueTimer !== null) window.clearTimeout(storyDialogueTimer);
   storyDialogueTimer = window.setTimeout(() => {
@@ -1081,6 +1113,37 @@ function tAny(lang: Lang, keys: string[], vars?: Record<string, string | number>
   return t(lang, keys[0], vars);
 }
 
+function resolveTowerTitle(lang: Lang, type: TowerBaseType, branch: TowerBranch, level?: 1 | 2 | 3): string {
+  if (type === 'beacon') {
+    if (branch === 'a') return tAny(lang, ['tower.beacon.lv3a.name', 'tower.beacon.a.name', 'tower.beacon.name']);
+    if (branch === 'b') return tAny(lang, ['tower.beacon.lv3b.name', 'tower.beacon.b.name', 'tower.beacon.name']);
+    if (level === 2) return tAny(lang, ['tower.beacon.lv2.name', 'tower.beacon.name']);
+    if (level === 1) return tAny(lang, ['tower.beacon.lv1.name', 'tower.beacon.name']);
+    return tAny(lang, ['tower.beacon.name', 'tower.beacon.lv1.name']);
+  }
+  return getTowerTitle(lang, type, branch);
+}
+
+function resolveTowerDesc(lang: Lang, type: TowerBaseType, branch: TowerBranch, level?: 1 | 2 | 3): string {
+  if (type === 'beacon') {
+    if (branch === 'a') return tAny(lang, ['tower.beacon.lv3a.desc', 'tower.beacon.a.desc', 'codex.beacon.desc', 'tower.beacon.lv1.desc']);
+    if (branch === 'b') return tAny(lang, ['tower.beacon.lv3b.desc', 'tower.beacon.b.desc', 'codex.beacon.desc', 'tower.beacon.lv1.desc']);
+    if (level === 2) return tAny(lang, ['tower.beacon.lv2.desc', 'tower.beacon.desc', 'tower.beacon.lv1.desc']);
+    if (level === 1) return tAny(lang, ['tower.beacon.lv1.desc', 'tower.beacon.desc', 'codex.beacon.desc']);
+    return tAny(lang, ['codex.beacon.desc', 'tower.beacon.lv1.desc', 'tower.beacon.desc']);
+  }
+  return getTowerDesc(lang, type, branch);
+}
+
+function resolveTowerTag(lang: Lang, type: TowerBaseType, branch: TowerBranch): string {
+  if (type === 'beacon') {
+    if (branch === 'a') return tAny(lang, ['tower.beacon.a.tag', 'canvas.badge.beacon.a', 'tower.beacon.role']);
+    if (branch === 'b') return tAny(lang, ['tower.beacon.b.tag', 'canvas.badge.beacon.b', 'tower.beacon.role']);
+    return tAny(lang, ['tower.beacon.role', 'tower.beacon.tag', 'tower.beacon.short']);
+  }
+  return getTowerTag(lang, type, branch);
+}
+
 function formatShortStageCardTitle(fullName: string): string {
   const m = fullName.match(/^([^:：]{1,20})[:：]\s*(.+)$/);
   if (m && m[1] && m[2] && !/^\d{1,2}$/.test(m[1].trim())) {
@@ -1204,8 +1267,10 @@ function showGadgetInspector(g: NonNullable<GameEngine['stageGadget']>): void {
   if (activeSecs > 0) {
     const activeLabel = t(lang, `gadget.${g.kind}.active`);
     const activeText = activeLabel !== `gadget.${g.kind}.active` ? `${escapeHtml(activeLabel)} ` : '';
-    const activeIco: IconName = g.kind === 'thruster' ? 'flame' : 'sparkles';
-    const activeIcoCls = g.kind === 'thruster' ? 'ico-amber' : 'ico-gold';
+    const activeIco: IconName =
+      g.kind === 'thruster' ? 'flame' : g.kind === 'killswitch' ? 'power' : 'sparkles';
+    const activeIcoCls =
+      g.kind === 'thruster' ? 'ico-amber' : g.kind === 'killswitch' ? 'ico-purple' : 'ico-gold';
     chips.push({
       text: `${iconSvg(activeIco, { size: 12, className: activeIcoCls })} ${activeText}<bdi dir="ltr">${activeSecs}s</bdi>`,
       cls: 'chip-special',
@@ -1219,9 +1284,21 @@ function showGadgetInspector(g: NonNullable<GameEngine['stageGadget']>): void {
     const readyLabel = t(lang, `gadget.${g.kind}.ready`);
     if (readyLabel !== `gadget.${g.kind}.ready`) {
       const readyIco: IconName =
-        g.kind === 'thruster' ? 'rocket' : g.kind === 'champagne' ? 'sparkles' : 'zap';
+        g.kind === 'thruster'
+          ? 'rocket'
+          : g.kind === 'killswitch'
+            ? 'power'
+            : g.kind === 'champagne'
+              ? 'sparkles'
+              : 'zap';
       const readyIcoCls =
-        g.kind === 'thruster' ? 'ico-cyan' : g.kind === 'champagne' ? 'ico-gold' : 'ico-emerald';
+        g.kind === 'thruster'
+          ? 'ico-cyan'
+          : g.kind === 'killswitch'
+            ? 'ico-purple'
+            : g.kind === 'champagne'
+              ? 'ico-gold'
+              : 'ico-emerald';
       chips.push({
         text: `${iconSvg(readyIco, { size: 12, className: readyIcoCls })} ${escapeHtml(readyLabel)}`,
         cls: 'chip-vip-safe',
@@ -1355,6 +1432,7 @@ function detectInitialBossRush(): boolean {
 
 let selectedDifficulty: Difficulty = detectInitialDifficulty();
 let selectedStageId: StageId = detectInitialStage();
+let activeStageAct: StageAct = getActForStage(selectedStageId);
 let selectedHeroId: HeroId = detectInitialHero();
 let selectedIronMode: boolean = detectInitialIronMode();
 let selectedBossRush: boolean = detectInitialBossRush();
@@ -1526,16 +1604,53 @@ function updateTitleBestRecord(): void {
   // Stage progress stars/best-wave live cleanly inside each minimal stage card
 }
 
+function getActStarProgress(act: StageAct): { earned: number; max: number } {
+  const list = STAGE_ACTS[act];
+  let earned = 0;
+  for (const id of list) {
+    const best = loadStageBestRecord(id);
+    if (best && best.stars > 0) {
+      earned += Math.min(3, Math.max(0, best.stars));
+    }
+  }
+  return { earned, max: list.length * 3 };
+}
+
 function renderStagePicker(): void {
   const lang = engine.lang;
-  const cardsHtml = STAGE_ORDER.map((id, idx) => {
+  const selectedAct = getActForStage(selectedStageId);
+  const actTabsHtml = ([1, 2] as const)
+    .map((act) => {
+      const isActive = activeStageAct === act;
+      const hasSelected = selectedAct === act;
+      const prog = getActStarProgress(act);
+      const actLabel = t(lang, `act.${act}`);
+      const actDays = t(lang, `act.days${act}`);
+      return `
+        <button
+          class="act-tab${isActive ? ' active' : ''}${hasSelected ? ' has-selected' : ''}"
+          type="button"
+          role="tab"
+          aria-selected="${isActive ? 'true' : 'false'}"
+          data-act="${act}"
+        >
+          <span class="act-tab-label">${escapeHtml(actLabel)}</span>
+          <span class="act-tab-days">${escapeHtml(actDays)}</span>
+          <span class="act-tab-stars" dir="ltr">${iconSvg('star', { size: 10, className: prog.earned > 0 ? 'ico-star-filled' : 'ico-star-empty', fill: prog.earned > 0 ? 'currentColor' : 'none', strokeWidth: 2.2 })}<span>${prog.earned}/${prog.max}</span></span>
+        </button>`;
+    })
+    .join('');
+
+  const actStages = STAGE_ACTS[activeStageAct];
+  const cardsHtml = actStages.map((id) => {
+    const idx = STAGE_ORDER.indexOf(id);
     const cfg = getStageConfig(id);
     const isActive = id === selectedStageId;
     const icoName = STAGE_ICONS[id] ?? 'map';
     const icoCls = STAGE_ICON_COLORS[id] ?? 'ico-gold';
     const name = t(lang, `stage.${id}.name`);
     const shortName = formatShortStageCardTitle(name);
-    const dayLabel = t(lang, 'stage.num', { n: idx + 1 });
+    const dayLabel = t(lang, 'stage.num', { n: idx >= 0 ? idx + 1 : 1 });
     const tag = t(lang, `stage.${id}.tag`);
     const best = loadStageBestRecord(id);
     const totalWaves = cfg.waves.length;
@@ -1592,12 +1707,13 @@ function renderStagePicker(): void {
       </button>`;
   }).join('');
 
-  stagePicker.innerHTML = `<div class="stage-grid">${cardsHtml}</div>`;
+  stagePicker.innerHTML = `<div class="act-switcher" role="tablist" aria-label="Campaign Acts">${actTabsHtml}</div><div class="stage-grid">${cardsHtml}</div>`;
   renderStageTeaser(selectedStageId);
 }
 
 function applyStage(id: StageId, persist = true): void {
   selectedStageId = id;
+  activeStageAct = getActForStage(id);
   if (persist) {
     try {
       localStorage.setItem(STAGE_STORAGE_KEY, id);
@@ -2375,27 +2491,30 @@ function renderFieldCodex(): void {
       </article>`;
   }).join('')}</div>`;
 
-  const towerOrder: TowerBaseType[] = ['barracks', 'archer', 'mage', 'artillery'];
+  const towerOrder: TowerBaseType[] = ['barracks', 'archer', 'mage', 'artillery', 'beacon'];
   const towersHtml = `<div class="codex-grid">${towerOrder
     .map((type) => {
       const lv1 = TOWER_STATS[type].lv1;
       const isArt = type === 'artillery';
-      const name = getTowerTitle(lang, type, 'none');
-      const desc = getTowerDesc(lang, type, 'none');
+      const isBeacon = type === 'beacon';
+      const name = resolveTowerTitle(lang, type, 'none');
+      const desc = isBeacon ? resolveTowerDesc(lang, 'beacon', 'none') : resolveTowerDesc(lang, type, 'none', 1);
       const brIcons = BRANCH_ICONS[type];
-      const nameA = getTowerTitle(lang, type, 'a');
-      const nameB = getTowerTitle(lang, type, 'b');
+      const nameA = resolveTowerTitle(lang, type, 'a', 3);
+      const nameB = resolveTowerTitle(lang, type, 'b', 3);
 
       const keyStatPill =
         type === 'barracks'
-          ? `<span class="codex-pill">${iconSvg('shield', { size: 11, className: 'ico-cyan' })} ${escapeHtml(getTowerTag(lang, type, 'none'))}</span>`
-          : `<span class="codex-pill">${iconSvg('swords', { size: 11, className: 'ico-amber' })} ${escapeHtml(t(lang, 'stat.dmg'))} <bdi dir="ltr">${lv1.damage}</bdi></span>`;
+          ? `<span class="codex-pill">${iconSvg('shield', { size: 11, className: 'ico-cyan' })} ${escapeHtml(resolveTowerTag(lang, type, 'none'))}</span>`
+          : isBeacon
+            ? `<span class="codex-pill is-beacon-role">${iconSvg('radio', { size: 11, className: 'ico-purple' })} ${escapeHtml(resolveTowerTag(lang, 'beacon', 'none'))}</span>`
+            : `<span class="codex-pill">${iconSvg('swords', { size: 11, className: 'ico-amber' })} ${escapeHtml(t(lang, 'stat.dmg'))} <bdi dir="ltr">${lv1.damage}</bdi></span>`;
       const vipPill = isArt
         ? `<span class="codex-pill is-warn">${iconSvg('alertTriangle', { size: 11, className: 'ico-crimson' })} ${escapeHtml(t(lang, 'stat.vipAoe'))}</span>`
         : `<span class="codex-pill is-safe">${iconSvg('briefcase', { size: 11, className: 'ico-gold' })} ${escapeHtml(t(lang, 'stat.safeVip'))}</span>`;
 
       return `
-      <article class="codex-card codex-tower-card ${isArt ? 'is-boss' : ''}">
+      <article class="codex-card codex-tower-card ${isArt ? 'is-boss' : isBeacon ? 'is-beacon' : ''}">
         <div class="codex-thumb">
           <img src="./assets/tower-${type}.webp" alt="${escapeHtml(name)}" loading="eager" decoding="async" draggable="false" />
         </div>
@@ -2476,8 +2595,8 @@ function renderFieldCodex(): void {
     .join('')}</div>`;
 
   const bossSpecs: Array<{
-    kind: 'blogger' | 'sniffer' | 'gdpr' | 'streamer' | 'judge' | 'shark' | 'orbital';
-    day: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+    kind: 'blogger' | 'sniffer' | 'gdpr' | 'streamer' | 'judge' | 'shark' | 'orbital' | 'algo';
+    day: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
     toneCls: string;
     receiptHref: string;
   }> = [
@@ -2488,6 +2607,7 @@ function renderFieldCodex(): void {
     { kind: 'judge', day: 5, toneCls: 'is-boss-judge', receiptHref: `../?lang=${qLang}#facts` },
     { kind: 'shark', day: 6, toneCls: 'is-boss-shark', receiptHref: `../?lang=${qLang}#facts` },
     { kind: 'orbital', day: 7, toneCls: 'is-boss-orbital', receiptHref: `../?lang=${qLang}#facts` },
+    { kind: 'algo', day: 8, toneCls: 'is-boss-algo', receiptHref: `../?lang=${qLang}#facts` },
   ];
 
   const bossesHtml = `<div class="codex-grid codex-boss-grid">${bossSpecs
@@ -2698,6 +2818,7 @@ const ENTITY_META: Record<EnemyKind | 'vip', { ico: IconName; icoCls: string; or
   judge: { ico: 'hammer', icoCls: 'ico-gold', order: 0 },
   shark: { ico: 'crown', icoCls: 'ico-crimson', order: 0 },
   orbital: { ico: 'rocket', icoCls: 'ico-cyan', order: 0 },
+  algo: { ico: 'cpu', icoCls: 'ico-purple', order: 0 },
   vip: { ico: 'briefcase', icoCls: 'ico-gold', order: 1 },
   lawyer: { ico: 'scrollText', icoCls: 'ico-gold', order: 2 },
   drone: { ico: 'plane', icoCls: 'ico-cyan', order: 3 },
@@ -2861,7 +2982,7 @@ function refreshHeroPill(): void {
   heroHpFill.classList.toggle('hp-mid', hpPct > 30 && hpPct <= 60);
   heroHpFill.classList.toggle('hp-low', hpPct <= 30);
 
-  const xpPct = h.level >= 5 ? 100 : Math.max(0, Math.min(100, (h.xp / Math.max(1, h.nextXp)) * 100));
+  const xpPct = h.level >= 8 ? 100 : Math.max(0, Math.min(100, (h.xp / Math.max(1, h.nextXp)) * 100));
   heroXpFill.style.width = `${xpPct}%`;
 }
 
@@ -2880,7 +3001,7 @@ function showHeroInspector(): void {
     { text: `${iconSvg('megaphone', { size: 12, className: 'ico-amber' })} ${t(lang, 'stat.dmg')} <bdi dir="ltr">${h.damage}</bdi>` },
     {
       text:
-        h.level >= 5
+        h.level >= 8
           ? `${iconSvg('star', { size: 12, className: 'ico-star-filled', fill: 'currentColor' })} ${escapeHtml(t(lang, 'ui.max'))}`
           : `${iconSvg('star', { size: 12, className: 'ico-gold' })} <bdi dir="ltr">XP ${Math.round(h.xp)}/${h.nextXp}</bdi>`,
       cls: 'chip-special',
@@ -3074,20 +3195,46 @@ function closeRadialMenu(): void {
   }
 }
 
+function getBeaconProfile(
+  level: 1 | 2 | 3,
+  branch: TowerBranch,
+  overclocked = false
+): { speedPct: number; rangePct: number; waveCash: number } {
+  const upgrades = loadStarUpgrades();
+  const masteryLv = upgrades.beacon_mastery ?? 0;
+  const masteryMult = masteryLv === 2 ? 1.5 : masteryLv === 1 ? 1.25 : 1;
+  const baseSpd = level === 1 ? 16 : level === 2 ? 22 : branch === 'a' ? 32 : 22;
+  const baseRngPct = level === 1 ? 12 : level === 2 ? 16 : branch === 'a' ? 20 : 16;
+  const baseCash = level === 1 ? 12 : level === 2 ? 20 : branch === 'b' ? 42 : 20;
+  return {
+    speedPct: Math.round(baseSpd * masteryMult + (overclocked ? 10 : 0)),
+    rangePct: baseRngPct,
+    waveCash: Math.round(baseCash * masteryMult * (overclocked ? 1.5 : 1)),
+  };
+}
+
 function buildTowerChips(
   type: TowerBaseType,
   stat: TowerStat,
   branch: TowerBranch,
-  prevStat?: TowerStat
+  prevStat?: TowerStat,
+  opts?: { level?: 1 | 2 | 3; prevLevel?: 1 | 2 | 3; overclocked?: boolean; prevOverclocked?: boolean }
 ): Array<{ text: string; cls?: string }> {
   const lang = engine.lang;
   const chips: Array<{ text: string; cls?: string }> = [];
+  const level = opts?.level ?? (branch !== 'none' ? 3 : 1);
+  const oc = Boolean(opts?.overclocked);
+  const prevOc = Boolean(opts?.prevOverclocked);
 
   if (type === 'barracks') {
-    const dmg = stat.guardDamage ?? stat.damage;
-    const prevDmg = prevStat ? (prevStat.guardDamage ?? prevStat.damage) : null;
-    const hp = stat.guardHp ?? 85;
-    const prevHp = prevStat?.guardHp ?? null;
+    const rawDmg = stat.guardDamage ?? stat.damage;
+    const dmg = oc ? Math.round(rawDmg * 1.25) : rawDmg;
+    const prevRawDmg = prevStat ? (prevStat.guardDamage ?? prevStat.damage) : null;
+    const prevDmg = prevRawDmg !== null ? (prevOc ? Math.round(prevRawDmg * 1.25) : prevRawDmg) : null;
+    const rawHp = stat.guardHp ?? 85;
+    const hp = oc ? Math.round(rawHp * 1.35) : rawHp;
+    const prevRawHp = prevStat?.guardHp ?? null;
+    const prevHp = prevRawHp !== null ? (prevOc ? Math.round(prevRawHp * 1.35) : prevRawHp) : null;
     chips.push({
       text: `${iconSvg('swords', { size: 12, className: 'ico-amber' })} ${t(lang, 'stat.dmg')} <bdi dir="ltr">${prevDmg && prevDmg !== dmg ? `${prevDmg}→${dmg}` : dmg}</bdi>`,
     });
@@ -3097,21 +3244,47 @@ function buildTowerChips(
     if ((stat.guardArmor ?? 0) > 0) {
       chips.push({ text: `${iconSvg('shield', { size: 12, className: 'ico-slate' })} <bdi dir="ltr">${Math.round((stat.guardArmor ?? 0) * 100)}%</bdi>` });
     }
-  } else {
-    const prevDmg = prevStat?.damage ?? null;
-    const prevRng = prevStat?.range ?? null;
+  } else if (type === 'beacon') {
+    const curProf = getBeaconProfile(level, branch, oc);
+    const prevLevel = opts?.prevLevel ?? (level === 2 ? 1 : level === 3 ? (prevStat === stat ? 3 : 2) : 1);
+    const prevProf = prevStat ? getBeaconProfile(prevLevel, prevStat === stat ? branch : 'none', prevOc) : null;
+    const rng = oc ? Math.round(stat.range * 1.1) : stat.range;
+    const prevRng = prevStat ? (prevOc ? Math.round(prevStat.range * 1.1) : prevStat.range) : null;
     chips.push({
-      text: `${iconSvg('swords', { size: 12, className: 'ico-amber' })} ${t(lang, 'stat.dmg')} <bdi dir="ltr">${prevDmg && prevDmg !== stat.damage ? `${prevDmg}→${stat.damage}` : stat.damage}</bdi>`,
+      text: `${iconSvg('zap', { size: 12, className: 'ico-gold' })} <bdi dir="ltr">${prevProf && prevProf.speedPct !== curProf.speedPct ? `+${prevProf.speedPct}%→+${curProf.speedPct}%` : `+${curProf.speedPct}%`}</bdi>`,
+      cls: 'chip-beacon-buff',
     });
     chips.push({
-      text: `${iconSvg('crosshair', { size: 12, className: 'ico-cyan' })} ${t(lang, 'stat.range')} <bdi dir="ltr">${prevRng && prevRng !== stat.range ? `${prevRng}→${stat.range}` : stat.range}</bdi>`,
+      text: `${iconSvg('coins', { size: 12, className: 'ico-gold' })} <bdi dir="ltr">${prevProf && prevProf.waveCash !== curProf.waveCash ? `+$${prevProf.waveCash}→+$${curProf.waveCash}` : `+$${curProf.waveCash}`}</bdi>`,
+      cls: 'chip-vip-safe',
+    });
+    chips.push({
+      text: `${iconSvg('crosshair', { size: 12, className: 'ico-cyan' })} ${t(lang, 'stat.range')} <bdi dir="ltr">${prevRng && prevRng !== rng ? `${prevRng}→${rng}` : rng}</bdi>`,
+    });
+    if (branch === 'a' && stat.damage > 0) {
+      const pulseDmg = oc ? Math.round(stat.damage * 1.35) : stat.damage;
+      const prevPulse = prevStat && prevStat.damage > 0 ? (prevOc ? Math.round(prevStat.damage * 1.35) : prevStat.damage) : null;
+      chips.push({
+        text: `${iconSvg('swords', { size: 12, className: 'ico-amber' })} ${t(lang, 'stat.dmg')} <bdi dir="ltr">${prevPulse && prevPulse !== pulseDmg ? `${prevPulse}→${pulseDmg}` : pulseDmg}</bdi>`,
+      });
+    }
+  } else {
+    const dmg = oc ? Math.round(stat.damage * 1.35) : stat.damage;
+    const prevDmg = prevStat ? (prevOc ? Math.round(prevStat.damage * 1.35) : prevStat.damage) : null;
+    const rng = oc ? Math.round(stat.range * 1.1) : stat.range;
+    const prevRng = prevStat ? (prevOc ? Math.round(prevStat.range * 1.1) : prevStat.range) : null;
+    chips.push({
+      text: `${iconSvg('swords', { size: 12, className: 'ico-amber' })} ${t(lang, 'stat.dmg')} <bdi dir="ltr">${prevDmg && prevDmg !== dmg ? `${prevDmg}→${dmg}` : dmg}</bdi>`,
+    });
+    chips.push({
+      text: `${iconSvg('crosshair', { size: 12, className: 'ico-cyan' })} ${t(lang, 'stat.range')} <bdi dir="ltr">${prevRng && prevRng !== rng ? `${prevRng}→${rng}` : rng}</bdi>`,
     });
     if (stat.splashRadius) {
       chips.push({ text: `${iconSvg('bomb', { size: 12, className: 'ico-amber' })} ${t(lang, 'stat.splash')} <bdi dir="ltr">${stat.splashRadius}</bdi>` });
     }
   }
 
-  chips.push({ text: `${iconSvg('sparkles', { size: 12, className: 'ico-purple' })} ${getTowerTag(lang, type, branch)}`, cls: 'chip-special' });
+  chips.push({ text: `${iconSvg('sparkles', { size: 12, className: 'ico-purple' })} ${resolveTowerTag(lang, type, branch)}`, cls: 'chip-special' });
 
   if (type === 'artillery') {
     chips.push({
@@ -3192,7 +3365,7 @@ function getPriorityMeta(
 }
 
 function syncPriorityUiInPlace(tower: Tower, animateRadial = false): void {
-  if (tower.type === 'barracks') return;
+  if (tower.type === 'barracks' || tower.type === 'beacon') return;
   const lang = engine.lang;
   const pm = getPriorityMeta(tower.targetPriority, lang);
 
@@ -3246,7 +3419,8 @@ function cycleSelectedTowerPriority(towerId: number, dock?: 'left' | 'right'): v
 
 function renderTowerInspector(tower: Tower, dock: 'left' | 'right', costBadge = ''): void {
   const lang = engine.lang;
-  const expectedKey = `${tower.id}:${tower.level}:${tower.branch}:${costBadge}:${dock}:${lang}`;
+  const isOverclocked = Boolean(tower.overclocked);
+  const expectedKey = `${tower.id}:${tower.level}:${tower.branch}:${isOverclocked ? 'oc' : 'std'}:${costBadge}:${dock}:${lang}`;
   if (
     inspectedTowerId === tower.id &&
     inspectedTowerRenderKey === expectedKey &&
@@ -3260,9 +3434,13 @@ function renderTowerInspector(tower: Tower, dock: 'left' | 'right', costBadge = 
   }
 
   const curStat = getTowerStat(tower.type, tower.level, tower.branch);
-  const title = `${getTowerTitle(lang, tower.type, tower.branch)} · Lv.${tower.level}`;
-  const desc = getTowerDesc(lang, tower.type, tower.branch);
-  const chips = buildTowerChips(tower.type, curStat, tower.branch);
+  const lvLabel = isOverclocked ? 'Lv.4' : `Lv.${tower.level}`;
+  const title = `${resolveTowerTitle(lang, tower.type, tower.branch, tower.level)} · ${lvLabel}`;
+  const desc = resolveTowerDesc(lang, tower.type, tower.branch, tower.level);
+  const chips = buildTowerChips(tower.type, curStat, tower.branch, undefined, {
+    level: tower.level,
+    overclocked: isOverclocked,
+  });
   const kills = Math.max(0, Math.round(tower.kills ?? 0));
   const totalDmg = Math.max(0, Math.round(tower.totalDamage ?? 0));
   const goldEarned = Math.max(0, Math.round(tower.goldEarned ?? 0));
@@ -3277,15 +3455,20 @@ function renderTowerInspector(tower: Tower, dock: 'left' | 'right', costBadge = 
 
   const isJammed = (tower.jamTimer ?? 0) > 0;
   const isFrozen = (tower.frozenTimer ?? 0) > 0;
+  const isBeaconBuffed = tower.type !== 'beacon' && (tower.beaconSpeedMult ?? 1) < 0.99;
+  const overclockChipHtml = isOverclocked
+    ? `<span class="stat-chip chip-overclock" data-field="overclocked">${iconSvg('zap', { size: 12, className: 'ico-gold', fill: 'currentColor' })} ${escapeHtml(t(lang, 'overclock.badge'))}</span>`
+    : '';
+  const beaconBuffChipHtml = `<span class="stat-chip chip-beacon-buff${isBeaconBuffed ? '' : ' hidden'}" data-field="beaconBuff">${iconSvg('radio', { size: 12, className: 'ico-purple' })} ${escapeHtml(t(lang, 'beacon.buffedTag'))}</span>`;
   const jammedChipHtml = `<span class="stat-chip chip-jammed${isJammed ? '' : ' hidden'}" data-field="jammed">${iconSvg('radio', { size: 12, className: 'ico-cyan' })} ${escapeHtml(t(lang, 'inspect.statusJammed'))}</span>`;
   const frozenChipHtml = `<span class="stat-chip chip-frozen${isFrozen ? '' : ' hidden'}" data-field="frozen">${iconSvg('snowflake', { size: 12, className: 'ico-cyan' })} ${escapeHtml(t(lang, 'float.orbitalFreeze'))}</span>`;
-  const chipsHtml = `<div class="inspector-chips">${chips
+  const chipsHtml = `<div class="inspector-chips">${overclockChipHtml}${beaconBuffChipHtml}${chips
     .map((c) => `<span class="stat-chip ${c.cls ?? ''}">${c.text}</span>`)
     .join('')}${jammedChipHtml}${frozenChipHtml}</div>`;
   const costHtml = costBadge ? `<span class="insp-cost" dir="ltr">${costBadge}</span>` : '';
 
   let prioHtml = '';
-  if (tower.type !== 'barracks') {
+  if (tower.type !== 'barracks' && tower.type !== 'beacon') {
     const pm = getPriorityMeta(tower.targetPriority, lang);
     prioHtml = `
       <div class="insp-prio-bar">
@@ -3307,7 +3490,7 @@ function renderTowerInspector(tower: Tower, dock: 'left' | 'right', costBadge = 
       <span class="insp-cs-item insp-cs-kills">${iconSvg('swords', { size: 12, className: 'ico-crimson' })} <span class="insp-cs-lbl">${t(lang, 'inspect.kills')}</span> <strong class="insp-cs-val" data-field="kills">${kills}</strong></span>
       <span class="insp-cs-sep" aria-hidden="true">·</span>
       <span class="insp-cs-item insp-cs-dmg">${iconSvg('zap', { size: 12, className: 'ico-cyan' })} <span class="insp-cs-lbl">${t(lang, 'inspect.totalDmg')}</span> <strong class="insp-cs-val" data-field="dmg">${totalDmg}</strong></span>
-      <span class="insp-cs-gold-wrap${goldEarned > 0 ? '' : ' hidden'}"><span class="insp-cs-sep" aria-hidden="true">·</span><span class="insp-cs-item insp-cs-gold">${iconSvg('coins', { size: 12, className: 'ico-gold' })} <span class="insp-cs-lbl">${t(lang, 'inspect.goldEarned')}</span> <strong class="insp-cs-val" data-field="gold">+$${goldEarned}</strong></span></span>
+      <span class="insp-cs-gold-wrap${goldEarned > 0 || tower.type === 'beacon' ? '' : ' hidden'}"><span class="insp-cs-sep" aria-hidden="true">·</span><span class="insp-cs-item insp-cs-gold">${iconSvg('coins', { size: 12, className: 'ico-gold' })} <span class="insp-cs-lbl">${t(lang, 'inspect.goldEarned')}</span> <strong class="insp-cs-val" data-field="gold">+$${goldEarned}</strong></span></span>
     </div>
   `;
 
@@ -3325,6 +3508,10 @@ function refreshSelectedTowerCombatStats(): void {
 
   syncPriorityUiInPlace(tower, false);
 
+  const beaconBuffEl = inspectorCard.querySelector<HTMLElement>('[data-field="beaconBuff"]');
+  if (beaconBuffEl) {
+    beaconBuffEl.classList.toggle('hidden', tower.type === 'beacon' || (tower.beaconSpeedMult ?? 1) >= 0.99);
+  }
   const jammedEl = inspectorCard.querySelector<HTMLElement>('[data-field="jammed"]');
   if (jammedEl) {
     jammedEl.classList.toggle('hidden', (tower.jamTimer ?? 0) <= 0);
@@ -3350,9 +3537,9 @@ function refreshSelectedTowerCombatStats(): void {
   const goldWrap = statsEl.querySelector<HTMLElement>('.insp-cs-gold-wrap');
   const goldEl = statsEl.querySelector<HTMLElement>('[data-field="gold"]');
   if (goldWrap) {
-    goldWrap.classList.toggle('hidden', goldEarned <= 0);
+    goldWrap.classList.toggle('hidden', goldEarned <= 0 && tower.type !== 'beacon');
   }
-  if (goldEl && goldEarned > 0) {
+  if (goldEl && (goldEarned > 0 || tower.type === 'beacon')) {
     const goldStr = `+$${goldEarned}`;
     if (goldEl.textContent !== goldStr) goldEl.textContent = goldStr;
   }
@@ -3578,6 +3765,7 @@ interface RadialBtnDef {
   costText: string;
   cost?: number;
   baseCost?: number;
+  isOverclockBtn?: boolean;
   towerId?: number;
   isPriorityBtn?: boolean;
   unaffordable: boolean;
@@ -3597,8 +3785,11 @@ function triggerUnaffordableFeedback(btnEl: HTMLButtonElement, missingGold: numb
 }
 
 function buildRadialRenderKey(padId: string, existing: Tower | undefined, stageW: number, stageH: number): string {
-  const towerSig = existing ? `${existing.id}:${existing.level}:${existing.branch}` : 'empty';
-  const discountSig = `${engine.hasPolicy('temu_flash_sale') ? 'sale' : 'std'}:${engine.activeDaily?.mutator === 'turbo_economy' ? 'turbo' : 'std'}`;
+  const towerSig = existing
+    ? `${existing.id}:${existing.level}:${existing.branch}:${existing.overclocked ? 'oc' : 'std'}`
+    : 'empty';
+  const masteryLv = loadStarUpgrades().beacon_mastery ?? 0;
+  const discountSig = `${engine.hasPolicy('temu_flash_sale') ? 'sale' : 'std'}:${engine.activeDaily?.mutator === 'turbo_economy' ? 'turbo' : 'std'}:m${masteryLv}`;
   return `${engine.stageId}:${padId}:${towerSig}:${discountSig}:${engine.lang}:${Math.round(stageW)}x${Math.round(stageH)}`;
 }
 
@@ -3622,9 +3813,14 @@ function syncOpenRadialMenu(): void {
 
   // Update button affordability & priority badge in-place so hover / previewRange / active clicks are NEVER clobbered!
   radialMenu.querySelectorAll<HTMLButtonElement>('.radial-btn[data-cost]').forEach((btn) => {
+    const isOverclock = btn.dataset.overclock === '1';
     const baseCost = Number(btn.dataset.baseCost);
     const rawCost = Number(btn.dataset.cost);
-    const cost = Number.isFinite(baseCost) ? engine.getTowerCost(baseCost) : rawCost;
+    const cost = isOverclock
+      ? engine.getOverclockCost()
+      : Number.isFinite(baseCost)
+        ? engine.getTowerCost(baseCost)
+        : rawCost;
     if (!Number.isFinite(cost)) return;
     btn.dataset.cost = String(cost);
     const costEl = btn.querySelector<HTMLSpanElement>('.radial-cost');
@@ -3700,37 +3896,25 @@ function renderRadialMenu(padId: string): void {
   };
 
   if (!existing) {
-    const icoBarracks = iconSvg('shield', { size: 17, className: 'ico-cyan' });
-    const icoArcher = iconSvg('radio', { size: 17, className: 'ico-amber' });
-    const icoMage = iconSvg('wand2', { size: 17, className: 'ico-purple' });
-    const icoArtillery = iconSvg('bomb', { size: 17, className: 'ico-crimson' });
-    const buildSlots: Array<{ type: TowerBaseType; ico: string; dx: number; dy: number }> = nearTop
-      ? [
-          { type: 'barracks', ico: icoBarracks, dx: -76, dy: 6 },
-          { type: 'archer', ico: icoArcher, dx: 76, dy: 6 },
-          { type: 'mage', ico: icoMage, dx: -48, dy: 74 },
-          { type: 'artillery', ico: icoArtillery, dx: 48, dy: 74 },
-        ]
-      : nearBottom
-        ? [
-            { type: 'barracks', ico: icoBarracks, dx: -76, dy: -6 },
-            { type: 'archer', ico: icoArcher, dx: 76, dy: -6 },
-            { type: 'mage', ico: icoMage, dx: -48, dy: -74 },
-            { type: 'artillery', ico: icoArtillery, dx: 48, dy: -74 },
-          ]
-        : [
-            { type: 'barracks', ico: icoBarracks, dx: -68, dy: -50 },
-            { type: 'archer', ico: icoArcher, dx: 68, dy: -50 },
-            { type: 'mage', ico: icoMage, dx: -68, dy: 50 },
-            { type: 'artillery', ico: icoArtillery, dx: 68, dy: 50 },
-          ];
+    // 5-Petal Pentagon Build Menu (-90°, -18°, 54°, 126°, 198°) with zero overlap & clean edge clamping
+    const pentagonRadius = 78;
+    const pentagonSpec: Array<{ type: TowerBaseType; ico: string; deg: number; extraClass: string }> = [
+      { type: 'barracks', ico: iconSvg('shield', { size: 17, className: 'ico-cyan' }), deg: -90, extraClass: 'build-petal' },
+      { type: 'archer', ico: iconSvg('crosshair', { size: 17, className: 'ico-amber' }), deg: -18, extraClass: 'build-petal' },
+      { type: 'mage', ico: iconSvg('wand2', { size: 17, className: 'ico-purple' }), deg: 54, extraClass: 'build-petal' },
+      { type: 'artillery', ico: iconSvg('bomb', { size: 17, className: 'ico-crimson' }), deg: 126, extraClass: 'build-petal artillery-warn' },
+      { type: 'beacon', ico: iconSvg('radio', { size: 17, className: 'ico-gold' }), deg: 198, extraClass: 'build-petal beacon-petal' },
+    ];
 
-    for (const sp of buildSlots) {
+    for (const sp of pentagonSpec) {
+      const rad = (sp.deg * Math.PI) / 180;
+      const dx = Math.cos(rad) * pentagonRadius;
+      const dy = Math.sin(rad) * pentagonRadius;
       const stat = getTowerStat(sp.type, 1, 'none');
       const buildCost = engine.getTowerCost(stat.cost);
-      const title = getTowerTitle(engine.lang, sp.type, 'none');
-      const desc = getTowerDesc(engine.lang, sp.type, 'none');
-      const chips = buildTowerChips(sp.type, stat, 'none');
+      const title = resolveTowerTitle(engine.lang, sp.type, 'none');
+      const desc = resolveTowerDesc(engine.lang, sp.type, 'none', 1);
+      const chips = buildTowerChips(sp.type, stat, 'none', undefined, { level: 1 });
       const previewRange: RenderUIState['previewRange'] = {
         x: pad.x,
         y: pad.y,
@@ -3739,15 +3923,15 @@ function renderRadialMenu(padId: string): void {
         isArtillery: sp.type === 'artillery',
       };
       defs.push({
-        dx: sp.dx * scale,
-        dy: sp.dy * scale,
+        dx: dx * scale,
+        dy: dy * scale,
         ico: sp.ico,
         label: title,
         costText: `$${buildCost}`,
         cost: buildCost,
         baseCost: stat.cost,
         unaffordable: engine.gold < buildCost,
-        extraClass: sp.type === 'artillery' ? 'artillery-warn' : '',
+        extraClass: sp.extraClass,
         previewRange,
         onInspect: () => showInspector(title, desc, chips, `$${buildCost}`, dock),
         onClick: (btnEl) => {
@@ -3767,16 +3951,20 @@ function renderRadialMenu(padId: string): void {
     showDefaultPadInspector();
   } else {
     const curStat = getTowerStat(existing.type, existing.level, existing.branch);
-    const title = `${getTowerTitle(engine.lang, existing.type, existing.branch)} · Lv.${existing.level}`;
-    const desc = getTowerDesc(engine.lang, existing.type, existing.branch);
+    const title = `${resolveTowerTitle(engine.lang, existing.type, existing.branch, existing.level)} · Lv.${existing.level}`;
     showDefaultPadInspector();
 
     const isBarracks = existing.type === 'barracks';
+    const isBeacon = existing.type === 'beacon';
 
     if (existing.level === 1) {
       const st = getTowerStat(existing.type, 2, 'none');
       const upgCost = engine.getTowerCost(st.cost);
-      const upgChips = buildTowerChips(existing.type, st, 'none', curStat);
+      const upgTitle = isBeacon
+        ? `${resolveTowerTitle(engine.lang, 'beacon', 'none', 2)} · Lv.2`
+        : `${title} → Lv.2`;
+      const upgDesc = resolveTowerDesc(engine.lang, existing.type, 'none', 2);
+      const upgChips = buildTowerChips(existing.type, st, 'none', curStat, { level: 2, prevLevel: 1 });
       const pos = nearTop
         ? { dx: -68, dy: 14 }
         : nearBottom
@@ -3791,7 +3979,7 @@ function renderRadialMenu(padId: string): void {
         cost: upgCost,
         baseCost: st.cost,
         unaffordable: engine.gold < upgCost,
-        extraClass: existing.type === 'artillery' ? 'artillery-warn' : '',
+        extraClass: existing.type === 'artillery' ? 'artillery-warn' : isBeacon ? 'beacon-petal' : '',
         previewRange: {
           x: pad.x,
           y: pad.y,
@@ -3799,10 +3987,10 @@ function renderRadialMenu(padId: string): void {
           splashRadius: st.splashRadius,
           isArtillery: existing.type === 'artillery',
         },
-        onInspect: () => showInspector(`${title} → Lv.2`, desc, upgChips, `$${upgCost}`, dock),
+        onInspect: () => showInspector(upgTitle, upgDesc, upgChips, `$${upgCost}`, dock),
         onClick: (btnEl) => {
           if (engine.gold < upgCost) {
-            showInspector(`${title} → Lv.2`, desc, upgChips, `$${upgCost}`, dock);
+            showInspector(upgTitle, upgDesc, upgChips, `$${upgCost}`, dock);
             triggerUnaffordableFeedback(btnEl, upgCost - engine.gold);
             return;
           }
@@ -3814,12 +4002,12 @@ function renderRadialMenu(padId: string): void {
       const stB = getTowerStat(existing.type, 3, 'b');
       const costA = engine.getTowerCost(stA.cost);
       const costB = engine.getTowerCost(stB.cost);
-      const nameA = getTowerTitle(engine.lang, existing.type, 'a');
-      const descA = getTowerDesc(engine.lang, existing.type, 'a');
-      const nameB = getTowerTitle(engine.lang, existing.type, 'b');
-      const descB = getTowerDesc(engine.lang, existing.type, 'b');
-      const chipsA = buildTowerChips(existing.type, stA, 'a', curStat);
-      const chipsB = buildTowerChips(existing.type, stB, 'b', curStat);
+      const nameA = resolveTowerTitle(engine.lang, existing.type, 'a', 3);
+      const descA = resolveTowerDesc(engine.lang, existing.type, 'a', 3);
+      const nameB = resolveTowerTitle(engine.lang, existing.type, 'b', 3);
+      const descB = resolveTowerDesc(engine.lang, existing.type, 'b', 3);
+      const chipsA = buildTowerChips(existing.type, stA, 'a', curStat, { level: 3, prevLevel: 2 });
+      const chipsB = buildTowerChips(existing.type, stB, 'b', curStat, { level: 3, prevLevel: 2 });
       const posA = nearTop ? { dx: -74, dy: 8 } : nearBottom ? { dx: -74, dy: -70 } : { dx: -70, dy: -54 };
       const posB = nearTop ? { dx: 74, dy: 8 } : nearBottom ? { dx: 74, dy: -70 } : { dx: 70, dy: -54 };
       const brIcons = BRANCH_ICONS[existing.type];
@@ -3833,7 +4021,7 @@ function renderRadialMenu(padId: string): void {
         cost: costA,
         baseCost: stA.cost,
         unaffordable: engine.gold < costA,
-        extraClass: existing.type === 'artillery' ? 'artillery-warn' : '',
+        extraClass: existing.type === 'artillery' ? 'artillery-warn' : isBeacon ? 'beacon-petal' : '',
         previewRange: {
           x: pad.x,
           y: pad.y,
@@ -3860,7 +4048,7 @@ function renderRadialMenu(padId: string): void {
         cost: costB,
         baseCost: stB.cost,
         unaffordable: engine.gold < costB,
-        extraClass: existing.type === 'artillery' ? 'artillery-warn' : '',
+        extraClass: existing.type === 'artillery' ? 'artillery-warn' : isBeacon ? 'beacon-petal' : '',
         previewRange: {
           x: pad.x,
           y: pad.y,
@@ -3878,25 +4066,85 @@ function renderRadialMenu(padId: string): void {
           if (engine.upgradeTower(existing.id, 'b')) closeRadialMenu();
         },
       });
+    } else if (!existing.overclocked) {
+      const posOverclock = nearTop
+        ? { dx: -68, dy: 14 }
+        : nearBottom
+          ? { dx: 0, dy: -76 }
+          : { dx: 0, dy: -70 };
+      const ocCost = engine.getOverclockCost();
+      const ocLabel = t(engine.lang, 'overclock.btn');
+      const ocTip = t(engine.lang, 'overclock.tip');
+      const ocChips = buildTowerChips(existing.type, curStat, existing.branch, curStat, {
+        level: 3,
+        prevLevel: 3,
+        overclocked: true,
+        prevOverclocked: false,
+      });
+      defs.push({
+        dx: posOverclock.dx * scale,
+        dy: posOverclock.dy * scale,
+        ico: iconSvg('zap', { size: 17, className: 'ico-gold', fill: 'currentColor' }),
+        label: ocLabel,
+        costText: `$${ocCost}`,
+        cost: ocCost,
+        isOverclockBtn: true,
+        unaffordable: engine.gold < ocCost,
+        extraClass: 'overclock-btn',
+        previewRange: {
+          x: pad.x,
+          y: pad.y,
+          range: Math.round(curStat.range * 1.1),
+          splashRadius: curStat.splashRadius,
+          isArtillery: existing.type === 'artillery',
+        },
+        onInspect: () =>
+          showInspector(
+            `${iconSvg('zap', { size: 13, className: 'ico-gold', fill: 'currentColor' })} ${escapeHtml(ocLabel)}`,
+            escapeHtml(ocTip),
+            ocChips,
+            `$${engine.getOverclockCost()}`,
+            dock
+          ),
+        onClick: (btnEl) => {
+          const liveCost = engine.getOverclockCost();
+          if (engine.gold < liveCost) {
+            showInspector(
+              `${iconSvg('zap', { size: 13, className: 'ico-gold', fill: 'currentColor' })} ${escapeHtml(ocLabel)}`,
+              escapeHtml(ocTip),
+              ocChips,
+              `$${liveCost}`,
+              dock
+            );
+            triggerUnaffordableFeedback(btnEl, liveCost - engine.gold);
+            return;
+          }
+          if (engine.overclockTower(existing.id)) {
+            renderRadialMenu(padId);
+            refreshHud();
+          }
+        },
+      });
     } else {
       const posMax = nearTop
         ? { dx: -68, dy: 14 }
         : nearBottom
           ? { dx: 0, dy: -76 }
           : { dx: 0, dy: -68 };
+      const ocBadge = t(engine.lang, 'overclock.badge');
       const maxLabel = t(engine.lang, 'ui.max');
       defs.push({
         dx: posMax.dx * scale,
         dy: posMax.dy * scale,
-        ico: iconSvg('star', { size: 17, className: 'ico-star-filled', fill: 'currentColor' }),
-        label: maxLabel,
+        ico: iconSvg('zap', { size: 17, className: 'ico-gold', fill: 'currentColor' }),
+        label: ocBadge,
         costText: maxLabel,
         unaffordable: false,
         isMax: true,
-        extraClass: 'is-max',
+        extraClass: 'is-max is-overclocked',
         previewRange: null,
-        onInspect: () => renderTowerInspector(existing, dock, maxLabel),
-        onClick: () => renderTowerInspector(existing, dock, maxLabel),
+        onInspect: () => renderTowerInspector(existing, dock, ocBadge),
+        onClick: () => renderTowerInspector(existing, dock, ocBadge),
       });
     }
 
@@ -3926,7 +4174,7 @@ function renderRadialMenu(padId: string): void {
           updateTargetingHint();
         },
       });
-    } else {
+    } else if (!isBeacon) {
       const pm = getPriorityMeta(existing.targetPriority, engine.lang);
       defs.push({
         dx: posLeftAction.dx * scale,
@@ -3956,13 +4204,21 @@ function renderRadialMenu(padId: string): void {
     }
 
     const refund = Math.round(existing.totalSpent * 0.72);
-    const posSell = nearTop
-      ? existing.level === 2
-        ? { dx: 52, dy: 76 }
-        : { dx: 68, dy: 14 }
-      : nearBottom
-        ? { dx: 68, dy: -6 }
-        : { dx: 68, dy: 56 };
+    const posSell = isBeacon
+      ? nearTop
+        ? existing.level === 2
+          ? { dx: 0, dy: 78 }
+          : { dx: 68, dy: 14 }
+        : nearBottom
+          ? { dx: 0, dy: -6 }
+          : { dx: 0, dy: 68 }
+      : nearTop
+        ? existing.level === 2
+          ? { dx: 52, dy: 76 }
+          : { dx: 68, dy: 14 }
+        : nearBottom
+          ? { dx: 68, dy: -6 }
+          : { dx: 68, dy: 56 };
 
     defs.push({
       dx: posSell.dx * scale,
@@ -3989,6 +4245,7 @@ function renderRadialMenu(padId: string): void {
     b.title = def.label;
     if (def.cost !== undefined) b.dataset.cost = String(def.cost);
     if (def.baseCost !== undefined) b.dataset.baseCost = String(def.baseCost);
+    if (def.isOverclockBtn) b.dataset.overclock = '1';
     if (def.towerId !== undefined) b.dataset.towerId = String(def.towerId);
     if (def.unaffordable) b.setAttribute('aria-disabled', 'true');
     b.style.left = `${def.dx}px`;
@@ -4158,6 +4415,34 @@ function buildRunRecapText(kind: 'victory' | 'defeat' | 'endless_over'): string 
   return `${header}\n${statsLine}\n${footer}`;
 }
 
+function getRunMvpDisplay(lang: Lang): { html: string; posterText: string } | null {
+  const mvp: TowerMvpSummary | null = engine.stats.mvpTower ?? engine.getMvpTower?.() ?? null;
+  if (!mvp) return null;
+  const towerName = resolveTowerTitle(lang, mvp.type, mvp.branch, mvp.level);
+  const detailText =
+    mvp.type === 'beacon' && mvp.totalDamage <= 0
+      ? t(lang, 'mvp.beaconFmt', {
+          name: towerName,
+          gold: Math.round(mvp.goldEarned).toLocaleString(),
+        })
+      : t(lang, 'mvp.fmt', {
+          name: towerName,
+          kills: Math.round(mvp.kills),
+          dmg: Math.round(mvp.totalDamage).toLocaleString(),
+        });
+  const ocTag = mvp.overclocked
+    ? `<span class="result-mvp-oc">${iconSvg('zap', { size: 11, className: 'ico-gold', fill: 'currentColor' })}<span>${escapeHtml(t(lang, 'overclock.badge'))}</span></span>`
+    : '';
+  const html = `
+    <span class="result-mvp-badge">${iconSvg('trophy', { size: 12, className: 'ico-gold' })}<span>${escapeHtml(t(lang, 'mvp.label'))}</span></span>
+    <span class="result-mvp-detail">${escapeHtml(detailText)}</span>
+    ${ocTag}
+  `;
+  const posterName = mvp.overclocked ? `${towerName} (${t(lang, 'overclock.badge')})` : towerName;
+  const posterText = t(lang, 'mvp.posterFmt', { name: posterName });
+  return { html, posterText };
+}
+
 function renderResultModalContent(kind: 'victory' | 'defeat' | 'endless_over'): void {
   const lang = engine.lang;
   const stage = engine.getStage();
@@ -4306,6 +4591,15 @@ function renderResultModalContent(kind: 'victory' | 'defeat' | 'endless_over'): 
       </div>`
     )
     .join('');
+
+  const mvpDisplay = getRunMvpDisplay(lang);
+  if (mvpDisplay) {
+    resultMvp.innerHTML = mvpDisplay.html;
+    resultMvp.classList.remove('hidden');
+  } else {
+    resultMvp.classList.add('hidden');
+    resultMvp.innerHTML = '';
+  }
 
   if (engine.activePolicies.length > 0) {
     resultPolicies.classList.remove('hidden');
@@ -4680,9 +4974,19 @@ btnDismissPortrait.addEventListener('click', (ev) => {
   }
 });
 
-// ---- 3-Stage Trilogy Campaign Selector on Title Screen ----
+// ---- 2-Act / 8-Day Series Campaign Selector on Title Screen ----
 stagePicker.addEventListener('click', (ev) => {
   if (!(ev.target instanceof Element)) return;
+  const actBtn = ev.target.closest<HTMLButtonElement>('.act-tab');
+  if (actBtn) {
+    const nextAct: StageAct = actBtn.dataset.act === '2' ? 2 : 1;
+    if (activeStageAct !== nextAct) {
+      activeStageAct = nextAct;
+      audioExt.inspect?.();
+      renderStagePicker();
+    }
+    return;
+  }
   const card = ev.target.closest<HTMLButtonElement>('.stage-card');
   const stageId = card?.dataset.stage as StageId | undefined;
   if (!stageId || !STAGE_ORDER.includes(stageId)) return;
@@ -5113,7 +5417,7 @@ function launchSelectedStage(): void {
   lastAudioIntensity = -1;
   applyLanguage();
   const welcomeTone =
-    selectedStageId === 'furnace' || selectedStageId === 'studio'
+    selectedStageId === 'furnace' || selectedStageId === 'studio' || selectedStageId === 'meta'
       ? 'purple'
       : selectedStageId === 'bridge' || selectedStageId === 'court' || selectedStageId === 'yacht'
         ? 'good'
@@ -5485,6 +5789,7 @@ btnSavePoster.addEventListener('click', async () => {
       : engine.activeDaily
         ? t(lang, 'daily.posterBadge', { date: engine.activeDaily.dateKey })
         : undefined;
+    const mvpDisplay = getRunMvpDisplay(lang);
     const posterData: SharePosterData = {
       kind,
       endingId: ending,
@@ -5499,6 +5804,7 @@ btnSavePoster.addEventListener('click', async () => {
       badgeText,
       titleText,
       quoteText,
+      mvpTowerText: mvpDisplay?.posterText,
       metrics: [
         { label: t(lang, 'metric.blocked'), value: String(s.enemiesBlocked), accent: 'cyan' },
         { label: t(lang, 'metric.vips'), value: String(s.vipsEscorted), accent: 'gold' },
@@ -5578,6 +5884,7 @@ btnStageSelect.addEventListener('click', () => {
   engine.setBossRushMode(selectedBossRush);
   engine.setDifficulty(selectedDifficulty);
   engine.setStage(selectedStageId);
+  activeStageAct = getActForStage(selectedStageId);
   renderStagePicker();
   updateTitleBestRecord();
   updateAchievementIndicators();

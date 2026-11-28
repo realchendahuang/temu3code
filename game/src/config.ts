@@ -87,6 +87,7 @@ export const HERO_CONFIGS: Record<HeroId, HeroConfig> = {
 
 export const IRON_START_GOLD_BONUS = 110;
 export const IRON_KILL_GOLD_MULT = 1.2;
+export const OVERCLOCK_BASE_COST = 260;
 
 export const STAR_UPGRADE_STORAGE_KEY = 'temu3_kingdom_upgrades_v1';
 
@@ -98,6 +99,7 @@ export const STAR_UPGRADES: StarUpgradeDef[] = [
   { id: 'thick_rug', icon: 'eraser', maxLevel: 2, costs: [1, 2] },
   { id: 'media_school', icon: 'shieldCheck', maxLevel: 2, costs: [1, 2] },
   { id: 'anti_air', icon: 'target', maxLevel: 2, costs: [1, 2] },
+  { id: 'beacon_mastery', icon: 'radio', maxLevel: 2, costs: [1, 2] },
 ];
 
 export const LOGICAL_W = 1280;
@@ -413,10 +415,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'boss_rush_king',
     icon: 'swords',
-    titleZh: '七大 Boss 终结者',
+    titleZh: '八大 Boss 终结者',
     titleEn: 'Boss Rush Champion',
-    descZh: '在 Boss 车轮战模式下连破全部 7 大 Boss。',
-    descEn: 'Defeat all 7 Series Bosses back-to-back in Boss Rush mode.',
+    descZh: '在 Boss 车轮战模式下连破全部 8 大 Boss。',
+    descEn: 'Defeat all 8 Series Bosses back-to-back in Boss Rush mode.',
   },
   {
     id: 'daily_streak',
@@ -425,6 +427,38 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     titleEn: 'Daily Trendsetter',
     descZh: '完成任意一场今日热搜挑战并拿下胜利。',
     descEn: 'Clear a Daily Hot-Topic Challenge run.',
+  },
+  {
+    id: 'meta_ascended',
+    icon: 'cpu',
+    titleZh: '元宇宙封神',
+    titleEn: 'Metaverse Ascended',
+    descZh: '挺过第八天：元宇宙，击溃终极算法黑盒。',
+    descEn: 'Clear Day 8: Metaverse and defeat The Algorithm.',
+  },
+  {
+    id: 'eight_day_god',
+    icon: 'trophy',
+    titleZh: '八日封神传说',
+    titleEn: '8-Day Complete Legend',
+    descZh: '打通上下两幕全部八天关卡，成为宇宙公关之神。',
+    descEn: 'Clear all 8 Days across both Acts of Temu3 Kingdom.',
+  },
+  {
+    id: 'overclock_lord',
+    icon: 'zap',
+    titleZh: '超频狂魔',
+    titleEn: 'Overclock Lord',
+    descZh: '在单局中完成至少 2 座防御塔的超频觉醒。',
+    descEn: 'Overclock 2 or more towers in a single run.',
+  },
+  {
+    id: 'hype_tycoon',
+    icon: 'radio',
+    titleZh: '热搜印钞大亨',
+    titleEn: 'Hype Tycoon',
+    descZh: '单局通过热搜塔赚取 $150+，或同时建成热搜塔双分支满级。',
+    descEn: 'Earn $150+ from Hype Beacons or build both Beacon Lv.3 branches in one run.',
   },
 ];
 
@@ -650,6 +684,12 @@ export const TOWER_STATS: Record<
     lv3a: { cost: 230, range: 225, damage: 42, cooldown: 2.15, splashRadius: 68 },
     lv3b: { cost: 235, range: 225, damage: 112, cooldown: 2.45, splashRadius: 104 },
   },
+  beacon: {
+    lv1: { cost: 90, range: 185, damage: 0, cooldown: 5.5 },
+    lv2: { cost: 135, range: 205, damage: 0, cooldown: 5.0 },
+    lv3a: { cost: 195, range: 225, damage: 18, cooldown: 5.2 },
+    lv3b: { cost: 205, range: 215, damage: 0, cooldown: 4.5 },
+  },
 };
 
 export function getTowerStat(type: TowerBaseType, level: 1 | 2 | 3, branch: TowerBranch): TowerStat {
@@ -873,6 +913,20 @@ export const ENEMY_ARCHETYPES: Record<EnemyKind, EnemyArchetype> = {
     nameZh: '银河反垄断总长',
     nameEn: 'Orbital Regulator',
   },
+  algo: {
+    kind: 'algo',
+    hp: 5400,
+    speed: 25,
+    armor: 0.44,
+    magicResist: 0.44,
+    reward: 500,
+    lifeCost: 15,
+    radius: 38,
+    attackDamage: 52,
+    isBoss: true,
+    nameZh: '终极算法黑盒',
+    nameEn: 'The Algorithm',
+  },
 };
 
 function makeSeq(
@@ -1044,6 +1098,7 @@ const ENDLESS_BOSS_CYCLE: readonly EnemyKind[] = [
   'judge',
   'shark',
   'orbital',
+  'algo',
 ];
 
 export function generateEndlessWave(waveNumber: number): WaveDef {
@@ -1100,7 +1155,7 @@ export function generateEndlessWave(waveNumber: number): WaveDef {
 }
 
 // =========================================================================
-// Multi-Stage Campaign Configuration (7-Day PR Survival Saga)
+// Multi-Stage Campaign Configuration (8-Day 2-Act PR Survival Saga)
 // =========================================================================
 
 export interface StageEntryMarker {
@@ -1120,7 +1175,8 @@ export interface StageConfig {
     | 'map-studio'
     | 'map-court'
     | 'map-yacht'
-    | 'map-moon';
+    | 'map-moon'
+    | 'map-meta';
   nameZh: string;
   nameEn: string;
   descZh: string;
@@ -1133,7 +1189,7 @@ export interface StageConfig {
   sampledPaths: [SampledPath, SampledPath];
   pads: TowerPad[];
   waves: WaveDef[];
-  roadTheme: 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht' | 'moon';
+  roadTheme: 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht' | 'moon' | 'meta';
   startingGold: number;
 }
 
@@ -2378,13 +2434,231 @@ const MOON_CAMPAIGN_WAVES: WaveDef[] = [
   },
 ];
 
+// Stage 8: Metaverse Sanctuary — Dual cyber-portals converge at the central Server Kill-Switch Nexus (570, 355), split across VR ring loops, and rejoin at the Virtual HQ!
+const META_RAW_PATHS: [Vec2[], Vec2[]] = [
+  // Lane 0: North Portal (active from Wave 1!)
+  [
+    { x: -30, y: 168 },
+    { x: 165, y: 168 },
+    { x: 365, y: 255 },
+    { x: 570, y: 355 },
+    { x: 745, y: 202 },
+    { x: 925, y: 215 },
+    { x: 1022, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+  // Lane 1: South Mesh (active from Wave 1!)
+  [
+    { x: -30, y: 548 },
+    { x: 165, y: 548 },
+    { x: 365, y: 455 },
+    { x: 570, y: 355 },
+    { x: 745, y: 508 },
+    { x: 925, y: 492 },
+    { x: 1022, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+];
+
+const META_SAMPLED_PATHS: [SampledPath, SampledPath] = [
+  buildSmoothPath(META_RAW_PATHS[0]),
+  buildSmoothPath(META_RAW_PATHS[1]),
+];
+
+const META_TOWER_PADS: TowerPad[] = [
+  { id: 'x1', x: 190, y: 290, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 190, 178) },
+  { id: 'x2', x: 190, y: 428, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 190, 538) },
+  { id: 'x3', x: 378, y: 142, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 365, 255) },
+  { id: 'x4', x: 378, y: 568, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 365, 455) },
+  { id: 'x5', x: 570, y: 224, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 570, 355) },
+  { id: 'x6', x: 570, y: 488, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 570, 355) },
+  { id: 'x7', x: 835, y: 355, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 835, 208) },
+  { id: 'x8', x: 835, y: 118, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 835, 208) },
+  { id: 'x9', x: 835, y: 594, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 835, 500) },
+  { id: 'x10', x: 1024, y: 232, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 1024, 350) },
+];
+
+const META_CAMPAIGN_WAVES: WaveDef[] = [
+  {
+    waveNumber: 1,
+    titleZh: '元宇宙上线：南北算力门双路齐涌！',
+    titleEn: 'Matrix Live: Dual-Portal Opening!',
+    events: makeSeq([
+      [0.3, 0, 'dev', 4, 1.1],
+      [0.8, 1, 'troll', 4, 1.0],
+      [4.8, 0, 'vip', 1, 1],
+      [6.4, 1, 'fork', 5, 0.88],
+      [7.8, 0, 'troll', 5, 0.9],
+      [10.0, 1, 'dev', 4, 0.9],
+    ]),
+  },
+  {
+    waveNumber: 2,
+    titleZh: '全息航拍巡检：偷拍无人机穿透虚拟屏障！',
+    titleEn: 'VR Airspace Breach: Drone Sweep!',
+    events: makeSeq([
+      [0.4, 0, 'drone', 4, 1.05],
+      [0.9, 1, 'troll', 5, 0.92],
+      [4.5, 1, 'vip', 1, 1],
+      [5.8, 1, 'drone', 4, 1.05],
+      [7.2, 0, 'fork', 6, 0.78],
+      [9.4, 0, 'lawyer', 2, 2.0],
+      [11.8, 0, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 3,
+    titleZh: '中枢节点过载：拉下拔网线开关全场回档！',
+    titleEn: 'Nexus Surge: Pull the Server Kill-Switch!',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 4, 1.55],
+      [0.7, 1, 'lawyer', 3, 1.85],
+      [2.6, 0, 'drone', 4, 0.92],
+      [5.0, 0, 'vip', 1, 1],
+      [6.4, 1, 'drone', 4, 0.92],
+      [8.0, 0, 'veteran', 4, 1.45],
+      [11.2, 1, 'vip', 1, 1],
+      [12.6, 1, 'auditor', 4, 1.45],
+    ]),
+  },
+  {
+    waveNumber: 4,
+    titleZh: '虚拟法务审查：双抗查账团 × 空中无人机编队',
+    titleEn: 'Matrix Audit: Dual-Resist & Drone Wing',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 4, 1.45],
+      [0.6, 1, 'veteran', 4, 1.45],
+      [1.8, 0, 'lawyer', 3, 1.7],
+      [3.4, 0, 'drone', 5, 0.85],
+      [5.6, 1, 'vip', 1, 1],
+      [7.0, 1, 'lawyer', 3, 1.7],
+      [8.2, 1, 'drone', 5, 0.85],
+      [11.8, 0, 'vip', 1, 1],
+      [13.2, 0, 'troll', 9, 0.58],
+    ]),
+  },
+  {
+    waveNumber: 5,
+    titleZh: 'VR 游艇首映礼：三路戴头显金主排队打赏！',
+    titleEn: 'VR Yacht Premiere: Triple VIP Airdrop!',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [0.8, 0, 'drone', 5, 0.78],
+      [1.0, 1, 'troll', 9, 0.58],
+      [5.0, 1, 'vip', 1, 1],
+      [6.4, 0, 'lawyer', 3, 1.6],
+      [6.8, 1, 'auditor', 5, 1.3],
+      [9.2, 1, 'drone', 5, 0.78],
+      [11.4, 0, 'vip', 1, 1],
+      [12.8, 0, 'veteran', 5, 1.22],
+      [13.6, 1, 'lawyer', 3, 1.6],
+    ]),
+  },
+  {
+    waveNumber: 6,
+    titleZh: '数据洪流冲击：陆空双线高速饱和推进',
+    titleEn: 'Data Flood: Twin Air-Ground Saturation',
+    events: makeSeq([
+      [0.2, 0, 'drone', 6, 0.7],
+      [0.6, 1, 'drone', 6, 0.7],
+      [1.2, 0, 'fork', 10, 0.52],
+      [1.6, 1, 'troll', 10, 0.52],
+      [5.4, 0, 'vip', 1, 1],
+      [6.6, 0, 'auditor', 5, 1.25],
+      [7.0, 1, 'veteran', 5, 1.25],
+      [8.2, 0, 'lawyer', 4, 1.55],
+      [12.4, 1, 'vip', 1, 1],
+      [13.8, 1, 'lawyer', 4, 1.5],
+    ]),
+  },
+  {
+    waveNumber: 7,
+    titleZh: '算力节点攻防：满编律师团 × 重装镜像墙',
+    titleEn: 'Node Siege: Full Legal Squad & Heavy Wall',
+    events: makeSeq([
+      [0.3, 0, 'lawyer', 4, 1.5],
+      [0.5, 1, 'lawyer', 4, 1.5],
+      [1.4, 0, 'auditor', 6, 1.18],
+      [1.6, 1, 'veteran', 6, 1.18],
+      [3.6, 0, 'drone', 6, 0.68],
+      [6.2, 0, 'vip', 1, 1],
+      [7.8, 1, 'drone', 6, 0.68],
+      [8.6, 0, 'troll', 10, 0.5],
+      [13.0, 1, 'vip', 1, 1],
+      [14.4, 0, 'veteran', 5, 1.12],
+      [14.8, 1, 'auditor', 5, 1.12],
+    ]),
+  },
+  {
+    waveNumber: 8,
+    titleZh: '黑盒预警：全网算力封锁线正在合拢！',
+    titleEn: 'Matrix Alert: The Algorithm Scans the Grid!',
+    events: makeSeq([
+      [0.2, 0, 'troll', 11, 0.48],
+      [0.6, 1, 'troll', 11, 0.48],
+      [2.4, 0, 'drone', 7, 0.65],
+      [2.8, 1, 'drone', 7, 0.65],
+      [5.0, 0, 'vip', 1, 1],
+      [6.2, 0, 'lawyer', 4, 1.42],
+      [6.6, 1, 'lawyer', 4, 1.42],
+      [7.4, 0, 'auditor', 6, 1.12],
+      [7.8, 1, 'veteran', 6, 1.12],
+      [12.8, 1, 'vip', 1, 1],
+      [14.4, 0, 'veteran', 6, 1.06],
+      [14.8, 1, 'auditor', 6, 1.06],
+    ]),
+  },
+  {
+    waveNumber: 9,
+    titleZh: '全网终审前夜：三路金主豪赌 + 满编大军压境',
+    titleEn: 'Final Sync: Triple VIPs & Full Matrix Siege',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [1.0, 0, 'auditor', 6, 1.08],
+      [1.2, 1, 'veteran', 6, 1.08],
+      [2.2, 0, 'lawyer', 4, 1.38],
+      [2.6, 1, 'lawyer', 4, 1.38],
+      [4.0, 0, 'drone', 7, 0.62],
+      [4.4, 1, 'drone', 7, 0.62],
+      [6.6, 1, 'vip', 1, 1],
+      [8.0, 0, 'fork', 12, 0.44],
+      [8.4, 1, 'troll', 12, 0.46],
+      [13.2, 0, 'vip', 1, 1],
+      [14.6, 0, 'lawyer', 5, 1.32],
+      [15.0, 1, 'auditor', 6, 1.04],
+      [15.4, 0, 'veteran', 6, 1.04],
+    ]),
+  },
+  {
+    waveNumber: 10,
+    titleZh: '八日大结局：终极算法黑盒降临元宇宙！',
+    titleEn: 'GRAND FINALE BOSS: The Algorithm Enters!',
+    events: makeSeq([
+      [0.4, 0, 'algo', 1, 1],
+      [1.5, 0, 'drone', 6, 0.7],
+      [1.9, 1, 'drone', 6, 0.7],
+      [2.5, 0, 'lawyer', 4, 1.45],
+      [2.9, 1, 'lawyer', 4, 1.45],
+      [3.8, 0, 'auditor', 6, 1.15],
+      [4.2, 1, 'veteran', 6, 1.15],
+      [7.2, 1, 'vip', 1, 1],
+      [9.2, 0, 'troll', 10, 0.48],
+      [10.0, 1, 'drone', 6, 0.66],
+      [13.8, 0, 'auditor', 5, 1.12],
+      [15.0, 0, 'vip', 1, 1],
+      [16.6, 1, 'lawyer', 4, 1.38],
+      [17.4, 1, 'veteran', 6, 1.08],
+    ]),
+  },
+];
+
 export const BOSS_RUSH_START_GOLD = 780;
 
 export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 1,
     titleZh: '车轮战第 1 场：爆款长文博主',
-    titleEn: 'Boss Rush 1/7: Viral Teardown Author',
+    titleEn: 'Boss Rush 1/8: Viral Teardown Author',
     events: makeSeq([
       [0.5, 0, 'blogger', 1, 1],
       [1.8, 0, 'dev', 5, 1.0],
@@ -2398,7 +2672,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 2,
     titleZh: '车轮战第 2 场：抓包技术大佬',
-    titleEn: 'Boss Rush 2/7: Packet Sniffer',
+    titleEn: 'Boss Rush 2/8: Packet Sniffer',
     events: makeSeq([
       [0.5, 1, 'sniffer', 1, 1],
       [1.8, 0, 'auditor', 4, 1.45],
@@ -2412,7 +2686,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 3,
     titleZh: '车轮战第 3 场：EU GDPR 监管巨装',
-    titleEn: 'Boss Rush 3/7: EU GDPR Enforcer',
+    titleEn: 'Boss Rush 3/8: EU GDPR Enforcer',
     events: makeSeq([
       [0.5, 0, 'gdpr', 1, 1],
       [1.8, 0, 'auditor', 5, 1.35],
@@ -2426,7 +2700,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 4,
     titleZh: '车轮战第 4 场：顶流打假主播',
-    titleEn: 'Boss Rush 4/7: Live Fact-Checker',
+    titleEn: 'Boss Rush 4/8: Live Fact-Checker',
     events: makeSeq([
       [0.5, 1, 'streamer', 1, 1],
       [1.8, 0, 'troll', 8, 0.65],
@@ -2440,7 +2714,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 5,
     titleZh: '车轮战第 5 场：铁面大法官',
-    titleEn: 'Boss Rush 5/7: Grand Judge',
+    titleEn: 'Boss Rush 5/8: Grand Judge',
     events: makeSeq([
       [0.5, 0, 'judge', 1, 1],
       [1.8, 0, 'lawyer', 4, 1.6],
@@ -2455,7 +2729,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 6,
     titleZh: '车轮战第 6 场：华尔街做空鲨',
-    titleEn: 'Boss Rush 6/7: Short-Seller Shark',
+    titleEn: 'Boss Rush 6/8: Short-Seller Shark',
     events: makeSeq([
       [0.5, 1, 'shark', 1, 1],
       [1.8, 0, 'lawyer', 4, 1.5],
@@ -2469,8 +2743,8 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   },
   {
     waveNumber: 7,
-    titleZh: '车轮战最终场：银河反垄断总长',
-    titleEn: 'Boss Rush 7/7: Orbital Regulator',
+    titleZh: '车轮战第 7 场：银河反垄断总长',
+    titleEn: 'Boss Rush 7/8: Orbital Regulator',
     events: makeSeq([
       [0.5, 0, 'orbital', 1, 1],
       [1.6, 0, 'drone', 4, 0.75],
@@ -2482,6 +2756,23 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
       [7.0, 1, 'vip', 1, 1],
       [9.4, 0, 'troll', 10, 0.5],
       [13.4, 0, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 8,
+    titleZh: '车轮战最终场：终极算法黑盒',
+    titleEn: 'Boss Rush 8/8: The Algorithm',
+    events: makeSeq([
+      [0.5, 1, 'algo', 1, 1],
+      [1.5, 0, 'drone', 5, 0.72],
+      [1.9, 1, 'drone', 5, 0.72],
+      [2.5, 0, 'lawyer', 4, 1.45],
+      [2.9, 1, 'lawyer', 4, 1.45],
+      [4.0, 0, 'auditor', 6, 1.15],
+      [4.4, 1, 'veteran', 6, 1.15],
+      [6.8, 0, 'vip', 1, 1],
+      [9.2, 1, 'troll', 10, 0.48],
+      [13.2, 1, 'vip', 1, 1],
     ]),
   },
 ];
@@ -2655,6 +2946,30 @@ export const STAGES: Record<StageId, StageConfig> = {
     roadTheme: 'moon',
     startingGold: 450,
   },
+  meta: {
+    id: 'meta',
+    bgAsset: 'map-meta',
+    nameZh: '第八天：元宇宙',
+    nameEn: 'Day 8: Metaverse',
+    descZh: '双环算力网 · 拔网线回档',
+    descEn: 'VR matrix · Kill-switch',
+    castlePos: { x: 1165, y: 350 },
+    castleSignPos: { x: 1165, y: 216 },
+    heroStart: { x: 685, y: 355 },
+    entryBadges: [
+      { x: 56, y: 168 },
+      { x: 56, y: 548 },
+    ],
+    entryMarkers: [
+      { x: 62, y: 108, labelZh: '北侧元宇宙门', labelEn: 'North Portal', unlockWave: 1 },
+      { x: 66, y: 488, labelZh: '南侧算力桥', labelEn: 'South Mesh', unlockWave: 1 },
+    ],
+    sampledPaths: META_SAMPLED_PATHS,
+    pads: META_TOWER_PADS,
+    waves: META_CAMPAIGN_WAVES,
+    roadTheme: 'meta',
+    startingGold: 480,
+  },
 };
 
 export const STAGE_ORDER: StageId[] = [
@@ -2665,6 +2980,7 @@ export const STAGE_ORDER: StageId[] = [
   'court',
   'yacht',
   'moon',
+  'meta',
 ];
 
 export function getLocalDateKey(date: Date = new Date()): string {

@@ -22,7 +22,15 @@ export type Lang =
   | 'id'
   | 'hi';
 
-export type StageId = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht' | 'moon';
+export type StageId =
+  | 'meadow'
+  | 'bridge'
+  | 'furnace'
+  | 'studio'
+  | 'court'
+  | 'yacht'
+  | 'moon'
+  | 'meta';
 export type HeroId = 'theo' | 'pr_queen' | 'intern' | 'ai_bot';
 export type TargetPriority = 'first' | 'strong' | 'weak';
 
@@ -56,7 +64,14 @@ export type PolicyId =
   | 'pro_bono_stunt';
 
 export interface StageGadgetState {
-  kind: 'roadblock' | 'reboot' | 'spotlight' | 'filibuster' | 'champagne' | 'thruster';
+  kind:
+    | 'roadblock'
+    | 'reboot'
+    | 'spotlight'
+    | 'filibuster'
+    | 'champagne'
+    | 'thruster'
+    | 'killswitch';
   x: number;
   y: number;
   cost: number;
@@ -90,7 +105,13 @@ export interface ComedyEffect {
     | 'thrusterBlast'
     | 'aiSwarm'
     | 'orbitalFreeze'
-    | 'droneFlash';
+    | 'droneFlash'
+    | 'beaconPulse'
+    | 'overclockBurst'
+    | 'killswitchGlitch'
+    | 'algoScramble'
+    | 'portalWarp'
+    | 'heroMilestone';
   x: number;
   y: number;
   vx?: number;
@@ -135,7 +156,11 @@ export type AchievementId =
   | 'moon_liftoff'
   | 'seven_day_emperor'
   | 'boss_rush_king'
-  | 'daily_streak';
+  | 'daily_streak'
+  | 'meta_ascended'
+  | 'eight_day_god'
+  | 'overclock_lord'
+  | 'hype_tycoon';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -153,7 +178,8 @@ export type StarUpgradeId =
   | 'vip_carpet'
   | 'thick_rug'
   | 'media_school'
-  | 'anti_air';
+  | 'anti_air'
+  | 'beacon_mastery';
 
 export interface StarUpgradeDef {
   id: StarUpgradeId;
@@ -200,7 +226,7 @@ export interface WaveBanner {
   tone: 'normal' | 'boss' | 'endless';
 }
 
-export type TowerBaseType = 'barracks' | 'archer' | 'mage' | 'artillery';
+export type TowerBaseType = 'barracks' | 'archer' | 'mage' | 'artillery' | 'beacon';
 export type TowerBranch = 'none' | 'a' | 'b';
 
 export type EnemyKind =
@@ -217,7 +243,8 @@ export type EnemyKind =
   | 'judge'
   | 'shark'
   | 'drone'
-  | 'orbital';
+  | 'orbital'
+  | 'algo';
 
 export type TargetingMode = 'none' | 'rally' | 'rug' | 'delete';
 
@@ -269,6 +296,11 @@ export interface Tower {
   goldEarned?: number;
   jamTimer?: number;
   frozenTimer?: number;
+  overclocked?: boolean;
+  auraPulseTimer?: number;
+  beaconSpeedMult?: number;
+  beaconRangeMult?: number;
+  beaconCritBonus?: number;
 }
 
 export interface Guard {
@@ -344,6 +376,10 @@ export interface Enemy {
   burnDps?: number;
   droneFlashed?: boolean;
   thrusterToasted?: boolean;
+  markedTimer?: number;
+  markedBonus?: number;
+  glitchedTimer?: number;
+  killswitchToasted?: boolean;
 }
 
 export interface VipUnit {
@@ -362,6 +398,8 @@ export interface VipUnit {
   spotlightTipped?: boolean;
   champagneToasted?: boolean;
   thrusterToasted?: boolean;
+  beaconBoostedIds?: number[];
+  killswitchToasted?: boolean;
   fleeing: boolean;
   fleeTimer: number;
   facing?: 1 | -1;
@@ -517,6 +555,16 @@ export interface WaveDef {
   events: SpawnEvent[];
 }
 
+export interface TowerMvpSummary {
+  type: TowerBaseType;
+  branch: TowerBranch;
+  level: 1 | 2 | 3;
+  overclocked: boolean;
+  kills: number;
+  totalDamage: number;
+  goldEarned: number;
+}
+
 export interface RunStats {
   enemiesBlocked: number;
   vipsEscorted: number;
@@ -528,6 +576,9 @@ export interface RunStats {
   apologiesCasted: number;
   leakRaidsTriggered: number;
   faceFlips?: number;
+  overclocksBought?: number;
+  beaconGoldEarned?: number;
+  mvpTower?: TowerMvpSummary | null;
 }
 
 export interface EngineCallbacks {
