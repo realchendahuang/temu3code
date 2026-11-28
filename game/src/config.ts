@@ -34,7 +34,7 @@ export interface HeroConfig {
   canHitFlying?: boolean;
 }
 
-export const HERO_ORDER: HeroId[] = ['theo', 'pr_queen', 'intern', 'ai_bot'];
+export const HERO_ORDER: HeroId[] = ['theo', 'pr_queen', 'intern', 'ai_bot', 'vc_whale'];
 
 export const HERO_CONFIGS: Record<HeroId, HeroConfig> = {
   theo: {
@@ -83,6 +83,18 @@ export const HERO_CONFIGS: Record<HeroId, HeroConfig> = {
     escortRadius: 96,
     skillCd: 27,
     icon: 'bot',
+    canHitFlying: true,
+  },
+  vc_whale: {
+    id: 'vc_whale',
+    hp: 230,
+    damage: 24,
+    speed: 170,
+    attackRange: 150,
+    attackCooldown: 0.78,
+    escortRadius: 96,
+    skillCd: 29,
+    icon: 'coins',
     canHitFlying: true,
   },
 };
@@ -434,10 +446,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'boss_rush_king',
     icon: 'swords',
-    titleZh: '八大 Boss 终结者',
+    titleZh: '十大 Boss 车轮战之王',
     titleEn: 'Boss Rush Champion',
-    descZh: '在 Boss 车轮战模式下连破全部 8 大 Boss。',
-    descEn: 'Defeat all 8 Series Bosses back-to-back in Boss Rush mode.',
+    descZh: '在 Boss 车轮战模式下连破全部 10 大 Boss。',
+    descEn: 'Defeat all 10 Series Bosses back-to-back in Boss Rush mode.',
   },
   {
     id: 'daily_streak',
@@ -510,6 +522,38 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     titleEn: 'Combo King',
     descZh: '单局打出 25 连击以上的热度狂潮。',
     descEn: 'Reach a 25x Hype Combo streak in a single run.',
+  },
+  {
+    id: 'vegas_highroller',
+    icon: 'gem',
+    titleZh: '赌城大满贯',
+    titleEn: 'Vegas High-Roller',
+    descZh: '挺过第九天：赌城上市，赢破赌城庄家大亨。',
+    descEn: 'Clear Day 9: Vegas IPO and beat The House Boss.',
+  },
+  {
+    id: 'olympus_god',
+    icon: 'zap',
+    titleZh: '云端封神者',
+    titleEn: 'Cloud Olympian',
+    descZh: '挺过第十天：云端封神，正面击败云端造物主。',
+    descEn: 'Clear Day 10: Cloud Olympus and defeat the Cloud Titan.',
+  },
+  {
+    id: 'ten_day_legend',
+    icon: 'crown',
+    titleZh: '十日三幕传奇',
+    titleEn: '10-Day Complete Legend',
+    descZh: '打通全部三幕十天关卡，铸就封神商业传奇。',
+    descEn: 'Clear all 10 Days across all 3 Acts of Temu3 Kingdom.',
+  },
+  {
+    id: 'whale_tycoon',
+    icon: 'coins',
+    titleZh: '钞能力大亨',
+    titleEn: 'Whale Tycoon',
+    descZh: '使用投资大佬赢得任意一局胜利。',
+    descEn: 'Win a run playing as VC Whale.',
   },
 ];
 
@@ -1006,6 +1050,34 @@ export const ENEMY_ARCHETYPES: Record<EnemyKind, EnemyArchetype> = {
     nameZh: '巨型舆情宣传车',
     nameEn: 'Billboard Truck',
   },
+  dealer: {
+    kind: 'dealer',
+    hp: 6200,
+    speed: 26,
+    armor: 0.42,
+    magicResist: 0.42,
+    reward: 560,
+    lifeCost: 15,
+    radius: 37,
+    attackDamage: 54,
+    isBoss: true,
+    nameZh: '赌城庄家大亨',
+    nameEn: 'The House Boss',
+  },
+  titan: {
+    kind: 'titan',
+    hp: 7500,
+    speed: 23,
+    armor: 0.46,
+    magicResist: 0.46,
+    reward: 700,
+    lifeCost: 20,
+    radius: 39,
+    attackDamage: 62,
+    isBoss: true,
+    nameZh: '云端造物主',
+    nameEn: 'Cloud Titan',
+  },
 };
 
 function makeSeq(
@@ -1178,6 +1250,8 @@ const ENDLESS_BOSS_CYCLE: readonly EnemyKind[] = [
   'shark',
   'orbital',
   'algo',
+  'dealer',
+  'titan',
 ];
 
 export function generateEndlessWave(waveNumber: number): WaveDef {
@@ -1238,7 +1312,7 @@ export function generateEndlessWave(waveNumber: number): WaveDef {
 }
 
 // =========================================================================
-// Multi-Stage Campaign Configuration (8-Day 2-Act PR Survival Saga)
+// Multi-Stage Campaign Configuration (10-Day 3-Act PR Survival Trilogy)
 // =========================================================================
 
 export interface StageEntryMarker {
@@ -1259,7 +1333,9 @@ export interface StageConfig {
     | 'map-court'
     | 'map-yacht'
     | 'map-moon'
-    | 'map-meta';
+    | 'map-meta'
+    | 'map-casino'
+    | 'map-olympus';
   nameZh: string;
   nameEn: string;
   descZh: string;
@@ -1272,7 +1348,17 @@ export interface StageConfig {
   sampledPaths: [SampledPath, SampledPath];
   pads: TowerPad[];
   waves: WaveDef[];
-  roadTheme: 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht' | 'moon' | 'meta';
+  roadTheme:
+    | 'meadow'
+    | 'bridge'
+    | 'furnace'
+    | 'studio'
+    | 'court'
+    | 'yacht'
+    | 'moon'
+    | 'meta'
+    | 'casino'
+    | 'olympus';
   startingGold: number;
 }
 
@@ -2802,13 +2888,506 @@ const META_CAMPAIGN_WAVES: WaveDef[] = [
   },
 ];
 
+// Stage 9: Vegas IPO Casino — Double-Diamond Roulette Crossing converging at central 7-7-7 Slot Machine (565, 355)!
+const CASINO_RAW_PATHS: [Vec2[], Vec2[]] = [
+  // Lane 0: High-Roller Wing (active from Wave 1!)
+  [
+    { x: -30, y: 166 },
+    { x: 175, y: 166 },
+    { x: 355, y: 255 },
+    { x: 565, y: 355 },
+    { x: 725, y: 200 },
+    { x: 915, y: 215 },
+    { x: 1020, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+  // Lane 1: Velvet Hall (active from Wave 1!)
+  [
+    { x: -30, y: 548 },
+    { x: 175, y: 548 },
+    { x: 355, y: 455 },
+    { x: 565, y: 355 },
+    { x: 725, y: 510 },
+    { x: 915, y: 492 },
+    { x: 1020, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+];
+
+const CASINO_SAMPLED_PATHS: [SampledPath, SampledPath] = [
+  buildSmoothPath(CASINO_RAW_PATHS[0]),
+  buildSmoothPath(CASINO_RAW_PATHS[1]),
+];
+
+const CASINO_TOWER_PADS: TowerPad[] = [
+  { id: 'v1', x: 190, y: 290, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 190, 178) },
+  { id: 'v2', x: 190, y: 428, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 190, 538) },
+  { id: 'v3', x: 378, y: 142, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 355, 255) },
+  { id: 'v4', x: 378, y: 568, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 355, 455) },
+  { id: 'v5', x: 565, y: 224, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 565, 355) },
+  { id: 'v6', x: 565, y: 488, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 565, 355) },
+  { id: 'v7', x: 835, y: 355, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 835, 208) },
+  { id: 'v8', x: 835, y: 118, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 835, 208) },
+  { id: 'v9', x: 835, y: 594, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 835, 500) },
+  { id: 'v10', x: 1022, y: 232, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 1020, 350) },
+];
+
+const CASINO_CAMPAIGN_WAVES: WaveDef[] = [
+  {
+    waveNumber: 1,
+    titleZh: '赌城敲钟开盘：南北筹码厅双路入场！',
+    titleEn: 'Vegas Floor Opens: Dual-Hall Surge!',
+    events: makeSeq([
+      [0.3, 0, 'dev', 4, 1.05],
+      [0.8, 1, 'troll', 5, 0.96],
+      [3.6, 0, 'stealth', 2, 1.7],
+      [5.0, 0, 'vip', 1, 1],
+      [6.4, 1, 'fork', 6, 0.85],
+      [8.2, 0, 'troll', 5, 0.88],
+      [10.2, 1, 'dev', 4, 0.88],
+    ]),
+  },
+  {
+    waveNumber: 2,
+    titleZh: '高空跟拍巡场：偷拍无人机掠过筹码廊！',
+    titleEn: 'High-Roller Recon: Drone & Mole Sweep!',
+    events: makeSeq([
+      [0.4, 0, 'drone', 4, 1.0],
+      [0.9, 1, 'troll', 6, 0.88],
+      [3.2, 1, 'stealth', 3, 1.55],
+      [4.6, 1, 'vip', 1, 1],
+      [5.8, 1, 'drone', 4, 1.0],
+      [7.4, 0, 'fork', 6, 0.76],
+      [9.4, 0, 'lawyer', 3, 1.9],
+      [11.8, 0, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 3,
+    titleZh: '轮盘中心合流：拉动 777 老虎机赢爆全场！',
+    titleEn: 'Roulette Choke: Pull the Jackpot Slot!',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 4, 1.5],
+      [0.7, 1, 'lawyer', 3, 1.8],
+      [2.6, 0, 'drone', 4, 0.9],
+      [3.6, 1, 'stealth', 3, 1.5],
+      [5.0, 0, 'vip', 1, 1],
+      [6.4, 1, 'drone', 4, 0.9],
+      [8.0, 0, 'veteran', 4, 1.4],
+      [9.6, 0, 'tanker', 1, 1],
+      [11.2, 1, 'vip', 1, 1],
+      [12.6, 1, 'auditor', 4, 1.4],
+    ]),
+  },
+  {
+    waveNumber: 4,
+    titleZh: '牌桌双抗钳击：律师团护送宣传车压阵',
+    titleEn: 'Stacked Deck: Billboard Truck & Lawyers',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 5, 1.4],
+      [0.6, 1, 'veteran', 5, 1.4],
+      [1.8, 0, 'lawyer', 3, 1.65],
+      [3.2, 0, 'drone', 5, 0.82],
+      [4.0, 0, 'stealth', 3, 1.4],
+      [5.6, 1, 'vip', 1, 1],
+      [7.0, 1, 'lawyer', 3, 1.65],
+      [8.2, 1, 'drone', 5, 0.82],
+      [9.8, 0, 'tanker', 1, 1],
+      [10.8, 1, 'tanker', 1, 1],
+      [12.0, 0, 'vip', 1, 1],
+      [13.4, 0, 'troll', 9, 0.56],
+    ]),
+  },
+  {
+    waveNumber: 5,
+    titleZh: '豪客红毯大游行：三条贵宾通道连发打赏！',
+    titleEn: 'High-Roller Parade: Triple VIP Jackpot!',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [0.8, 0, 'drone', 5, 0.76],
+      [1.0, 1, 'troll', 9, 0.56],
+      [3.0, 1, 'stealth', 4, 1.3],
+      [5.0, 1, 'vip', 1, 1],
+      [6.4, 0, 'lawyer', 4, 1.55],
+      [6.8, 1, 'auditor', 5, 1.25],
+      [9.0, 1, 'drone', 5, 0.76],
+      [9.6, 0, 'tanker', 2, 2.5],
+      [11.4, 0, 'vip', 1, 1],
+      [12.8, 0, 'veteran', 5, 1.2],
+      [13.6, 1, 'lawyer', 4, 1.55],
+    ]),
+  },
+  {
+    waveNumber: 6,
+    titleZh: '筹码狂潮：陆空双线高速潜行突袭',
+    titleEn: 'Chip Avalanche: Stealth & Air Blitz',
+    events: makeSeq([
+      [0.2, 0, 'drone', 6, 0.68],
+      [0.6, 1, 'drone', 6, 0.68],
+      [1.2, 0, 'fork', 10, 0.5],
+      [1.6, 1, 'troll', 10, 0.5],
+      [3.2, 0, 'stealth', 4, 1.25],
+      [3.6, 1, 'stealth', 3, 1.3],
+      [5.4, 0, 'vip', 1, 1],
+      [6.6, 0, 'auditor', 5, 1.22],
+      [7.0, 1, 'veteran', 5, 1.22],
+      [8.2, 0, 'lawyer', 4, 1.5],
+      [10.0, 1, 'tanker', 1, 1],
+      [10.8, 0, 'tanker', 1, 1],
+      [12.4, 1, 'vip', 1, 1],
+      [13.8, 1, 'lawyer', 4, 1.45],
+    ]),
+  },
+  {
+    waveNumber: 7,
+    titleZh: '贵宾厅查税：满编律师团 × 重装宣传车队',
+    titleEn: 'Pit Boss Audit: Full Legal & Truck Convoy',
+    events: makeSeq([
+      [0.3, 0, 'lawyer', 4, 1.45],
+      [0.5, 1, 'lawyer', 4, 1.45],
+      [1.4, 0, 'auditor', 6, 1.15],
+      [1.6, 1, 'veteran', 6, 1.15],
+      [2.6, 1, 'stealth', 5, 1.2],
+      [3.6, 0, 'drone', 6, 0.66],
+      [6.2, 0, 'vip', 1, 1],
+      [7.8, 1, 'drone', 6, 0.66],
+      [8.6, 0, 'troll', 11, 0.48],
+      [10.2, 0, 'tanker', 2, 2.3],
+      [11.2, 1, 'tanker', 1, 1],
+      [13.0, 1, 'vip', 1, 1],
+      [14.4, 0, 'veteran', 6, 1.1],
+      [14.8, 1, 'auditor', 6, 1.1],
+    ]),
+  },
+  {
+    waveNumber: 8,
+    titleZh: '庄家梭哈前奏：全场卧底与机群同时压境！',
+    titleEn: 'High Stakes: Moles, Drones & Trucks All-In!',
+    events: makeSeq([
+      [0.2, 0, 'troll', 11, 0.46],
+      [0.6, 1, 'troll', 11, 0.46],
+      [2.4, 0, 'drone', 7, 0.62],
+      [2.8, 1, 'drone', 7, 0.62],
+      [3.4, 0, 'stealth', 5, 1.15],
+      [5.0, 0, 'vip', 1, 1],
+      [6.2, 0, 'lawyer', 4, 1.38],
+      [6.6, 1, 'lawyer', 4, 1.38],
+      [7.4, 0, 'auditor', 6, 1.1],
+      [7.8, 1, 'veteran', 6, 1.1],
+      [9.8, 0, 'tanker', 2, 2.2],
+      [11.0, 1, 'tanker', 2, 2.2],
+      [12.8, 1, 'vip', 1, 1],
+      [14.4, 0, 'veteran', 6, 1.04],
+      [14.8, 1, 'auditor', 6, 1.04],
+    ]),
+  },
+  {
+    waveNumber: 9,
+    titleZh: '决战前最后一把：三路豪赌金主 + 满编总攻',
+    titleEn: 'Final Ante: Triple VIPs & Full House Siege',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [1.0, 0, 'auditor', 6, 1.05],
+      [1.2, 1, 'veteran', 6, 1.05],
+      [2.0, 0, 'lawyer', 5, 1.35],
+      [2.4, 1, 'lawyer', 5, 1.35],
+      [3.0, 1, 'stealth', 5, 1.1],
+      [3.4, 0, 'stealth', 4, 1.15],
+      [4.0, 0, 'drone', 7, 0.6],
+      [4.4, 1, 'drone', 7, 0.6],
+      [6.6, 1, 'vip', 1, 1],
+      [8.0, 0, 'fork', 12, 0.44],
+      [8.4, 1, 'troll', 12, 0.45],
+      [10.2, 0, 'tanker', 2, 2.1],
+      [11.2, 1, 'tanker', 2, 2.1],
+      [13.2, 0, 'vip', 1, 1],
+      [14.6, 0, 'lawyer', 5, 1.3],
+      [15.0, 1, 'auditor', 6, 1.02],
+      [15.4, 0, 'veteran', 6, 1.02],
+    ]),
+  },
+  {
+    waveNumber: 10,
+    titleZh: '第九天决战：赌城庄家大亨亲自摇骰压场！',
+    titleEn: 'DAY 9 BOSS: The House Boss Rolls Loaded Dice!',
+    events: makeSeq([
+      [0.4, 0, 'dealer', 1, 1],
+      [1.4, 0, 'stealth', 5, 1.15],
+      [1.8, 1, 'stealth', 4, 1.2],
+      [2.2, 0, 'drone', 6, 0.68],
+      [2.6, 1, 'drone', 6, 0.68],
+      [3.0, 0, 'lawyer', 4, 1.4],
+      [3.4, 1, 'lawyer', 4, 1.4],
+      [4.2, 0, 'auditor', 6, 1.12],
+      [4.6, 1, 'veteran', 6, 1.12],
+      [7.2, 1, 'vip', 1, 1],
+      [9.0, 0, 'troll', 11, 0.46],
+      [9.8, 1, 'drone', 6, 0.65],
+      [11.4, 0, 'tanker', 2, 2.1],
+      [12.4, 1, 'tanker', 2, 2.1],
+      [13.8, 0, 'auditor', 5, 1.1],
+      [15.0, 0, 'vip', 1, 1],
+      [16.6, 1, 'lawyer', 4, 1.35],
+      [17.4, 1, 'veteran', 6, 1.06],
+    ]),
+  },
+];
+
+// Stage 10: Cloud Olympus — Sunlit marble cloud-bridges converging at the Celestial Zeus Lightning Altar (565, 355)!
+const OLYMPUS_RAW_PATHS: [Vec2[], Vec2[]] = [
+  // Lane 0: Cloud Causeway (active from Wave 1!)
+  [
+    { x: -30, y: 166 },
+    { x: 165, y: 166 },
+    { x: 360, y: 255 },
+    { x: 565, y: 355 },
+    { x: 735, y: 202 },
+    { x: 920, y: 215 },
+    { x: 1022, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+  // Lane 1: Thunder Steps (active from Wave 1!)
+  [
+    { x: -30, y: 548 },
+    { x: 165, y: 548 },
+    { x: 360, y: 455 },
+    { x: 565, y: 355 },
+    { x: 735, y: 508 },
+    { x: 920, y: 492 },
+    { x: 1022, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+];
+
+const OLYMPUS_SAMPLED_PATHS: [SampledPath, SampledPath] = [
+  buildSmoothPath(OLYMPUS_RAW_PATHS[0]),
+  buildSmoothPath(OLYMPUS_RAW_PATHS[1]),
+];
+
+const OLYMPUS_TOWER_PADS: TowerPad[] = [
+  { id: 'o1', x: 190, y: 290, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 190, 178) },
+  { id: 'o2', x: 190, y: 428, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 190, 538) },
+  { id: 'o3', x: 378, y: 142, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 360, 255) },
+  { id: 'o4', x: 378, y: 568, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 360, 455) },
+  { id: 'o5', x: 565, y: 224, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 565, 355) },
+  { id: 'o6', x: 565, y: 488, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 565, 355) },
+  { id: 'o7', x: 835, y: 355, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 835, 208) },
+  { id: 'o8', x: 835, y: 118, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 835, 208) },
+  { id: 'o9', x: 835, y: 594, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 835, 500) },
+  { id: 'o10', x: 1024, y: 232, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 1022, 350) },
+];
+
+const OLYMPUS_CAMPAIGN_WAVES: WaveDef[] = [
+  {
+    waveNumber: 1,
+    titleZh: '云端神殿开战：天桥与神阶双路来袭！',
+    titleEn: 'Cloud Gates Open: Dual Ascension!',
+    events: makeSeq([
+      [0.3, 0, 'dev', 5, 1.0],
+      [0.7, 1, 'troll', 5, 0.94],
+      [2.8, 0, 'drone', 3, 1.05],
+      [3.8, 1, 'stealth', 2, 1.6],
+      [5.0, 0, 'vip', 1, 1],
+      [6.4, 1, 'fork', 6, 0.82],
+      [8.2, 0, 'troll', 5, 0.85],
+    ]),
+  },
+  {
+    waveNumber: 2,
+    titleZh: '九霄巡航机群：云上狗仔与律政天团',
+    titleEn: 'Sky Recon: Cloud Drones & Legal Vanguard',
+    events: makeSeq([
+      [0.4, 0, 'drone', 5, 0.92],
+      [0.8, 1, 'drone', 4, 0.98],
+      [1.4, 1, 'troll', 6, 0.86],
+      [3.0, 0, 'stealth', 3, 1.45],
+      [4.6, 1, 'vip', 1, 1],
+      [6.4, 0, 'lawyer', 3, 1.8],
+      [7.4, 1, 'fork', 7, 0.74],
+      [11.6, 0, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 3,
+    titleZh: '神坛苏醒：召唤宙斯云端天雷劈穿全场！',
+    titleEn: 'Altar Awakens: Call Zeus Cloud Strike!',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 4, 1.45],
+      [0.7, 1, 'veteran', 4, 1.45],
+      [1.6, 1, 'lawyer', 3, 1.75],
+      [2.6, 0, 'drone', 5, 0.86],
+      [3.6, 1, 'stealth', 3, 1.4],
+      [5.0, 0, 'vip', 1, 1],
+      [6.4, 1, 'drone', 5, 0.86],
+      [8.6, 0, 'tanker', 1, 1],
+      [9.8, 1, 'tanker', 1, 1],
+      [11.2, 1, 'vip', 1, 1],
+      [12.6, 0, 'auditor', 4, 1.38],
+    ]),
+  },
+  {
+    waveNumber: 4,
+    titleZh: '雷霆神阶强攻：双抗重装 × 卧底机群',
+    titleEn: 'Thunder Steps: Heavy Armor & Air Wing',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 5, 1.35],
+      [0.6, 1, 'veteran', 5, 1.35],
+      [1.8, 0, 'lawyer', 4, 1.58],
+      [3.0, 0, 'drone', 5, 0.8],
+      [3.8, 0, 'stealth', 4, 1.3],
+      [5.6, 1, 'vip', 1, 1],
+      [6.8, 1, 'lawyer', 4, 1.58],
+      [8.0, 1, 'drone', 5, 0.8],
+      [9.6, 0, 'tanker', 1, 1],
+      [10.6, 1, 'tanker', 1, 1],
+      [12.0, 0, 'vip', 1, 1],
+      [13.4, 0, 'troll', 10, 0.54],
+    ]),
+  },
+  {
+    waveNumber: 5,
+    titleZh: '众神红毯巡游：三路云端金主连降神光！',
+    titleEn: 'Pantheon Parade: Triple Divine VIPs!',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [0.8, 0, 'drone', 6, 0.72],
+      [1.0, 1, 'troll', 10, 0.54],
+      [2.8, 1, 'stealth', 4, 1.25],
+      [5.0, 1, 'vip', 1, 1],
+      [6.2, 0, 'lawyer', 4, 1.5],
+      [6.6, 1, 'auditor', 6, 1.2],
+      [8.8, 1, 'drone', 6, 0.72],
+      [9.4, 0, 'tanker', 2, 2.3],
+      [10.6, 1, 'tanker', 1, 1],
+      [11.6, 0, 'vip', 1, 1],
+      [12.8, 0, 'veteran', 6, 1.18],
+      [13.6, 1, 'lawyer', 4, 1.5],
+    ]),
+  },
+  {
+    waveNumber: 6,
+    titleZh: '天地暴雨风暴：全空域饱和推进',
+    titleEn: 'Celestial Tempest: Full Air-Ground Storm',
+    events: makeSeq([
+      [0.2, 0, 'drone', 7, 0.64],
+      [0.6, 1, 'drone', 7, 0.64],
+      [1.2, 0, 'fork', 11, 0.48],
+      [1.6, 1, 'troll', 11, 0.48],
+      [3.0, 0, 'stealth', 5, 1.18],
+      [3.4, 1, 'stealth', 4, 1.22],
+      [5.4, 0, 'vip', 1, 1],
+      [6.4, 0, 'auditor', 6, 1.18],
+      [6.8, 1, 'veteran', 6, 1.18],
+      [8.0, 0, 'lawyer', 4, 1.45],
+      [9.6, 0, 'tanker', 2, 2.2],
+      [10.8, 1, 'tanker', 1, 1],
+      [12.4, 1, 'vip', 1, 1],
+      [13.8, 1, 'lawyer', 5, 1.4],
+    ]),
+  },
+  {
+    waveNumber: 7,
+    titleZh: '神殿大审团：满编诉讼铁军 × 宣传车方阵',
+    titleEn: 'Olympian Tribunal: Full Legal & Truck Phalanx',
+    events: makeSeq([
+      [0.3, 0, 'lawyer', 5, 1.4],
+      [0.5, 1, 'lawyer', 5, 1.4],
+      [1.4, 0, 'auditor', 6, 1.12],
+      [1.6, 1, 'veteran', 6, 1.12],
+      [2.6, 1, 'stealth', 5, 1.15],
+      [3.4, 0, 'drone', 7, 0.62],
+      [6.2, 0, 'vip', 1, 1],
+      [7.6, 1, 'drone', 7, 0.62],
+      [8.4, 0, 'troll', 12, 0.46],
+      [10.0, 0, 'tanker', 2, 2.1],
+      [11.0, 1, 'tanker', 2, 2.1],
+      [13.0, 1, 'vip', 1, 1],
+      [14.2, 0, 'veteran', 6, 1.08],
+      [14.6, 1, 'auditor', 6, 1.08],
+    ]),
+  },
+  {
+    waveNumber: 8,
+    titleZh: '天罚前夕：全军压上云端神坛！',
+    titleEn: 'Wrath of the Cloud: All-Out Temple Siege!',
+    events: makeSeq([
+      [0.2, 0, 'troll', 12, 0.44],
+      [0.6, 1, 'troll', 12, 0.44],
+      [2.2, 0, 'drone', 8, 0.58],
+      [2.6, 1, 'drone', 8, 0.58],
+      [3.2, 0, 'stealth', 5, 1.1],
+      [3.8, 1, 'stealth', 5, 1.1],
+      [5.0, 0, 'vip', 1, 1],
+      [6.0, 0, 'lawyer', 5, 1.34],
+      [6.4, 1, 'lawyer', 5, 1.34],
+      [7.2, 0, 'auditor', 7, 1.06],
+      [7.6, 1, 'veteran', 7, 1.06],
+      [9.6, 0, 'tanker', 2, 2.0],
+      [10.8, 1, 'tanker', 2, 2.0],
+      [12.8, 1, 'vip', 1, 1],
+      [14.2, 0, 'veteran', 6, 1.02],
+      [14.6, 1, 'auditor', 6, 1.02],
+    ]),
+  },
+  {
+    waveNumber: 9,
+    titleZh: '封神前最后一夜：三路天命金主 + 诸神黄昏总攻',
+    titleEn: 'Twilight of Devs: Triple VIPs & Pantheon Rush',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [0.9, 0, 'auditor', 7, 1.02],
+      [1.1, 1, 'veteran', 7, 1.02],
+      [2.0, 0, 'lawyer', 5, 1.3],
+      [2.4, 1, 'lawyer', 5, 1.3],
+      [3.0, 0, 'stealth', 5, 1.08],
+      [3.4, 1, 'stealth', 5, 1.08],
+      [3.8, 0, 'drone', 8, 0.56],
+      [4.2, 1, 'drone', 8, 0.56],
+      [6.6, 1, 'vip', 1, 1],
+      [8.0, 0, 'fork', 13, 0.42],
+      [8.4, 1, 'troll', 13, 0.44],
+      [10.0, 0, 'tanker', 2, 2.0],
+      [11.0, 1, 'tanker', 2, 2.0],
+      [13.2, 0, 'vip', 1, 1],
+      [14.4, 0, 'lawyer', 5, 1.26],
+      [14.8, 1, 'auditor', 7, 1.0],
+      [15.2, 0, 'veteran', 7, 1.0],
+    ]),
+  },
+  {
+    waveNumber: 10,
+    titleZh: '十日终极封神：云端造物主降临神殿！',
+    titleEn: 'GRAND SERIES FINALE: Cloud Titan Descends!',
+    events: makeSeq([
+      [0.4, 0, 'titan', 1, 1],
+      [1.4, 0, 'drone', 7, 0.62],
+      [1.8, 1, 'drone', 7, 0.62],
+      [2.4, 0, 'lawyer', 5, 1.36],
+      [2.8, 1, 'lawyer', 5, 1.36],
+      [3.4, 0, 'stealth', 5, 1.1],
+      [3.8, 1, 'stealth', 5, 1.1],
+      [4.4, 0, 'auditor', 6, 1.1],
+      [4.8, 1, 'veteran', 6, 1.1],
+      [7.2, 1, 'vip', 1, 1],
+      [9.0, 0, 'troll', 12, 0.44],
+      [9.8, 1, 'drone', 7, 0.6],
+      [11.2, 0, 'tanker', 2, 2.0],
+      [12.2, 1, 'tanker', 2, 2.0],
+      [13.8, 0, 'auditor', 6, 1.06],
+      [15.0, 0, 'vip', 1, 1],
+      [16.4, 1, 'lawyer', 5, 1.3],
+      [17.2, 1, 'veteran', 6, 1.04],
+    ]),
+  },
+];
+
 export const BOSS_RUSH_START_GOLD = 780;
 
 export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 1,
     titleZh: '车轮战第 1 场：爆款长文博主',
-    titleEn: 'Boss Rush 1/8: Viral Teardown Author',
+    titleEn: 'Boss Rush 1/10: Viral Teardown Author',
     events: makeSeq([
       [0.5, 0, 'blogger', 1, 1],
       [1.8, 0, 'dev', 5, 1.0],
@@ -2822,7 +3401,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 2,
     titleZh: '车轮战第 2 场：抓包技术大佬',
-    titleEn: 'Boss Rush 2/8: Packet Sniffer',
+    titleEn: 'Boss Rush 2/10: Packet Sniffer',
     events: makeSeq([
       [0.5, 1, 'sniffer', 1, 1],
       [1.8, 0, 'auditor', 4, 1.45],
@@ -2836,7 +3415,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 3,
     titleZh: '车轮战第 3 场：EU GDPR 监管巨装',
-    titleEn: 'Boss Rush 3/8: EU GDPR Enforcer',
+    titleEn: 'Boss Rush 3/10: EU GDPR Enforcer',
     events: makeSeq([
       [0.5, 0, 'gdpr', 1, 1],
       [1.8, 0, 'auditor', 5, 1.35],
@@ -2850,7 +3429,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 4,
     titleZh: '车轮战第 4 场：顶流打假主播',
-    titleEn: 'Boss Rush 4/8: Live Fact-Checker',
+    titleEn: 'Boss Rush 4/10: Live Fact-Checker',
     events: makeSeq([
       [0.5, 1, 'streamer', 1, 1],
       [1.8, 0, 'troll', 8, 0.65],
@@ -2866,7 +3445,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 5,
     titleZh: '车轮战第 5 场：铁面大法官',
-    titleEn: 'Boss Rush 5/8: Grand Judge',
+    titleEn: 'Boss Rush 5/10: Grand Judge',
     events: makeSeq([
       [0.5, 0, 'judge', 1, 1],
       [1.8, 0, 'lawyer', 4, 1.6],
@@ -2883,7 +3462,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 6,
     titleZh: '车轮战第 6 场：华尔街做空鲨',
-    titleEn: 'Boss Rush 6/8: Short-Seller Shark',
+    titleEn: 'Boss Rush 6/10: Short-Seller Shark',
     events: makeSeq([
       [0.5, 1, 'shark', 1, 1],
       [1.8, 0, 'lawyer', 4, 1.5],
@@ -2901,7 +3480,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 7,
     titleZh: '车轮战第 7 场：银河反垄断总长',
-    titleEn: 'Boss Rush 7/8: Orbital Regulator',
+    titleEn: 'Boss Rush 7/10: Orbital Regulator',
     events: makeSeq([
       [0.5, 0, 'orbital', 1, 1],
       [1.6, 0, 'drone', 4, 0.75],
@@ -2920,8 +3499,8 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   },
   {
     waveNumber: 8,
-    titleZh: '车轮战最终场：终极算法黑盒',
-    titleEn: 'Boss Rush 8/8: The Algorithm',
+    titleZh: '车轮战第 8 场：终极算法黑盒',
+    titleEn: 'Boss Rush 8/10: The Algorithm',
     events: makeSeq([
       [0.5, 1, 'algo', 1, 1],
       [1.5, 0, 'drone', 5, 0.72],
@@ -2936,6 +3515,46 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
       [9.2, 1, 'troll', 10, 0.48],
       [10.4, 0, 'tanker', 2, 2.2],
       [13.2, 1, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 9,
+    titleZh: '车轮战第 9 场：赌城庄家大亨',
+    titleEn: 'Boss Rush 9/10: The House Boss',
+    events: makeSeq([
+      [0.5, 0, 'dealer', 1, 1],
+      [1.4, 0, 'stealth', 5, 1.15],
+      [1.8, 1, 'drone', 5, 0.7],
+      [2.2, 0, 'drone', 5, 0.7],
+      [2.6, 0, 'lawyer', 4, 1.4],
+      [3.0, 1, 'lawyer', 4, 1.4],
+      [4.0, 0, 'auditor', 6, 1.12],
+      [4.4, 1, 'veteran', 6, 1.12],
+      [6.8, 1, 'vip', 1, 1],
+      [8.0, 0, 'tanker', 2, 2.1],
+      [9.2, 0, 'troll', 10, 0.46],
+      [10.6, 1, 'tanker', 2, 2.1],
+      [13.4, 0, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 10,
+    titleZh: '车轮战最终场：云端造物主',
+    titleEn: 'Boss Rush 10/10: Cloud Titan',
+    events: makeSeq([
+      [0.5, 1, 'titan', 1, 1],
+      [1.4, 0, 'drone', 6, 0.66],
+      [1.8, 1, 'drone', 6, 0.66],
+      [2.4, 0, 'lawyer', 5, 1.36],
+      [2.8, 1, 'lawyer', 5, 1.36],
+      [3.2, 1, 'stealth', 5, 1.1],
+      [4.0, 0, 'auditor', 6, 1.1],
+      [4.4, 1, 'veteran', 6, 1.1],
+      [6.8, 0, 'vip', 1, 1],
+      [8.0, 1, 'tanker', 2, 2.0],
+      [9.2, 1, 'troll', 11, 0.45],
+      [10.4, 0, 'tanker', 2, 2.0],
+      [13.4, 1, 'vip', 1, 1],
     ]),
   },
 ];
@@ -3133,6 +3752,54 @@ export const STAGES: Record<StageId, StageConfig> = {
     roadTheme: 'meta',
     startingGold: 480,
   },
+  casino: {
+    id: 'casino',
+    bgAsset: 'map-casino',
+    nameZh: '第九天：赌城上市',
+    nameEn: 'Day 9: Vegas IPO',
+    descZh: '双钻轮盘 · 老虎机抽奖',
+    descEn: 'Roulette loop · Slot machine',
+    castlePos: { x: 1165, y: 350 },
+    castleSignPos: { x: 1165, y: 216 },
+    heroStart: { x: 675, y: 355 },
+    entryBadges: [
+      { x: 56, y: 166 },
+      { x: 56, y: 548 },
+    ],
+    entryMarkers: [
+      { x: 62, y: 106, labelZh: '北侧筹码廊', labelEn: 'High-Roller Wing', unlockWave: 1 },
+      { x: 66, y: 488, labelZh: '南侧红毯厅', labelEn: 'Velvet Hall', unlockWave: 1 },
+    ],
+    sampledPaths: CASINO_SAMPLED_PATHS,
+    pads: CASINO_TOWER_PADS,
+    waves: CASINO_CAMPAIGN_WAVES,
+    roadTheme: 'casino',
+    startingGold: 510,
+  },
+  olympus: {
+    id: 'olympus',
+    bgAsset: 'map-olympus',
+    nameZh: '第十天：云端封神',
+    nameEn: 'Day 10: Cloud Olympus',
+    descZh: '神殿终战 · 宙斯全图天雷',
+    descEn: 'Final temple · Zeus strikes',
+    castlePos: { x: 1165, y: 350 },
+    castleSignPos: { x: 1165, y: 216 },
+    heroStart: { x: 675, y: 355 },
+    entryBadges: [
+      { x: 56, y: 166 },
+      { x: 56, y: 548 },
+    ],
+    entryMarkers: [
+      { x: 62, y: 106, labelZh: '北侧云端天桥', labelEn: 'Cloud Causeway', unlockWave: 1 },
+      { x: 66, y: 488, labelZh: '南侧雷霆神阶', labelEn: 'Thunder Steps', unlockWave: 1 },
+    ],
+    sampledPaths: OLYMPUS_SAMPLED_PATHS,
+    pads: OLYMPUS_TOWER_PADS,
+    waves: OLYMPUS_CAMPAIGN_WAVES,
+    roadTheme: 'olympus',
+    startingGold: 550,
+  },
 };
 
 export const STAGE_ORDER: StageId[] = [
@@ -3144,6 +3811,8 @@ export const STAGE_ORDER: StageId[] = [
   'yacht',
   'moon',
   'meta',
+  'casino',
+  'olympus',
 ];
 
 export function getLocalDateKey(date: Date = new Date()): string {

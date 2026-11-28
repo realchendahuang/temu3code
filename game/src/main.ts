@@ -27,6 +27,7 @@ import {
 import {
   buyStarUpgrade,
   GameEngine,
+  getApexStars,
   getAvailableStars,
   getSpentStars,
   getTotalEarnedStars,
@@ -124,6 +125,10 @@ interface ExtendedSfx {
   moleReveal?: () => void;
   truckCrash?: () => void;
   comboMilestone?: (tier?: number) => void;
+  slotJackpot?: () => void;
+  zeusThunder?: () => void;
+  buyoutCash?: () => void;
+  dealerDice?: () => void;
 }
 const audioExt = sfx as unknown as ExtendedSfx;
 
@@ -164,6 +169,7 @@ const alarmPct = document.getElementById('alarm-pct') as HTMLSpanElement;
 const alarmFill = document.getElementById('alarm-fill') as HTMLDivElement;
 
 const btnSpeed = document.getElementById('btn-speed') as HTMLButtonElement;
+const btnAutoWave = document.getElementById('btn-auto-wave') as HTMLButtonElement;
 const btnPause = document.getElementById('btn-pause') as HTMLButtonElement;
 const btnRestart = document.getElementById('btn-restart') as HTMLButtonElement;
 const btnMusic = document.getElementById('btn-music') as HTMLButtonElement;
@@ -332,13 +338,16 @@ const STAGE_STORAGE_KEY = 'temu3_kingdom_stage_v1';
 const HERO_STORAGE_KEY = 'temu3_kingdom_hero_v1';
 const IRON_MODE_STORAGE_KEY = 'temu3_kingdom_iron_mode_v1';
 const BOSS_RUSH_STORAGE_KEY = 'temu3_kingdom_boss_rush_v1';
-type StageAct = 1 | 2;
+type StageAct = 1 | 2 | 3;
 const STAGE_ACTS: Record<StageAct, StageId[]> = {
   1: ['meadow', 'bridge', 'furnace', 'studio'],
   2: ['court', 'yacht', 'moon', 'meta'],
+  3: ['casino', 'olympus'],
 };
 function getActForStage(stageId: StageId): StageAct {
-  return STAGE_ACTS[2].includes(stageId) ? 2 : 1;
+  if (STAGE_ACTS[3].includes(stageId)) return 3;
+  if (STAGE_ACTS[2].includes(stageId)) return 2;
+  return 1;
 }
 const STAGE_ICONS: Record<StageId, IconName> = {
   meadow: 'sun',
@@ -349,6 +358,8 @@ const STAGE_ICONS: Record<StageId, IconName> = {
   yacht: 'anchor',
   moon: 'rocket',
   meta: 'cpu',
+  casino: 'dices',
+  olympus: 'cloudLightning',
 };
 const STAGE_ICON_COLORS: Record<StageId, string> = {
   meadow: 'ico-emerald',
@@ -359,12 +370,18 @@ const STAGE_ICON_COLORS: Record<StageId, string> = {
   yacht: 'ico-gold',
   moon: 'ico-cyan',
   meta: 'ico-purple',
+  casino: 'ico-gold',
+  olympus: 'ico-cyan',
+};
+const ACT3_BOSS_AVATARS: Partial<Record<StageId, string>> = {
+  casino: './assets/enemy-dealer.webp',
+  olympus: './assets/enemy-titan.webp',
 };
 interface HeroUiMeta {
   id: HeroId;
   avatar: string;
   vipAvatar: string;
-  skillKey: 'apology' | 'pr_queen' | 'intern' | 'ai_bot';
+  skillKey: 'apology' | 'pr_queen' | 'intern' | 'ai_bot' | 'vc_whale';
   skillIcon: IconName;
   skillIconCls: string;
   skillAccent: 'cyan' | 'purple' | 'gold' | 'crimson';
@@ -415,6 +432,17 @@ const HERO_UI_META: Record<HeroId, HeroUiMeta> = {
     skillAccent: 'cyan',
     tipStoryKeys: ['hero.botTipStory', 'hud.heroTipStory'],
     codexDescKey: 'codex.bot.desc',
+  },
+  vc_whale: {
+    id: 'vc_whale',
+    avatar: './assets/hero-whale.webp',
+    vipAvatar: './assets/hero-whale.webp',
+    skillKey: 'vc_whale',
+    skillIcon: 'coins',
+    skillIconCls: 'ico-gold',
+    skillAccent: 'gold',
+    tipStoryKeys: ['hero.whaleTipStory', 'hud.heroTipStory'],
+    codexDescKey: 'codex.whale.desc',
   },
 };
 const UPGRADE_ACCENTS: Record<StarUpgradeId, string> = {
@@ -844,6 +872,20 @@ const WAVE_STORY_CUTINS: Record<StageId, Partial<Record<number, WaveCutInDef>>> 
     8: { avatar: './assets/hero-bot.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
     10: { avatar: './assets/enemy-algo.webp', speakerKey: 'story.speaker.algo', tone: 'purple' },
   },
+  casino: {
+    1: { avatar: './assets/hero-whale.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
+    3: { avatar: './assets/hero-whale.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
+    5: { avatar: './assets/vip-exec.webp', speakerKey: 'story.speaker.vip', tone: 'gold' },
+    8: { avatar: './assets/enemy-dealer.webp', speakerKey: 'story.speaker.dealer', tone: 'warn' },
+    10: { avatar: './assets/enemy-dealer.webp', speakerKey: 'story.speaker.dealer', tone: 'warn' },
+  },
+  olympus: {
+    1: { avatar: './assets/hero-whale.webp', speakerKey: 'story.speaker.theo', tone: 'info' },
+    3: { avatar: './assets/hero-whale.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
+    5: { avatar: './assets/vip-exec.webp', speakerKey: 'story.speaker.vip', tone: 'gold' },
+    8: { avatar: './assets/enemy-titan.webp', speakerKey: 'story.speaker.titan', tone: 'purple' },
+    10: { avatar: './assets/enemy-titan.webp', speakerKey: 'story.speaker.titan', tone: 'gold' },
+  },
 };
 
 const CHAPTER_CAST_AVATARS: Record<StageId, string[]> = {
@@ -855,6 +897,8 @@ const CHAPTER_CAST_AVATARS: Record<StageId, string[]> = {
   yacht: ['./assets/hero-queen.webp', './assets/enemy-shark.webp', './assets/vip-exec.webp'],
   moon: ['./assets/hero-bot.webp', './assets/enemy-orbital.webp', './assets/enemy-drone.webp'],
   meta: ['./assets/hero-bot.webp', './assets/enemy-algo.webp', './assets/vip-exec.webp'],
+  casino: ['./assets/hero-whale.webp', './assets/enemy-dealer.webp', './assets/vip-exec.webp'],
+  olympus: ['./assets/hero-whale.webp', './assets/enemy-titan.webp', './assets/castle-t3.webp'],
 };
 
 let prologueReturnTarget: 'launch' | 'title' | 'resume' | 'chapter' = 'title';
@@ -1098,7 +1142,9 @@ function handleWaveStoryDialogue(stageId: StageId, waveNumber: number): void {
         ? 'theo_vip'
         : def.avatar.includes('hero-bot')
           ? 'ai_bot'
-          : 'theo_rage'
+          : def.avatar.includes('hero-whale')
+            ? 'vc_whale'
+            : 'theo_rage'
       : def.speakerKey === 'story.speaker.dev' || def.speakerKey === 'story.speaker.auditor'
         ? 'dev'
         : def.speakerKey === 'story.speaker.vip'
@@ -1119,7 +1165,11 @@ function handleWaveStoryDialogue(stageId: StageId, waveNumber: number): void {
                         ? 'orbital'
                         : def.speakerKey === 'story.speaker.algo'
                           ? 'algo'
-                          : 'dev';
+                          : def.speakerKey === 'story.speaker.dealer'
+                            ? 'dealer'
+                            : def.speakerKey === 'story.speaker.titan'
+                              ? 'titan'
+                              : 'dev';
   audioExt.playVoice?.(voiceSpeaker);
   if (storyDialogueTimer !== null) window.clearTimeout(storyDialogueTimer);
   storyDialogueTimer = window.setTimeout(() => {
@@ -1405,9 +1455,23 @@ function showGadgetInspector(g: NonNullable<GameEngine['stageGadget']>): void {
     const activeLabel = t(lang, `gadget.${g.kind}.active`);
     const activeText = activeLabel !== `gadget.${g.kind}.active` ? `${escapeHtml(activeLabel)} ` : '';
     const activeIco: IconName =
-      g.kind === 'thruster' ? 'flame' : g.kind === 'killswitch' ? 'power' : 'sparkles';
+      g.kind === 'thruster'
+        ? 'flame'
+        : g.kind === 'killswitch'
+          ? 'power'
+          : g.kind === 'slot'
+            ? 'dices'
+            : g.kind === 'zeus'
+              ? 'cloudLightning'
+              : 'sparkles';
     const activeIcoCls =
-      g.kind === 'thruster' ? 'ico-amber' : g.kind === 'killswitch' ? 'ico-purple' : 'ico-gold';
+      g.kind === 'thruster'
+        ? 'ico-amber'
+        : g.kind === 'killswitch'
+          ? 'ico-purple'
+          : g.kind === 'zeus'
+            ? 'ico-cyan'
+            : 'ico-gold';
     chips.push({
       text: `${iconSvg(activeIco, { size: 12, className: activeIcoCls })} ${activeText}<bdi dir="ltr">${activeSecs}s</bdi>`,
       cls: 'chip-special',
@@ -1425,15 +1489,19 @@ function showGadgetInspector(g: NonNullable<GameEngine['stageGadget']>): void {
           ? 'rocket'
           : g.kind === 'killswitch'
             ? 'power'
-            : g.kind === 'champagne'
-              ? 'sparkles'
-              : 'zap';
+            : g.kind === 'slot'
+              ? 'dices'
+              : g.kind === 'zeus'
+                ? 'cloudLightning'
+                : g.kind === 'champagne'
+                  ? 'sparkles'
+                  : 'zap';
       const readyIcoCls =
-        g.kind === 'thruster'
+        g.kind === 'thruster' || g.kind === 'zeus'
           ? 'ico-cyan'
           : g.kind === 'killswitch'
             ? 'ico-purple'
-            : g.kind === 'champagne'
+            : g.kind === 'champagne' || g.kind === 'slot'
               ? 'ico-gold'
               : 'ico-emerald';
       chips.push({
@@ -1652,11 +1720,12 @@ function getStageStartGold(
 ): number {
   const upgrades = loadStarUpgrades();
   const seedBonus = upgrades.seed_cash === 2 ? 65 : upgrades.seed_cash === 1 ? 30 : 0;
+  const apexBonus = Math.max(0, getTotalEarnedStars() - 24) * 15;
   const ironBonus = iron ? IRON_START_GOLD_BONUS : 0;
   const relicBonus = selectedRelicId === 'black_card' ? 95 : 0;
   const baseGold = bossRush ? BOSS_RUSH_START_GOLD : getStageConfig(stageId).startingGold;
   const delta = DIFFICULTY_CONFIG[diff].startGold - DIFFICULTY_CONFIG.normal.startGold;
-  const rawStart = Math.max(100, baseGold + delta + seedBonus + ironBonus + relicBonus);
+  const rawStart = Math.max(100, baseGold + delta + seedBonus + apexBonus + ironBonus + relicBonus);
   return selectedFunMutators.includes('double_gold') ? rawStart * 2 : rawStart;
 }
 
@@ -1772,7 +1841,7 @@ function getActStarProgress(act: StageAct): { earned: number; max: number } {
 function renderStagePicker(): void {
   const lang = engine.lang;
   const selectedAct = getActForStage(selectedStageId);
-  const actTabsHtml = ([1, 2] as const)
+  const actTabsHtml = ([1, 2, 3] as const)
     .map((act) => {
       const isActive = activeStageAct === act;
       const hasSelected = selectedAct === act;
@@ -1794,6 +1863,7 @@ function renderStagePicker(): void {
     })
     .join('');
 
+  const isAct3 = activeStageAct === 3;
   const actStages = STAGE_ACTS[activeStageAct];
   const cardsHtml = actStages.map((id) => {
     const idx = STAGE_ORDER.indexOf(id);
@@ -1835,6 +1905,42 @@ function renderStagePicker(): void {
       ? `<span class="stage-rush-crest" title="${escapeHtml(t(lang, 'bossRush.clearedTag'))}" aria-label="${escapeHtml(t(lang, 'bossRush.clearedTag'))}">${iconSvg('crown', { size: 10, strokeWidth: 2.3 })}</span>`
       : '';
 
+    if (isAct3) {
+      const bossAvatar = ACT3_BOSS_AVATARS[id];
+      const avatarHtml = bossAvatar
+        ? `<div class="stage-finale-avatar"><img src="${bossAvatar}" alt="" draggable="false" /></div>`
+        : '';
+      return `
+      <button
+        class="stage-card stage-card-minimal is-finale-card${isActive ? ' active' : ''}${ironCleared ? ' is-iron-cleared' : ''}${bossRushCleared ? ' is-rush-cleared' : ''}"
+        type="button"
+        role="radio"
+        aria-checked="${isActive ? 'true' : 'false'}"
+        aria-label="${escapeHtml(name)}"
+        data-stage="${id}"
+        title="${escapeHtml(name)} (${escapeHtml(tag)}, $${goldVal})"
+      >
+        ${avatarHtml}
+        <div class="stage-finale-body">
+          <div class="stage-card-top">
+            <span class="stage-num-pill">${escapeHtml(dayLabel)}</span>
+            <span class="stage-card-top-right">
+              ${ironCrestHtml}
+              ${bossRushCrestHtml}
+              <span class="stage-card-ico ${icoCls}">${iconSvg(icoName, { size: 13 })}</span>
+            </span>
+          </div>
+          <div class="stage-card-title">
+            <span class="stage-card-title-name">${escapeHtml(shortName)}</span>
+          </div>
+          <div class="stage-finale-foot">
+            <span class="stage-record ${recordCls}">${recordHtml}</span>
+            <span class="stage-finale-tag">${escapeHtml(tag)}</span>
+          </div>
+        </div>
+      </button>`;
+    }
+
     return `
       <button
         class="stage-card stage-card-minimal${isActive ? ' active' : ''}${ironCleared ? ' is-iron-cleared' : ''}${bossRushCleared ? ' is-rush-cleared' : ''}"
@@ -1860,7 +1966,7 @@ function renderStagePicker(): void {
       </button>`;
   }).join('');
 
-  stagePicker.innerHTML = `<div class="act-switcher" role="tablist" aria-label="Campaign Acts">${actTabsHtml}</div><div class="stage-grid">${cardsHtml}</div>`;
+  stagePicker.innerHTML = `<div class="act-switcher" role="tablist" aria-label="Campaign Acts">${actTabsHtml}</div><div class="stage-grid${isAct3 ? ' is-act-3' : ''}">${cardsHtml}</div>`;
   renderStageTeaser(selectedStageId);
 }
 
@@ -2187,6 +2293,8 @@ function applyLanguage(): void {
   statWaveWrap.title = t(lang, 'hud.waveTip');
   alarmLabel.textContent = t(lang, 'hud.alarm');
   btnSpeed.title = t(lang, 'hud.speedTip');
+  btnAutoWave.title = t(lang, 'hud.autoWaveTip');
+  btnAutoWave.setAttribute('aria-label', t(lang, 'hud.autoWaveTip'));
   btnPause.title = t(lang, 'hud.pauseTip');
   btnRestart.title = t(lang, 'hud.restartTip');
   btnMusic.title = t(lang, 'hud.musicTip');
@@ -2218,11 +2326,13 @@ function applyLanguage(): void {
         <p>${escapeHtml(t(lang, 'help.synergyBody'))}</p>
       </div>`;
 
+  const autoWaveShortLabel = t(lang, 'hud.autoWaveTip').replace(/\s*\[A\]\s*$/i, '');
   const hotkeysList: Array<[string, string]> = [
     ['1-4', t(lang, 'hotkey.skills')],
     ['Q-T', t(lang, 'help.keyBuild')],
     ['Space', t(lang, 'hotkey.pause')],
     ['F', t(lang, 'hotkey.speed')],
+    ['A', autoWaveShortLabel],
     ['N', t(lang, 'hotkey.wave')],
     ['R', t(lang, 'hotkey.restart')],
     ['M', t(lang, 'hotkey.mute')],
@@ -2428,6 +2538,17 @@ function renderStarUpgradesPanel(): void {
       </article>`;
   }).join('');
 
+  const apexStars = typeof getApexStars === 'function' ? getApexStars() : Math.max(0, earned - 24);
+  const apexDmg = apexStars * 3;
+  const apexGold = apexStars * 15;
+  const apexHintText = t(lang, 'upgrades.apexHint');
+  const apexPillHtml =
+    earned >= 24
+      ? `<span class="upgrades-apex-pill is-active" title="${escapeHtml(apexHintText)}">${iconSvg('crown', { size: 11, className: 'ico-gold' })}<span>${escapeHtml(
+          tAny(lang, ['upgrades.apexBadge', 'upgrades.apexFmt'], { n: apexStars, dmg: apexDmg, g: apexGold })
+        )}</span></span>`
+      : `<span class="upgrades-apex-pill is-preview" title="${escapeHtml(apexHintText)}">${iconSvg('crown', { size: 11, className: 'ico-gold' })}<span>${escapeHtml(apexHintText)}</span></span>`;
+
   upgradesContent.innerHTML = `
     <div class="upgrades-header">
       <div class="upgrades-header-top">
@@ -2438,6 +2559,7 @@ function renderStarUpgradesPanel(): void {
             <span>${escapeHtml(t(lang, 'upgrades.starsAvail', { avail, total: earned }))}</span>
             <span class="upgrades-series-cap">(${earned}/${maxStars})</span>
           </span>
+          ${apexPillHtml}
         </div>
         <button type="button" class="upgrades-reset-btn" id="btn-reset-stars"${spent === 0 ? ' disabled' : ''}>
           ${iconSvg('rotateCcw', { size: 13 })}
@@ -2898,8 +3020,8 @@ function renderFieldCodex(): void {
     .join('')}</div>`;
 
   const bossSpecs: Array<{
-    kind: 'blogger' | 'sniffer' | 'gdpr' | 'streamer' | 'judge' | 'shark' | 'orbital' | 'algo';
-    day: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+    kind: 'blogger' | 'sniffer' | 'gdpr' | 'streamer' | 'judge' | 'shark' | 'orbital' | 'algo' | 'dealer' | 'titan';
+    day: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
     toneCls: string;
     receiptHref: string;
   }> = [
@@ -2911,6 +3033,8 @@ function renderFieldCodex(): void {
     { kind: 'shark', day: 6, toneCls: 'is-boss-shark', receiptHref: `../?lang=${qLang}#facts` },
     { kind: 'orbital', day: 7, toneCls: 'is-boss-orbital', receiptHref: `../?lang=${qLang}#facts` },
     { kind: 'algo', day: 8, toneCls: 'is-boss-algo', receiptHref: `../?lang=${qLang}#facts` },
+    { kind: 'dealer', day: 9, toneCls: 'is-boss-dealer', receiptHref: `../?lang=${qLang}#facts` },
+    { kind: 'titan', day: 10, toneCls: 'is-boss-titan', receiptHref: `../?lang=${qLang}#facts` },
   ];
 
   const bossesHtml = `<div class="codex-grid codex-boss-grid">${bossSpecs
@@ -3122,6 +3246,8 @@ const ENTITY_META: Record<EnemyKind | 'vip', { ico: IconName; icoCls: string; or
   shark: { ico: 'crown', icoCls: 'ico-crimson', order: 0 },
   orbital: { ico: 'rocket', icoCls: 'ico-cyan', order: 0 },
   algo: { ico: 'cpu', icoCls: 'ico-purple', order: 0 },
+  dealer: { ico: 'dices', icoCls: 'ico-gold', order: 0 },
+  titan: { ico: 'cloudLightning', icoCls: 'ico-cyan', order: 0 },
   vip: { ico: 'briefcase', icoCls: 'ico-gold', order: 1 },
   tanker: { ico: 'truck', icoCls: 'ico-crimson', order: 2 },
   lawyer: { ico: 'scrollText', icoCls: 'ico-gold', order: 3 },
@@ -3432,10 +3558,13 @@ function refreshHud(): void {
   setCd(btnSkillHero, cdHero, !engine.hero.alive ? engine.hero.respawnTimer : engine.skillCds.apology);
   refreshActiveHudTooltip();
 
-  // Speed, pause, restart, music & mute UI
+  // Speed, auto-wave, pause, restart, music & mute UI
   btnSpeed.textContent = `${engine.speedMultiplier}x`;
   btnSpeed.classList.toggle('active', engine.speedMultiplier === 2);
   btnSpeed.classList.toggle('speed-3x', engine.speedMultiplier === 3);
+  const autoWaveOn = Boolean(engine.autoWave);
+  btnAutoWave.classList.toggle('is-on', autoWaveOn);
+  btnAutoWave.setAttribute('aria-pressed', autoWaveOn ? 'true' : 'false');
   if (lastPausedIconState !== engine.paused) {
     lastPausedIconState = engine.paused;
     btnPause.innerHTML = iconSvg(engine.paused ? 'play' : 'pause', { size: 15 });
@@ -5304,12 +5433,12 @@ btnDismissPortrait.addEventListener('click', (ev) => {
   }
 });
 
-// ---- 2-Act / 8-Day Series Campaign Selector on Title Screen ----
+// ---- 3-Act / 10-Day Series Campaign Selector on Title Screen ----
 stagePicker.addEventListener('click', (ev) => {
   if (!(ev.target instanceof Element)) return;
   const actBtn = ev.target.closest<HTMLButtonElement>('.act-tab');
   if (actBtn) {
-    const nextAct: StageAct = actBtn.dataset.act === '2' ? 2 : 1;
+    const nextAct: StageAct = actBtn.dataset.act === '3' ? 3 : actBtn.dataset.act === '2' ? 2 : 1;
     if (activeStageAct !== nextAct) {
       activeStageAct = nextAct;
       audioExt.inspect?.();
@@ -5547,7 +5676,7 @@ skillsBar.addEventListener('pointerdown', (ev) => {
 });
 
 // ---- Instant Rich Dark-Glass HUD Hover/Focus Tooltip Wiring ----
-type SkillTooltipKey = 'steal' | 'rug' | 'delete' | 'apology' | 'pr_queen' | 'intern' | 'ai_bot';
+type SkillTooltipKey = 'steal' | 'rug' | 'delete' | 'apology' | 'pr_queen' | 'intern' | 'ai_bot' | 'vc_whale';
 interface SkillTooltipSpec {
   btn: HTMLButtonElement;
   getKey: () => SkillTooltipKey;
@@ -5641,7 +5770,9 @@ function renderHeroTooltipHtml(): string {
           ? 'flame'
           : heroId === 'ai_bot'
             ? 'bot'
-            : 'megaphone';
+            : heroId === 'vc_whale'
+              ? 'coins'
+              : 'megaphone';
   const heroIcoCls =
     h.stance === 'vip'
       ? 'ico-gold'
@@ -5651,7 +5782,9 @@ function renderHeroTooltipHtml(): string {
           ? 'ico-purple'
           : heroId === 'intern'
             ? 'ico-emerald'
-            : 'ico-cyan';
+            : heroId === 'vc_whale'
+              ? 'ico-gold'
+              : 'ico-cyan';
   const heroDisplayName = t(lang, `hero.${heroId}.name`);
   const heroStory = tAny(lang, meta.tipStoryKeys);
   const heroEffect =
@@ -5802,7 +5935,10 @@ function launchSelectedStage(): void {
   const welcomeTone =
     selectedStageId === 'furnace' || selectedStageId === 'studio' || selectedStageId === 'meta'
       ? 'purple'
-      : selectedStageId === 'bridge' || selectedStageId === 'court' || selectedStageId === 'yacht'
+      : selectedStageId === 'bridge' ||
+          selectedStageId === 'court' ||
+          selectedStageId === 'yacht' ||
+          selectedStageId === 'casino'
         ? 'good'
         : 'info';
   const welcomeIco: IconName = selectedBossRush ? 'crown' : STAGE_ICONS[selectedStageId] ?? 'sun';
@@ -6000,6 +6136,14 @@ btnSpeed.addEventListener('click', () => {
   refreshHud();
 });
 
+btnAutoWave.addEventListener('click', () => {
+  const next = !engine.autoWave;
+  engine.setAutoWave(next);
+  audioExt.inspect?.();
+  refreshHud();
+  showToast(t(engine.lang, next ? 'hud.autoWaveOn' : 'hud.autoWaveOff'), next ? 'good' : 'info', 'fastForward');
+});
+
 function setPausedMenu(open: boolean): void {
   if (!started || engine.gameOver) {
     overlayPause.classList.add('hidden');
@@ -6184,9 +6328,11 @@ btnSavePoster.addEventListener('click', async () => {
           ? './assets/hero-intern.webp'
           : activeHeroId === 'ai_bot'
             ? './assets/hero-bot.webp'
-            : kind === 'victory' && ending !== 'unhinged'
-              ? './assets/hero-vip.webp'
-              : './assets/hero-rage.webp';
+            : activeHeroId === 'vc_whale'
+              ? './assets/hero-whale.webp'
+              : kind === 'victory' && ending !== 'unhinged'
+                ? './assets/hero-vip.webp'
+                : './assets/hero-rage.webp';
     const modeBadgeText = engine.bossRushMode
       ? t(lang, 'bossRush.badge')
       : engine.activeDaily
@@ -6443,6 +6589,11 @@ window.addEventListener('keydown', (ev) => {
     if (!ev.repeat) {
       ev.preventDefault();
       btnSpeed.click();
+    }
+  } else if (lower === 'a') {
+    if (!ev.repeat) {
+      ev.preventDefault();
+      btnAutoWave.click();
     }
   } else if (lower === 'n') {
     if (!ev.repeat && engine.canCallNextWave()) {

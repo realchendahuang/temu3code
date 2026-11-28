@@ -30,8 +30,10 @@ export type StageId =
   | 'court'
   | 'yacht'
   | 'moon'
-  | 'meta';
-export type HeroId = 'theo' | 'pr_queen' | 'intern' | 'ai_bot';
+  | 'meta'
+  | 'casino'
+  | 'olympus';
+export type HeroId = 'theo' | 'pr_queen' | 'intern' | 'ai_bot' | 'vc_whale';
 export type TargetPriority = 'first' | 'strong' | 'weak';
 
 export type RelicId =
@@ -111,7 +113,9 @@ export interface StageGadgetState {
     | 'filibuster'
     | 'champagne'
     | 'thruster'
-    | 'killswitch';
+    | 'killswitch'
+    | 'slot'
+    | 'zeus';
   x: number;
   y: number;
   cost: number;
@@ -154,7 +158,11 @@ export interface ComedyEffect {
     | 'heroMilestone'
     | 'moleReveal'
     | 'truckBurst'
-    | 'comboMilestone';
+    | 'comboMilestone'
+    | 'slotJackpot'
+    | 'zeusBolt'
+    | 'buyoutRain'
+    | 'dealerDice';
   x: number;
   y: number;
   vx?: number;
@@ -207,7 +215,11 @@ export type AchievementId =
   | 'mole_catcher'
   | 'truck_wrecker'
   | 'relic_master'
-  | 'combo_king';
+  | 'combo_king'
+  | 'vegas_highroller'
+  | 'olympus_god'
+  | 'ten_day_legend'
+  | 'whale_tycoon';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -293,7 +305,9 @@ export type EnemyKind =
   | 'orbital'
   | 'algo'
   | 'stealth'
-  | 'tanker';
+  | 'tanker'
+  | 'dealer'
+  | 'titan';
 
 export type TargetingMode = 'none' | 'rally' | 'rug' | 'delete';
 
@@ -350,6 +364,8 @@ export interface Tower {
   beaconSpeedMult?: number;
   beaconRangeMult?: number;
   beaconCritBonus?: number;
+  slotFeverTimer?: number;
+  diceDebuffTimer?: number;
 }
 
 export interface Guard {
@@ -453,6 +469,7 @@ export interface VipUnit {
   thrusterToasted?: boolean;
   beaconBoostedIds?: number[];
   killswitchToasted?: boolean;
+  zeusBlessed?: boolean;
   fleeing: boolean;
   fleeTimer: number;
   facing?: 1 | -1;

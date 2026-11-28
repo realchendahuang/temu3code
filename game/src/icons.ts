@@ -14,6 +14,7 @@ import {
   Check,
   ChevronDown,
   Clock,
+  CloudLightning,
   Coins,
   Compass,
   Copy,
@@ -21,10 +22,13 @@ import {
   Crosshair,
   Crown,
   Database,
+  Dice5,
+  Dices,
   Droplet,
   Dumbbell,
   Eraser,
   EyeOff,
+  FastForward,
   Feather,
   Flag,
   Flame,
@@ -168,7 +172,11 @@ export type IconName =
   | 'gem'
   | 'barChart3'
   | 'flaskConical'
-  | 'truck';
+  | 'truck'
+  | 'dices'
+  | 'dice5'
+  | 'cloudLightning'
+  | 'fastForward';
 
 const ICON_NODES: Record<IconName, LucideIconNode> = {
   shield: Shield,
@@ -253,6 +261,10 @@ const ICON_NODES: Record<IconName, LucideIconNode> = {
   barChart3: BarChart3,
   flaskConical: FlaskConical,
   truck: Truck,
+  dices: Dices,
+  dice5: Dice5,
+  cloudLightning: CloudLightning,
+  fastForward: FastForward,
 };
 
 const svgInnerCache = new Map<IconName, string>();

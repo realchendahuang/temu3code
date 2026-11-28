@@ -1,8 +1,18 @@
-// Pure procedural Web Audio API comedy sound effects, character voices & 8-day adaptive BGM
+// Pure procedural Web Audio API comedy sound effects, character voices & 10-day adaptive BGM
 // Zero external audio files, 100% CC0; master DynamicsCompressor bus prevents clipping under heavy combat.
 
 export type BgmIntensity = 0 | 1 | 2;
-export type StageBgmTheme = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht' | 'moon' | 'meta';
+export type StageBgmTheme =
+  | 'meadow'
+  | 'bridge'
+  | 'furnace'
+  | 'studio'
+  | 'court'
+  | 'yacht'
+  | 'moon'
+  | 'meta'
+  | 'casino'
+  | 'olympus';
 export type EndingJingleKind = 'saint' | 'spin' | 'unhinged' | 'defeat';
 export type VoiceSpeaker =
   | 'theo_rage'
@@ -19,7 +29,10 @@ export type VoiceSpeaker =
   | 'shark'
   | 'ai_bot'
   | 'orbital'
-  | 'algo';
+  | 'algo'
+  | 'vc_whale'
+  | 'dealer'
+  | 'titan';
 
 interface ToneOptions {
   freq: number;
@@ -660,6 +673,191 @@ const META_OVERDRIVE_BASS_ROOTS: readonly number[] = [
   37, 37, // Bar 8: C#2 -> C#2
 ];
 
+// ============================================================================
+// DAY 9 — CASINO ("Las Vegas High-Roller Casino"): Big-Band Electro-Jazz Heist (Dm) -> High-Stakes Roulette Chase!
+// ============================================================================
+
+const CASINO_MELODY_HEIST: readonly number[] = [
+  // Bar 1 (Dm9 -> Dm7 slick casino heist Rhodes/vibraphone hook)
+  62, 0, 65, 69, 72, 0, 74, 0,
+  // Bar 2 (Gm7 -> A7b9 smoky Vegas blues b9 lick)
+  75, 74, 72, 69, 67, 0, 61, 0,
+  // Bar 3 (Dm9 -> Fmaj7 chromatic jazz enclosure)
+  62, 0, 69, 68, 69, 72, 76, 0,
+  // Bar 4 (Bbmaj7 -> A7b9 velvet lounge turnaround)
+  74, 0, 70, 69, 67, 0, 64, 0,
+  // Bar 5 (Gm9 -> C9 swanky high-roller bounce)
+  70, 0, 74, 77, 76, 0, 74, 72,
+  // Bar 6 (Fmaj7 -> Bbmaj7)
+  76, 0, 72, 69, 74, 0, 70, 69,
+  // Bar 7 (Em7b5 -> A7#9 bebop heist tension)
+  70, 0, 67, 64, 67, 0, 72, 73,
+  // Bar 8 (Dm7 -> A7b9 cheeky snap back to bar 1)
+  74, 0, 69, 65, 64, 0, 61, 0,
+];
+
+const CASINO_MELODY_ROULETTE: readonly number[] = [
+  // Bar 1 (Dm blazing big-band brass chase riff!)
+  74, 0, 74, 77, 81, 0, 80, 81,
+  // Bar 2 (Gm -> A7 high-stakes roulette spin!)
+  82, 0, 79, 74, 79, 0, 73, 76,
+  // Bar 3 (Dm -> F big-band shout brass!)
+  74, 77, 81, 0, 84, 0, 81, 77,
+  // Bar 4 (Bb -> A7 casino getaway horn stab)
+  82, 81, 79, 77, 76, 0, 73, 0,
+  // Bar 5 (Gm -> C7 jackpot surge!)
+  82, 0, 86, 82, 84, 0, 79, 76,
+  // Bar 6 (F -> Bb swinging brass chase)
+  81, 0, 84, 81, 82, 0, 77, 74,
+  // Bar 7 (Em7b5 -> A7 frantic roulette climax!)
+  82, 0, 79, 76, 81, 0, 85, 81,
+  // Bar 8 (Dm -> A7 all-in big-band turnaround!)
+  86, 86, 0, 81, 85, 0, 81, 76,
+];
+
+// Authentic swinging walking double-bass line in D-Minor (quarter-note walk + swung chromatic pickups)
+const CASINO_BASS_WALK: readonly number[] = [
+  // Bar 1 (Dm9 -> Dm7 walking into G2)
+  38, 0, 41, 0, 45, 0, 42, 0,
+  // Bar 2 (Gm7 -> A7b9 walking chromatic C#2 -> D2)
+  43, 0, 46, 0, 45, 0, 40, 37,
+  // Bar 3 (Dm9 -> Fmaj7 walking B2 -> Bb2)
+  38, 0, 40, 0, 41, 0, 45, 47,
+  // Bar 4 (Bbmaj7 -> A7b9 descending A2 -> Ab2 -> G2)
+  46, 0, 41, 0, 45, 0, 44, 0,
+  // Bar 5 (Gm9 -> C9 walking F#2 -> F2)
+  43, 0, 46, 0, 48, 0, 43, 42,
+  // Bar 6 (Fmaj7 -> Bbmaj7 walking Eb2 -> E2)
+  41, 0, 45, 0, 46, 0, 41, 39,
+  // Bar 7 (Em7b5 -> A7#9 walking C#2 -> D2)
+  40, 0, 43, 0, 45, 0, 37, 0,
+  // Bar 8 (Dm7 -> A7b9 classic bebop turnaround into D2)
+  38, 0, 41, 43, 45, 0, 40, 37,
+];
+
+// Lush 4-note jazz Rhodes / Big-Band heist voicings (Dm9, Dm7, Gm7, A7b9, Fmaj7, Bbmaj7, Gm9, C9, Em7b5, A7#9)
+const CASINO_CHORDS_HEIST: readonly (readonly [number, number, number, number])[] = [
+  [50, 53, 57, 64], [50, 53, 57, 60], // Bar 1: Dm9 -> Dm7
+  [55, 58, 62, 65], [52, 55, 58, 61], // Bar 2: Gm7 -> A7b9
+  [50, 53, 57, 64], [53, 57, 60, 64], // Bar 3: Dm9 -> Fmaj7
+  [46, 50, 53, 57], [52, 55, 58, 61], // Bar 4: Bbmaj7 -> A7b9
+  [55, 58, 62, 69], [52, 58, 60, 62], // Bar 5: Gm9 -> C9
+  [53, 57, 60, 64], [46, 50, 53, 57], // Bar 6: Fmaj7 -> Bbmaj7
+  [52, 55, 58, 62], [49, 55, 60, 64], // Bar 7: Em7b5 -> A7#9
+  [50, 53, 57, 60], [52, 55, 58, 61], // Bar 8: Dm7 -> A7b9
+];
+
+// Punchy 3-note big-band roulette chase brass voicings for Intensity 2
+const CASINO_CHORDS_ROULETTE: readonly (readonly [number, number, number])[] = [
+  [50, 53, 57], [50, 53, 60], // Bar 1: Dm -> Dm7
+  [55, 58, 62], [55, 57, 61], // Bar 2: Gm -> A7
+  [50, 53, 57], [53, 57, 60], // Bar 3: Dm -> F
+  [46, 50, 53], [52, 55, 61], // Bar 4: Bb -> A7
+  [55, 58, 62], [52, 55, 58], // Bar 5: Gm -> C7
+  [53, 57, 60], [46, 50, 53], // Bar 6: F -> Bb
+  [52, 55, 58], [55, 60, 64], // Bar 7: Em7b5 -> A7#9
+  [50, 53, 57], [52, 55, 61], // Bar 8: Dm -> A7
+];
+
+const CASINO_ROULETTE_BASS_ROOTS: readonly number[] = [
+  38, 38, // Bar 1: D2
+  43, 45, // Bar 2: G2 -> A2
+  38, 41, // Bar 3: D2 -> F2
+  34, 45, // Bar 4: Bb1 -> A2
+  43, 36, // Bar 5: G2 -> C2
+  41, 34, // Bar 6: F2 -> Bb1
+  40, 45, // Bar 7: E2 -> A2
+  38, 45, // Bar 8: D2 -> A2
+];
+
+// ============================================================================
+// DAY 10 — OLYMPUS ("Golden-Cloud Celestial Tech-Olympus"): Harp & Choir Prelude (Em/G) -> Mythic Thunder-God Final Symphony!
+// ============================================================================
+
+const OLYMPUS_MELODY_PRELUDE: readonly number[] = [
+  // Bar 1 (Em9 -> Em7 noble celestial horn prelude)
+  71, 0, 74, 76, 79, 0, 78, 74,
+  // Bar 2 (Cmaj7 -> Dadd9 golden cloud horizon)
+  76, 0, 74, 71, 74, 0, 69, 0,
+  // Bar 3 (Gmaj7 -> D/F# radiant marble temple ascent)
+  79, 0, 81, 83, 81, 0, 78, 74,
+  // Bar 4 (Cmaj9 -> B7sus4 serene celestial pause)
+  76, 0, 74, 71, 71, 0, 0, 0,
+  // Bar 5 (Em9 -> Gmaj7 soaring sunlit choir lift)
+  76, 0, 79, 83, 86, 0, 83, 79,
+  // Bar 6 (Am9 -> Cmaj7 noble mythic poise)
+  81, 0, 79, 76, 79, 0, 76, 71,
+  // Bar 7 (G/B -> D golden laurel procession)
+  74, 0, 79, 78, 81, 0, 78, 74,
+  // Bar 8 (Cmaj7 -> B7 grand harmonic-minor prelude cadence)
+  76, 0, 74, 71, 75, 0, 71, 0,
+];
+
+const OLYMPUS_MELODY_SYMPHONY: readonly number[] = [
+  // Bar 1 (Em soaring heroic Thunder-God brass call!)
+  76, 0, 79, 79, 83, 0, 81, 79,
+  // Bar 2 (C -> D mythic titan clash!)
+  84, 0, 83, 79, 81, 0, 78, 74,
+  // Bar 3 (G -> D/F# triumphant sky-peak fanfare!)
+  83, 83, 0, 86, 88, 0, 86, 81,
+  // Bar 4 (C -> B7 dramatic olympian lightning swell)
+  84, 83, 81, 79, 78, 0, 75, 78,
+  // Bar 5 (Em -> G grand series finale apex!)
+  88, 88, 0, 86, 83, 0, 86, 83,
+  // Bar 6 (Am -> D heroic orchestral counter-charge!)
+  84, 0, 81, 84, 86, 0, 81, 78,
+  // Bar 7 (C -> D blazing celestial trident peak!)
+  84, 86, 88, 86, 90, 0, 86, 81,
+  // Bar 8 (B -> B7 thunderous grand finale turnaround!)
+  87, 0, 83, 87, 91, 87, 83, 78,
+];
+
+// Shimmering 4-note Celestial Harp & Angelic Choir voicings (Em9, Cmaj7, Dadd9, Gmaj7, D/F#, B7sus4, Am9, B7)
+const OLYMPUS_CHORDS_PRELUDE: readonly (readonly [number, number, number, number])[] = [
+  [52, 55, 59, 66], [52, 55, 59, 62], // Bar 1: Em9 -> Em7
+  [48, 52, 55, 59], [50, 54, 57, 64], // Bar 2: Cmaj7 -> Dadd9
+  [55, 59, 62, 66], [54, 57, 62, 66], // Bar 3: Gmaj7 -> D/F#
+  [48, 52, 55, 62], [47, 52, 54, 57], // Bar 4: Cmaj9 -> B7sus4
+  [52, 55, 59, 66], [55, 59, 62, 66], // Bar 5: Em9 -> Gmaj7
+  [45, 48, 52, 59], [48, 52, 55, 59], // Bar 6: Am9 -> Cmaj7
+  [47, 50, 55, 62], [50, 54, 57, 62], // Bar 7: G/B -> D
+  [48, 52, 55, 59], [47, 51, 54, 57], // Bar 8: Cmaj7 -> B7
+];
+
+const OLYMPUS_PRELUDE_BASS_ROOTS: readonly number[] = [
+  40, 40, // Bar 1: E2
+  36, 38, // Bar 2: C2 -> D2
+  43, 42, // Bar 3: G2 -> F#2
+  36, 35, // Bar 4: C2 -> B1
+  40, 43, // Bar 5: E2 -> G2
+  33, 36, // Bar 6: A1 -> C2
+  35, 38, // Bar 7: B1 -> D2
+  36, 35, // Bar 8: C2 -> B1
+];
+
+// Colossal Mythic Thunder-God Final Symphony triads (E-Minor / G-Major grand finale!)
+const OLYMPUS_CHORDS_SYMPHONY: readonly (readonly [number, number, number])[] = [
+  [52, 55, 59], [52, 55, 59], // Bar 1: Em
+  [48, 52, 55], [50, 54, 57], // Bar 2: C -> D
+  [55, 59, 62], [54, 57, 62], // Bar 3: G -> D/F#
+  [48, 52, 55], [47, 51, 54], // Bar 4: C -> B
+  [52, 55, 59], [55, 59, 62], // Bar 5: Em -> G
+  [57, 60, 64], [50, 54, 57], // Bar 6: Am -> D
+  [48, 52, 55], [50, 54, 57], // Bar 7: C -> D
+  [47, 51, 54], [47, 51, 57], // Bar 8: B -> B7
+];
+
+const OLYMPUS_SYMPHONY_BASS_ROOTS: readonly number[] = [
+  40, 40, // Bar 1: E2
+  36, 38, // Bar 2: C2 -> D2
+  43, 42, // Bar 3: G2 -> F#2
+  36, 35, // Bar 4: C2 -> B1
+  40, 43, // Bar 5: E2 -> G2
+  33, 38, // Bar 6: A1 -> D2
+  36, 38, // Bar 7: C2 -> D2
+  35, 35, // Bar 8: B1 -> B1
+];
+
 // Counter-arpeggio index pattern across 4 eighth-notes of a half-bar
 const ARP_PATTERN: readonly number[] = [0, 1, 2, 1];
 const FURNACE_ARP_PATTERN: readonly number[] = [0, 2, 1, 2];
@@ -673,6 +871,10 @@ const MOON_STARFIGHTER_ARP_B: readonly number[] = [2, 0, 1, 2];
 const META_CRYSTAL_ARP: readonly number[] = [0, 2, 3, 1];
 const META_MATRIX_ARP_A: readonly number[] = [0, 1, 2, 1];
 const META_MATRIX_ARP_B: readonly number[] = [2, 1, 0, 2];
+const CASINO_SLOT_ARP: readonly number[] = [0, 2, 1, 2];
+const OLYMPUS_HARP_ARP: readonly number[] = [0, 1, 2, 3];
+const OLYMPUS_STRING_OSTINATO_A: readonly number[] = [0, 1, 2, 1];
+const OLYMPUS_STRING_OSTINATO_B: readonly number[] = [2, 0, 1, 2];
 
 const MASTER_LEVEL = 0.88;
 const SFX_LEVEL = 0.94;
@@ -804,7 +1006,11 @@ class SoundEngine {
                   ? 'moon'
                   : theme === 'meta'
                     ? 'meta'
-                    : 'meadow';
+                    : theme === 'casino'
+                      ? 'casino'
+                      : theme === 'olympus'
+                        ? 'olympus'
+                        : 'meadow';
     if (this._stageTheme === normalized) return;
     this._stageTheme = normalized;
     // Start the new day's musical theme cleanly on Bar 1 Beat 1
@@ -1366,7 +1572,7 @@ class SoundEngine {
   }
 
   // =========================================================================
-  // Adaptive 8-Day Procedural BGM Scheduler (lookahead Web Audio clock)
+  // Adaptive 10-Day Procedural BGM Scheduler (lookahead Web Audio clock)
   // =========================================================================
 
   private startBgmScheduler(ctx: AudioContext): void {
@@ -1421,6 +1627,16 @@ class SoundEngine {
       const bpm = i === 2 ? 154 : i === 1 ? 128 : 116;
       return 60 / bpm / 2;
     }
+    if (this._stageTheme === 'casino') {
+      // Day 9: Swinging Big-Band Electro-Jazz Casino Heist (116/128 BPM) -> High-Stakes Roulette Chase (150 BPM)!
+      const bpm = i === 2 ? 150 : i === 1 ? 128 : 116;
+      return 60 / bpm / 2;
+    }
+    if (this._stageTheme === 'olympus') {
+      // Day 10: Celestial Harp & Choir-String Prelude (104/118 BPM) -> Mythic Thunder-God Final Symphony (152 BPM)!
+      const bpm = i === 2 ? 152 : i === 1 ? 118 : 104;
+      return 60 / bpm / 2;
+    }
     // Day 1 (meadow): Sunny cheeky medieval-comedy march -> urgent D-Minor battle
     const bpm = i === 2 ? 146 : i === 1 ? 130 : 114;
     return 60 / bpm / 2;
@@ -1470,6 +1686,12 @@ class SoundEngine {
         break;
       case 'meta':
         this.scheduleMetaStep(ctx, step, time, stepDur);
+        break;
+      case 'casino':
+        this.scheduleCasinoStep(ctx, step, time, stepDur);
+        break;
+      case 'olympus':
+        this.scheduleOlympusStep(ctx, step, time, stepDur);
         break;
       case 'meadow':
       default:
@@ -5399,6 +5621,1301 @@ class SoundEngine {
     }
   }
 
+  // --- DAY 9: CASINO (Las Vegas High-Roller Casino: Swinging Big-Band Electro-Jazz Heist Dm -> High-Stakes Roulette Chase!) ---
+  private scheduleCasinoStep(ctx: AudioContext, step: number, time: number, stepDur: number): void {
+    const intensity = this.bgmIntensity;
+    const halfBar = Math.floor(step / 4) % 16;
+    const inHalfBar = step % 4;
+    const inBar = step % 8;
+    const barIdx = Math.floor(step / 8) % 8;
+
+    if (intensity < 2) {
+      // =====================================================================
+      // PREP / IDLE (116 / 128 BPM): Swinging Big-Band Electro-Jazz Casino Heist (D-Minor)
+      // =====================================================================
+      const swingOffset = inBar % 2 === 1 ? stepDur * 0.24 : 0;
+      const swungTime = time + swingOffset;
+      const chord = CASINO_CHORDS_HEIST[halfBar];
+
+      // 1. Walking Acoustic Double-Bass Line (warm woody plucked upright jazz bass!)
+      const walkMidi = CASINO_BASS_WALK[step];
+      if (walkMidi > 0) {
+        const bassHz = midiToHz(walkMidi);
+        const isPickup = inBar % 2 === 1;
+        this.playTone(
+          {
+            freq: bassHz,
+            duration: stepDur * (isPickup ? 0.72 : 1.62),
+            type: 'triangle',
+            gain: isPickup ? 0.145 : intensity === 1 ? 0.185 : 0.17,
+            attack: 0.006,
+            filterFreq: isPickup ? 780 : 620,
+            endFilterFreq: 240,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+        // Deep warm upright wooden body fundamental
+        this.playTone(
+          {
+            freq: bassHz,
+            duration: stepDur * (isPickup ? 0.65 : 1.75),
+            type: 'sine',
+            gain: isPickup ? 0.11 : 0.155,
+            attack: 0.007,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+        // Subtle gut-string finger-pluck transient on walking downbeats
+        if (!isPickup) {
+          this.playNoise(
+            {
+              duration: 0.015,
+              gain: 0.022,
+              attack: 0.002,
+              filterFreq: 1350,
+              filterType: 'bandpass',
+              q: 2.2,
+              dest: 'bgm',
+            },
+            ctx,
+            swungTime
+          );
+        }
+      } else if (intensity === 1 && inBar === 7) {
+        // Cheeky swung octave upright ghost-pluck on empty turnaround steps at Intensity 1
+        this.playTone(
+          {
+            freq: midiToHz(chord[0] - 12),
+            duration: stepDur * 0.56,
+            type: 'triangle',
+            gain: 0.095,
+            attack: 0.004,
+            filterFreq: 720,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      }
+
+      // 2. Glossy Rhodes Jazz Comping Chords + Snappy Big-Band Brass Stabs
+      const isRhodesComp =
+        intensity === 0 ? inBar === 0 || inBar === 3 || inBar === 6 : inBar === 0 || inBar === 3 || inBar === 4 || inBar === 6;
+      if (isRhodesComp) {
+        const compDur = inBar === 0 ? stepDur * 2.15 : stepDur * 1.18;
+        for (let idx = 0; idx < chord.length; idx++) {
+          const noteHz = midiToHz(chord[idx] + 12);
+          const stereoPan = idx % 2 === 0 ? -0.32 : 0.32;
+          // Velvety glossy Rhodes sine-bell core
+          this.playTone(
+            {
+              freq: noteHz,
+              duration: compDur,
+              type: 'sine',
+              gain: idx === 0 ? 0.044 : 0.036,
+              attack: 0.005,
+              pan: stereoPan,
+              vibratoHz: 4.8,
+              vibratoDepth: 2.6,
+              dest: 'bgm',
+            },
+            ctx,
+            swungTime
+          );
+          // Metallic Rhodes tine sparkle overtone
+          this.playTone(
+            {
+              freq: noteHz * 3,
+              duration: stepDur * 0.42,
+              type: 'sine',
+              gain: 0.012,
+              attack: 0.002,
+              pan: -stereoPan,
+              dest: 'bgm',
+            },
+            ctx,
+            swungTime
+          );
+        }
+      }
+
+      // Snappy Big-Band Brass Stabs on classic Charleston & casino-heist accents!
+      const isBrassStab =
+        (intensity === 0 && ((inBar === 2 && barIdx % 2 === 1) || step % 16 === 14)) ||
+        (intensity === 1 && (inBar === 2 || inBar === 5 || step % 16 === 14));
+      if (isBrassStab) {
+        for (let idx = 0; idx < 3; idx++) {
+          const stabHz = midiToHz(chord[idx] + 12);
+          this.playTone(
+            {
+              freq: stabHz,
+              duration: stepDur * (inBar === 5 ? 0.72 : 0.52),
+              type: 'sawtooth',
+              gain: intensity === 1 ? 0.044 : 0.034,
+              attack: 0.005,
+              detune: idx % 2 === 0 ? 5 : -5,
+              pan: idx === 0 ? 0 : idx === 1 ? -0.36 : 0.36,
+              filterFreq: 560,
+              peakFilterFreq: intensity === 1 ? 2950 : 2350,
+              endFilterFreq: 860,
+              q: 1.7,
+              dest: 'bgm',
+            },
+            ctx,
+            swungTime
+          );
+        }
+      }
+
+      // 3. Glossy Vibraphone / Rhodes Jazz Licks (0) -> Sassy Big-Band Brass + Vibe Lead (1)
+      const melMidi = CASINO_MELODY_HEIST[step];
+      if (melMidi > 0) {
+        const hz = midiToHz(melMidi);
+        const nextStep = CASINO_MELODY_HEIST[(step + 1) % 64];
+        const noteLen = nextStep === 0 ? stepDur * 1.8 : stepDur * 0.88;
+
+        // Glossy Jazz Vibraphone core (pure ringing bar + iconic 4x mallet overtone + motor shimmer)
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen * 1.05,
+            type: 'sine',
+            gain: intensity === 0 ? 0.125 : 0.092,
+            attack: 0.004,
+            pan: -0.14,
+            vibratoHz: 5.5,
+            vibratoDepth: 3.4,
+            vibratoDelay: 0.05,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+        this.playTone(
+          {
+            freq: Math.min(7200, hz * 4),
+            duration: Math.min(0.065, noteLen * 0.32),
+            type: 'sine',
+            gain: intensity === 0 ? 0.028 : 0.022,
+            attack: 0.002,
+            pan: 0.2,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+        if (intensity === 0) {
+          // Warm glossy Rhodes body companion
+          this.playTone(
+            {
+              freq: hz,
+              duration: noteLen * 0.92,
+              type: 'triangle',
+              gain: 0.062,
+              attack: 0.006,
+              detune: 4,
+              pan: 0.14,
+              filterFreq: 2150,
+              endFilterFreq: 900,
+              dest: 'bgm',
+            },
+            ctx,
+            swungTime
+          );
+        } else {
+          // Intensity 1: Sassy Big-Band Jazz Horn doubling the vibraphone heist lick!
+          this.playTone(
+            {
+              freq: hz,
+              duration: noteLen,
+              type: 'sawtooth',
+              gain: 0.084,
+              attack: 0.007,
+              detune: 5,
+              pan: 0.16,
+              filterFreq: 740,
+              peakFilterFreq: 2950,
+              endFilterFreq: 1080,
+              q: 1.6,
+              vibratoHz: 5.4,
+              vibratoDepth: 4.0,
+              vibratoDelay: 0.06,
+              dest: 'bgm',
+            },
+            ctx,
+            swungTime
+          );
+        }
+      }
+
+      // 4. Crisp Swung Ride Cymbal + Brushed Jazz Snare + Electro-Jazz Pocket
+      // Classic jazz swing ride pattern: "ting, ting-a-ting, ting-a-ting" (0, 2, 3, 4, 6, 7)
+      const isRideMain = inBar === 0 || inBar === 2 || inBar === 4 || inBar === 6;
+      const isRideSkip = inBar === 3 || inBar === 7;
+      if (isRideMain || isRideSkip) {
+        this.playNoise(
+          {
+            duration: isRideMain ? 0.056 : 0.032,
+            gain: isRideMain ? (intensity === 1 ? 0.038 : 0.03) : intensity === 1 ? 0.03 : 0.022,
+            attack: 0.002,
+            pan: 0.36,
+            filterFreq: isRideMain ? 6600 : 7800,
+            filterType: 'highpass',
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+        // Shimmering metallic jazz ride cymbal bell ping
+        this.playTone(
+          {
+            freq: isRideMain ? 4680 : 5420,
+            endFreq: isRideMain ? 4590 : 5320,
+            duration: isRideMain ? 0.058 : 0.028,
+            type: 'sine',
+            gain: isRideMain ? 0.015 : 0.011,
+            attack: 0.002,
+            pan: 0.36,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      }
+      // Brushed jazz snare swish + hi-hat foot chick on backbeats 2 & 6
+      if (inBar === 2 || inBar === 6) {
+        this.playNoise(
+          {
+            duration: intensity === 1 ? 0.095 : 0.088,
+            gain: intensity === 1 ? 0.072 : 0.048,
+            attack: 0.006,
+            pan: -0.22,
+            filterFreq: 2450,
+            peakFilterFreq: 3400,
+            endFilterFreq: 1150,
+            filterType: 'bandpass',
+            q: 1.2,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+        // Crisp hi-hat pedal "chick"
+        this.playNoise(
+          {
+            duration: 0.02,
+            gain: intensity === 1 ? 0.042 : 0.03,
+            attack: 0.002,
+            pan: -0.44,
+            filterFreq: 8400,
+            filterType: 'highpass',
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      } else if (inBar === 1 || inBar === 5) {
+        // Subtle jazz wire-brush stir across the snare head
+        this.playNoise(
+          {
+            duration: 0.055,
+            gain: 0.018,
+            attack: 0.01,
+            pan: -0.18,
+            filterFreq: 3100,
+            filterType: 'bandpass',
+            q: 1.4,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      }
+      // Electro-jazz warm kick (feather-light on 0 & 4 at Int 0; tight swing-electro bounce at Int 1)
+      if (intensity === 0 ? inBar === 0 || inBar === 4 : inBar === 0 || inBar === 3 || inBar === 4) {
+        this.playTone(
+          {
+            freq: intensity === 1 ? 126 : 104,
+            endFreq: 42,
+            duration: 0.11,
+            type: 'sine',
+            gain: intensity === 1 ? (inBar === 3 ? 0.14 : 0.185) : 0.13,
+            attack: 0.003,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      }
+      return;
+    }
+
+    // =========================================================================
+    // INTENSE / BATTLE (150 BPM): HIGH-STAKES ROULETTE CHASE! (D-Minor Electro-Swing)
+    // =========================================================================
+    const swingOffset = inBar % 2 === 1 ? stepDur * 0.16 : 0;
+    const swungTime = time + swingOffset;
+    const chord = CASINO_CHORDS_ROULETTE[halfBar];
+    const rootMidi = CASINO_ROULETTE_BASS_ROOTS[halfBar];
+
+    // 1. Driving Swing-Electro Bassline (pumping octave electro-swing sawtooth + deep upright sub!)
+    const bassMidi = inBar % 2 === 0 ? rootMidi : inBar === 7 ? rootMidi + 7 : rootMidi + 12;
+    const bassHz = midiToHz(bassMidi);
+    this.playTone(
+      {
+        freq: bassHz,
+        duration: stepDur * 0.72,
+        type: 'sawtooth',
+        gain: inBar % 2 === 0 ? 0.145 : 0.112,
+        attack: 0.003,
+        filterFreq: inBar % 2 === 0 ? 1150 : 1850,
+        endFilterFreq: 260,
+        q: 2.8,
+        dest: 'bgm',
+      },
+      ctx,
+      swungTime
+    );
+    if (inBar % 2 === 0) {
+      this.playTone(
+        {
+          freq: midiToHz(rootMidi),
+          duration: stepDur * 1.12,
+          type: 'sine',
+          gain: 0.165,
+          attack: 0.003,
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+    }
+
+    // 2. Frantic Slot-Bell Syncopation! (glittering offbeat Vegas brass bells + roulette chimes)
+    const slotBellMidi = chord[CASINO_SLOT_ARP[inHalfBar]] + 24;
+    const slotHz = midiToHz(slotBellMidi);
+    if (inBar === 1 || inBar === 3 || inBar === 6) {
+      const bellPan = inBar === 1 ? -0.48 : inBar === 3 ? 0.48 : -0.32;
+      this.playTone(
+        {
+          freq: slotHz,
+          duration: stepDur * 0.65,
+          type: 'sine',
+          gain: 0.056,
+          attack: 0.002,
+          pan: bellPan,
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+      // Inharmonic metallic casino slot-bell shimmer partial
+      this.playTone(
+        {
+          freq: Math.min(7600, slotHz * 2.756),
+          duration: stepDur * 0.36,
+          type: 'sine',
+          gain: 0.024,
+          attack: 0.002,
+          pan: -bellPan,
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+    }
+    // Frantic rapid double-bell roulette clatter on bar turnarounds (step % 16 === 15)
+    if (step % 16 === 15) {
+      this.playTone(
+        { freq: 2349.32, duration: 0.048, type: 'sine', gain: 0.052, attack: 0.002, pan: 0.42, dest: 'bgm' },
+        ctx,
+        swungTime
+      );
+      this.playTone(
+        { freq: 3135.96, duration: 0.058, type: 'sine', gain: 0.046, attack: 0.002, pan: -0.42, dest: 'bgm' },
+        ctx,
+        swungTime + stepDur * 0.48
+      );
+    }
+
+    // 3. Punchy Big-Band Shout-Chorus Chord Stabs (syncopated brass blasts on 0, 3, 6!)
+    if (inBar === 0 || inBar === 3 || inBar === 6) {
+      for (let idx = 0; idx < chord.length; idx++) {
+        this.playTone(
+          {
+            freq: midiToHz(chord[idx] + 12),
+            duration: stepDur * (inBar === 0 ? 1.1 : 0.66),
+            type: 'sawtooth',
+            gain: 0.048,
+            attack: 0.005,
+            detune: idx % 2 === 0 ? 6 : -6,
+            pan: idx === 0 ? 0 : idx === 1 ? -0.38 : 0.38,
+            filterFreq: 780,
+            peakFilterFreq: 3350,
+            endFilterFreq: 1050,
+            q: 1.6,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      }
+    }
+
+    // 4. Blazing Big-Band Brass-Section Chase Riffs!
+    const melMidi = CASINO_MELODY_ROULETTE[step];
+    if (melMidi > 0) {
+      const hz = midiToHz(melMidi);
+      const nextStep = CASINO_MELODY_ROULETTE[(step + 1) % 64];
+      const noteLen = nextStep === 0 ? stepDur * 1.5 : stepDur * 0.84;
+      // Blazing lead trumpet voice
+      this.playTone(
+        {
+          freq: hz,
+          duration: noteLen,
+          type: 'sawtooth',
+          gain: 0.098,
+          attack: 0.004,
+          detune: 6,
+          pan: -0.15,
+          filterFreq: 1020,
+          peakFilterFreq: 3850,
+          endFilterFreq: 1320,
+          q: 1.7,
+          vibratoHz: 6.0,
+          vibratoDepth: 4.5,
+          vibratoDelay: 0.05,
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+      // Warm sax-section unison companion
+      this.playTone(
+        {
+          freq: hz,
+          duration: noteLen * 0.94,
+          type: 'sawtooth',
+          gain: 0.064,
+          attack: 0.006,
+          detune: -6,
+          pan: 0.15,
+          filterFreq: 1200,
+          peakFilterFreq: 2850,
+          endFilterFreq: 1020,
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+      // Booming big-band trombone lower-octave punch
+      this.playTone(
+        {
+          freq: hz * 0.5,
+          duration: noteLen * 0.84,
+          type: 'square',
+          gain: 0.054,
+          attack: 0.005,
+          filterFreq: 1380,
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+    }
+
+    // 5. High-Stakes Electro-Swing Drum Kit (4-on-the-floor kick + snappy brass-band snare + sizzling swung ride!)
+    if (inBar % 2 === 0 || (inBar === 7 && barIdx % 2 === 1)) {
+      this.playTone(
+        {
+          freq: inBar === 0 ? 144 : 126,
+          endFreq: 40,
+          duration: 0.11,
+          type: 'sine',
+          gain: inBar === 0 || inBar === 4 ? 0.215 : 0.175,
+          attack: 0.002,
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+    }
+    if (inBar === 2 || inBar === 6) {
+      this.playNoise(
+        {
+          duration: 0.098,
+          gain: 0.108,
+          attack: 0.002,
+          filterFreq: 2700,
+          endFilterFreq: 950,
+          filterType: 'bandpass',
+          q: 1.2,
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+      // Sharp jazz rimshot snap layered on the snare
+      this.playTone(
+        {
+          freq: 1220,
+          endFreq: 560,
+          duration: 0.024,
+          type: 'triangle',
+          gain: 0.068,
+          attack: 0.002,
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+    }
+    // Sizzling swung ride cymbal driving the roulette chase
+    const isRide = inBar !== 1 && inBar !== 5;
+    if (isRide) {
+      const isSkip = inBar === 3 || inBar === 7;
+      this.playNoise(
+        {
+          duration: isSkip ? 0.036 : 0.058,
+          gain: isSkip ? 0.044 : 0.04,
+          attack: 0.002,
+          pan: 0.4,
+          filterFreq: isSkip ? 7600 : 6400,
+          filterType: 'highpass',
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+      this.playTone(
+        {
+          freq: isSkip ? 5520 : 4720,
+          duration: isSkip ? 0.032 : 0.05,
+          type: 'sine',
+          gain: 0.018,
+          attack: 0.002,
+          pan: 0.4,
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+    }
+    // Frantic Vegas big-band snare turnaround fills at bars 4 & 8!
+    if (step === 30 || step === 31 || step === 62 || step === 63) {
+      this.playNoise(
+        {
+          duration: 0.04,
+          gain: 0.092,
+          attack: 0.002,
+          pan: step % 2 === 0 ? -0.32 : 0.32,
+          filterFreq: 2950,
+          filterType: 'bandpass',
+          q: 1.4,
+          dest: 'bgm',
+        },
+        ctx,
+        time + stepDur * 0.5
+      );
+    }
+  }
+
+  // --- DAY 10: OLYMPUS (Golden-Cloud Celestial Tech-Olympus: Harp & Choir Prelude Em/G -> Mythic Thunder-God Final Symphony!) ---
+  private scheduleOlympusStep(ctx: AudioContext, step: number, time: number, stepDur: number): void {
+    const intensity = this.bgmIntensity;
+    const halfBar = Math.floor(step / 4) % 16;
+    const inHalfBar = step % 4;
+    const inBar = step % 8;
+    const barIdx = Math.floor(step / 8) % 8;
+
+    if (intensity < 2) {
+      // =====================================================================
+      // PREP / IDLE (104 / 118 BPM): Majestic Celestial Harp & Choir-String Prelude (E-Minor / G-Major)
+      // =====================================================================
+      const chord = OLYMPUS_CHORDS_PRELUDE[halfBar];
+      const bassRoot = OLYMPUS_PRELUDE_BASS_ROOTS[halfBar];
+
+      // 1. Shimmering Angelic Synth Choir Pads & Lush Cloud Strings
+      const isPadTrigger = inBar === 0 || (inBar === 4 && barIdx !== 0);
+      if (isPadTrigger) {
+        const padDur = inBar === 0 && barIdx === 0 ? stepDur * 7.2 : stepDur * 3.9;
+        const padAttack = Math.min(0.32, stepDur * 0.78);
+        for (let idx = 0; idx < chord.length; idx++) {
+          const noteHz = midiToHz(chord[idx] + 12);
+          const stereoPan = idx % 2 === 0 ? -0.4 : 0.4;
+          // Angelic "Ahhh" vowel-formant synth choir voice
+          this.playTone(
+            {
+              freq: noteHz,
+              duration: padDur,
+              type: 'sawtooth',
+              gain: idx === 0 ? 0.036 : 0.028,
+              attack: padAttack,
+              hold: padDur * 0.25,
+              detune: 7,
+              pan: stereoPan,
+              filterFreq: 860,
+              peakFilterFreq: 1420,
+              endFilterFreq: 740,
+              filterType: 'bandpass',
+              q: 2.1,
+              vibratoHz: 4.6,
+              vibratoDepth: 3.6,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+          // Warm celestial string-choir silk layer
+          this.playTone(
+            {
+              freq: noteHz,
+              duration: padDur * 0.96,
+              type: 'triangle',
+              gain: idx === 0 ? 0.038 : 0.028,
+              attack: padAttack * 1.05,
+              detune: -7,
+              pan: -stereoPan,
+              filterFreq: 1950,
+              endFilterFreq: 1100,
+              vibratoHz: 4.8,
+              vibratoDepth: 3.2,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+          // Luminous angelic upper-octave halo on top chord tone
+          if (idx === chord.length - 1) {
+            this.playTone(
+              {
+                freq: noteHz * 2,
+                duration: padDur * 0.85,
+                type: 'sine',
+                gain: 0.018,
+                attack: padAttack * 1.2,
+                vibratoHz: 5.2,
+                vibratoDepth: 4.5,
+                dest: 'bgm',
+              },
+              ctx,
+              time
+            );
+          }
+        }
+      }
+
+      // 2. Noble Orchestral Contrabass / Cello Foundation
+      if (intensity === 0 ? inHalfBar === 0 : inBar % 2 === 0) {
+        const bassHz = midiToHz(bassRoot);
+        this.playTone(
+          {
+            freq: bassHz,
+            duration: stepDur * (intensity === 0 ? 3.5 : 1.55),
+            type: 'triangle',
+            gain: intensity === 1 ? 0.165 : 0.15,
+            attack: intensity === 0 ? 0.04 : 0.012,
+            filterFreq: 520,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        this.playTone(
+          {
+            freq: bassHz,
+            duration: stepDur * (intensity === 0 ? 3.6 : 1.65),
+            type: 'sine',
+            gain: 0.135,
+            attack: intensity === 0 ? 0.035 : 0.01,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+
+      // 3. Sparkling Celestial Harp Arpeggios (sweeping stereo golden harp plucks!)
+      const harpIdx = OLYMPUS_HARP_ARP[inHalfBar];
+      const harpOct = inBar >= 4 && harpIdx === 3 ? 24 : 12;
+      const harpHz = midiToHz(chord[harpIdx] + harpOct);
+      const harpPan = -0.45 + harpIdx * 0.3;
+      this.playTone(
+        {
+          freq: harpHz,
+          duration: stepDur * (intensity === 1 ? 1.25 : 1.65),
+          type: 'triangle',
+          gain: intensity === 1 ? 0.088 : 0.095,
+          attack: 0.003,
+          pan: harpPan,
+          filterFreq: 3800,
+          endFilterFreq: 1350,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      this.playTone(
+        {
+          freq: harpHz * 2,
+          duration: stepDur * 0.72,
+          type: 'sine',
+          gain: 0.032,
+          attack: 0.002,
+          pan: -harpPan * 0.7,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // Intensity 1: Extra sparkling 16th-note high golden harp shimmer!
+      if (intensity === 1) {
+        const echoHz = midiToHz(chord[(harpIdx + 2) % 4] + 24);
+        this.playTone(
+          {
+            freq: echoHz,
+            duration: stepDur * 0.62,
+            type: 'sine',
+            gain: 0.034,
+            attack: 0.002,
+            pan: -harpPan,
+            dest: 'bgm',
+          },
+          ctx,
+          time + stepDur * 0.5
+        );
+      }
+
+      // 4. Noble French Horn Swells singing the Celestial Prelude Melody!
+      const melMidi = OLYMPUS_MELODY_PRELUDE[step];
+      if (melMidi > 0) {
+        const hz = midiToHz(melMidi);
+        const nextStep = OLYMPUS_MELODY_PRELUDE[(step + 1) % 64];
+        const noteLen = nextStep === 0 ? stepDur * 2.05 : stepDur * 0.98;
+        // Warm noble French horn swell
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen,
+            type: 'sawtooth',
+            gain: intensity === 1 ? 0.092 : 0.078,
+            attack: intensity === 1 ? 0.022 : 0.036,
+            hold: noteLen * 0.28,
+            detune: 4,
+            pan: -0.14,
+            filterFreq: 460,
+            peakFilterFreq: intensity === 1 ? 2350 : 1850,
+            endFilterFreq: 780,
+            q: 1.3,
+            vibratoHz: 4.9,
+            vibratoDepth: 3.6,
+            vibratoDelay: 0.08,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        // Velvety orchestral horn/string body
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen * 1.04,
+            type: 'triangle',
+            gain: intensity === 1 ? 0.1 : 0.095,
+            attack: 0.026,
+            detune: -4,
+            pan: 0.14,
+            filterFreq: 2100,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        // Sparkling celesta halo on held notes at Intensity 1
+        if (intensity === 1 && nextStep === 0) {
+          this.playTone(
+            {
+              freq: hz * 2,
+              duration: noteLen * 0.65,
+              type: 'sine',
+              gain: 0.03,
+              attack: 0.006,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+      }
+
+      // 5. Celestial Temple Chimes (0) -> Ceremonial Timpani & Orchestral Snare (1)
+      if (intensity === 0) {
+        if (step % 16 === 0) {
+          this.playTone(
+            { freq: 2637.02, duration: 0.42, type: 'sine', gain: 0.024, attack: 0.004, pan: -0.42, dest: 'bgm' },
+            ctx,
+            time
+          );
+          this.playTone(
+            { freq: 3135.96, duration: 0.38, type: 'sine', gain: 0.02, attack: 0.004, pan: 0.42, dest: 'bgm' },
+            ctx,
+            time + stepDur * 0.5
+          );
+        }
+      } else {
+        // Ceremonial Olympian timpani on beats 0 & 4
+        if (inBar === 0 || inBar === 4) {
+          this.playTone(
+            {
+              freq: midiToHz(bassRoot + 12),
+              endFreq: midiToHz(bassRoot) * 0.96,
+              duration: 0.24,
+              type: 'triangle',
+              gain: inBar === 0 ? 0.165 : 0.13,
+              attack: 0.005,
+              filterFreq: 420,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+          this.playTone(
+            {
+              freq: 108,
+              endFreq: 44,
+              duration: 0.14,
+              type: 'sine',
+              gain: 0.15,
+              attack: 0.004,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+        // Crisp ceremonial orchestral snare tap on 2 & 6
+        if (inBar === 2 || inBar === 6) {
+          this.playNoise(
+            {
+              duration: 0.072,
+              gain: 0.068,
+              attack: 0.003,
+              filterFreq: 2450,
+              endFilterFreq: 1050,
+              filterType: 'bandpass',
+              q: 1.4,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+        // Subtle sunlit temple cymbal shimmer on offbeats
+        if (inBar % 2 === 1) {
+          this.playNoise(
+            {
+              duration: 0.032,
+              gain: 0.022,
+              attack: 0.002,
+              filterFreq: 7200,
+              filterType: 'highpass',
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+      }
+      return;
+    }
+
+    // =========================================================================
+    // INTENSE / BATTLE (152 BPM): MYTHIC THUNDER-GOD FINAL SYMPHONY! (E-Minor / G-Major)
+    // =========================================================================
+    const chord = OLYMPUS_CHORDS_SYMPHONY[halfBar];
+    const rootMidi = OLYMPUS_SYMPHONY_BASS_ROOTS[halfBar];
+    const bassHz = midiToHz(rootMidi);
+
+    // 1. Colossal Cathedral Pipe-Organ (16'/8'/4'/2-2/3' ranks!) + Driving Orchestral Low Brass
+    if (inHalfBar === 0) {
+      const organDur = stepDur * 3.85;
+      const organHold = stepDur * 2.55;
+      // Deep 16'/8' pedal sub-sine foundation
+      this.playTone(
+        {
+          freq: bassHz,
+          duration: organDur,
+          type: 'sine',
+          gain: 0.155,
+          attack: 0.016,
+          hold: organHold,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // 8' Principal booming pipe-organ rank
+      this.playTone(
+        {
+          freq: bassHz,
+          duration: organDur,
+          type: 'sawtooth',
+          gain: 0.112,
+          attack: 0.014,
+          hold: organHold,
+          filterFreq: 760,
+          endFilterFreq: 540,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // 4' Octave pipe-organ rank
+      this.playTone(
+        {
+          freq: bassHz * 2,
+          duration: organDur * 0.95,
+          type: 'sawtooth',
+          gain: 0.058,
+          attack: 0.018,
+          hold: organHold * 0.9,
+          detune: 5,
+          pan: -0.24,
+          filterFreq: 1480,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // 2-2/3' Golden Nazard fifth mixture rank
+      this.playTone(
+        {
+          freq: bassHz * 3,
+          duration: organDur * 0.85,
+          type: 'triangle',
+          gain: 0.036,
+          attack: 0.02,
+          hold: organHold * 0.8,
+          pan: 0.24,
+          filterFreq: 2150,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+    // Driving 8th-note heroic orchestral bass / cello pulse
+    const pulseMidi = inBar % 2 === 0 ? rootMidi : inBar === 7 ? rootMidi + 7 : rootMidi + 12;
+    this.playTone(
+      {
+        freq: midiToHz(pulseMidi),
+        duration: stepDur * 0.72,
+        type: 'sawtooth',
+        gain: inBar % 2 === 0 ? 0.118 : 0.088,
+        attack: 0.004,
+        filterFreq: 960,
+        endFilterFreq: 300,
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+
+    // 2. Rapid Lightning String Ostinatos! (blistering 16th-note stereo spiccato violins!)
+    const strOctA = inHalfBar === 3 ? 24 : 12;
+    const strA = midiToHz(chord[OLYMPUS_STRING_OSTINATO_A[inHalfBar]] + strOctA);
+    const strB = midiToHz(chord[OLYMPUS_STRING_OSTINATO_B[inHalfBar]] + 12);
+    this.playTone(
+      {
+        freq: strA,
+        duration: stepDur * 0.44,
+        type: 'sawtooth',
+        gain: 0.056,
+        attack: 0.003,
+        pan: -0.44,
+        filterFreq: 3400,
+        endFilterFreq: 1350,
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+    this.playTone(
+      {
+        freq: strB,
+        duration: stepDur * 0.44,
+        type: 'sawtooth',
+        gain: 0.052,
+        attack: 0.003,
+        pan: 0.44,
+        filterFreq: 3100,
+        endFilterFreq: 1200,
+        dest: 'bgm',
+      },
+      ctx,
+      time + stepDur * 0.5
+    );
+    // Crisp spiccato bow bite accenting the lightning string ostinato
+    this.playTone(
+      {
+        freq: strA,
+        duration: stepDur * 0.3,
+        type: 'triangle',
+        gain: 0.038,
+        attack: 0.002,
+        pan: -0.34,
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+
+    // 3. Epic Angelic Choir + Symphonic Brass Chord Swells on Bar Accents (0 & 4)
+    if (inBar === 0 || inBar === 4) {
+      for (let idx = 0; idx < chord.length; idx++) {
+        const stereoPan = idx === 0 ? 0 : idx === 1 ? -0.4 : 0.4;
+        this.playTone(
+          {
+            freq: midiToHz(chord[idx] + 12),
+            duration: stepDur * (inBar === 0 ? 1.95 : 1.45),
+            type: 'sawtooth',
+            gain: 0.045,
+            attack: 0.012,
+            detune: idx % 2 === 0 ? 7 : -7,
+            pan: stereoPan,
+            filterFreq: 780,
+            peakFilterFreq: 3450,
+            endFilterFreq: 1180,
+            q: 1.5,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    }
+
+    // 4. Soaring Heroic Brass Melody (Grand Series Finale Orchestral Anthem!)
+    const melMidi = OLYMPUS_MELODY_SYMPHONY[step];
+    if (melMidi > 0) {
+      const hz = midiToHz(melMidi);
+      const nextStep = OLYMPUS_MELODY_SYMPHONY[(step + 1) % 64];
+      const noteLen = nextStep === 0 ? stepDur * 1.72 : stepDur * 0.9;
+      // Blazing heroic lead trumpet & French horn unison
+      this.playTone(
+        {
+          freq: hz,
+          duration: noteLen,
+          type: 'sawtooth',
+          gain: 0.102,
+          attack: 0.006,
+          detune: 6,
+          pan: -0.14,
+          filterFreq: 940,
+          peakFilterFreq: 3950,
+          endFilterFreq: 1450,
+          q: 1.5,
+          vibratoHz: 5.8,
+          vibratoDepth: 4.8,
+          vibratoDelay: 0.05,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      this.playTone(
+        {
+          freq: hz,
+          duration: noteLen * 0.96,
+          type: 'sawtooth',
+          gain: 0.066,
+          attack: 0.008,
+          detune: -6,
+          pan: 0.14,
+          filterFreq: 1120,
+          peakFilterFreq: 2950,
+          endFilterFreq: 1120,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // Monumental lower-octave trombone/tuba power
+      this.playTone(
+        {
+          freq: hz * 0.5,
+          duration: noteLen * 0.88,
+          type: 'square',
+          gain: 0.056,
+          attack: 0.006,
+          filterFreq: 1380,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // Angelic celestial octave crown on held heroic peaks
+      if (nextStep === 0) {
+        this.playTone(
+          {
+            freq: Math.min(4800, hz * 2),
+            duration: noteLen * 0.72,
+            type: 'sine',
+            gain: 0.028,
+            attack: 0.01,
+            vibratoHz: 6.2,
+            vibratoDepth: 4.5,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    }
+
+    // 5. Colossal Timpani Thunder, Orchestral Cymbal Crashes & Grand-Finale Percussion!
+    if (inBar === 0 || inBar === 3 || inBar === 4 || inBar === 6) {
+      // Tuned thunderous orchestral timpani boom
+      this.playTone(
+        {
+          freq: midiToHz(rootMidi + 12),
+          endFreq: midiToHz(rootMidi) * 0.9,
+          duration: inBar === 0 ? 0.28 : 0.19,
+          type: 'triangle',
+          gain: inBar === 0 || inBar === 4 ? 0.17 : 0.125,
+          attack: 0.003,
+          filterFreq: 480,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // Deep battle sub-kick punch
+      this.playTone(
+        {
+          freq: inBar === 0 ? 142 : 122,
+          endFreq: 38,
+          duration: 0.125,
+          type: 'sine',
+          gain: inBar === 0 || inBar === 4 ? 0.215 : 0.165,
+          attack: 0.003,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+    // Monumental cymbal crash & thunderclap accent on Bar 1 & Bar 5 phrase peaks!
+    if (step === 0 || step === 32) {
+      this.playNoise(
+        {
+          duration: 0.34,
+          gain: 0.088,
+          attack: 0.004,
+          filterFreq: 5600,
+          endFilterFreq: 3200,
+          filterType: 'highpass',
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      this.playNoise(
+        {
+          duration: 0.28,
+          gain: 0.09,
+          attack: 0.006,
+          filterFreq: 420,
+          endFilterFreq: 95,
+          filterType: 'lowpass',
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+    // Driving symphonic war-snare on 2 & 6
+    if (inBar === 2 || inBar === 6) {
+      this.playNoise(
+        {
+          duration: 0.108,
+          gain: 0.112,
+          attack: 0.002,
+          filterFreq: 2650,
+          endFilterFreq: 860,
+          filterType: 'bandpass',
+          q: 1.15,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+    // Crisp high-energy 16th-note lightning hi-hat / orchestral tambourine shimmer
+    this.playNoise(
+      {
+        duration: inBar === 3 || inBar === 7 ? 0.056 : 0.019,
+        gain: inBar === 3 || inBar === 7 ? 0.044 : 0.032,
+        attack: 0.002,
+        pan: -0.4,
+        filterFreq: 7800,
+        filterType: 'highpass',
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+    this.playNoise(
+      {
+        duration: 0.016,
+        gain: 0.025,
+        attack: 0.002,
+        pan: 0.4,
+        filterFreq: 8600,
+        filterType: 'highpass',
+        dest: 'bgm',
+      },
+      ctx,
+      time + stepDur * 0.5
+    );
+    // Colossal ascending timpani + snare thunder crescendo at bars 4 & 8!
+    if (step === 29 || step === 30 || step === 31 || step === 61 || step === 62 || step === 63) {
+      const fillIdx = step >= 61 ? step - 61 : step - 29; // 0, 1, 2
+      this.playNoise(
+        {
+          duration: 0.044,
+          gain: 0.084 + fillIdx * 0.015,
+          attack: 0.002,
+          filterFreq: 2600 + fillIdx * 280,
+          filterType: 'bandpass',
+          q: 1.3,
+          dest: 'bgm',
+        },
+        ctx,
+        time + stepDur * 0.5
+      );
+      const thunderTimp = fillIdx === 0 ? 110 : fillIdx === 1 ? 131 : 165;
+      this.playTone(
+        {
+          freq: thunderTimp,
+          endFreq: thunderTimp * 0.64,
+          duration: 0.135,
+          type: 'triangle',
+          gain: 0.145,
+          attack: 0.003,
+          filterFreq: 520,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+  }
+
   // =========================================================================
   // Four Outcome Jingles (saint | spin | unhinged | defeat)
   // =========================================================================
@@ -6308,6 +7825,248 @@ class SoundEngine {
             pan,
           });
         }
+        break;
+      }
+
+      case 'vc_whale': {
+        // Smooth booming smug billionaire chuckle cadence ("Heh-heh-HA-ha-haa~") + crisp golden coin clink! (~460ms)
+        const chuckles: readonly [number, number, number, number][] = [
+          [164, 142, 0.0, 0.072],   // "Heh"
+          [176, 148, 0.078, 0.072], // "heh"
+          [198, 152, 0.156, 0.088], // "HA!"
+          [168, 126, 0.252, 0.115], // "haa~" smug deep baritone exhale
+        ];
+        for (const [f1, f2, d, dur] of chuckles) {
+          // Smooth velvety baritone chest voice
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: dur,
+            type: 'triangle',
+            gain: 0.135,
+            attack: 0.008,
+            hold: dur * 0.28,
+            delay: d,
+            filterFreq: 720,
+            peakFilterFreq: 1120,
+            endFilterFreq: 480,
+            filterType: 'bandpass',
+            q: 1.8,
+            vibratoHz: 5.5,
+            vibratoDepth: 4,
+          });
+          // Rich booming billionaire bass fundamental
+          this.playTone({
+            freq: f1 * 0.75 * j,
+            endFreq: f2 * 0.75 * j,
+            duration: dur,
+            type: 'sine',
+            gain: 0.13,
+            attack: 0.007,
+            delay: d,
+          });
+          // Subtle smug warm reed harmonic
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: dur * 0.85,
+            type: 'sawtooth',
+            gain: 0.054,
+            attack: 0.008,
+            delay: d,
+            filterFreq: 640,
+            endFilterFreq: 380,
+            filterType: 'bandpass',
+            q: 2.2,
+          });
+        }
+        // Crisp gleaming golden coin clink punctuating the billionaire chuckle
+        this.playTone({
+          freq: 2093.0 * j,
+          endFreq: 2110 * j,
+          duration: 0.13,
+          type: 'sine',
+          gain: 0.095,
+          attack: 0.002,
+          delay: 0.345,
+          pan: 0.22,
+        });
+        this.playTone({
+          freq: 3135.96 * j,
+          duration: 0.11,
+          type: 'sine',
+          gain: 0.056,
+          attack: 0.002,
+          delay: 0.352,
+          pan: -0.22,
+        });
+        this.playTone({
+          freq: 4698.6 * j,
+          duration: 0.075,
+          type: 'triangle',
+          gain: 0.026,
+          attack: 0.002,
+          delay: 0.355,
+        });
+        break;
+      }
+
+      case 'dealer': {
+        // Slick fast-talking Vegas croupier cadence ("Place-your-bets-no-more-bets!") + crisp playing-card flick! (~410ms)
+        const croupierSyllables: readonly [number, number, number, number][] = [
+          [320, 390, 0.0, 0.044],
+          [375, 340, 0.046, 0.04],
+          [355, 435, 0.088, 0.044],
+          [415, 360, 0.134, 0.04],
+          [390, 470, 0.176, 0.048],
+          [440, 310, 0.228, 0.068], // Slick downward Vegas croupier sign-off
+        ];
+        for (const [f1, f2, d, dur] of croupierSyllables) {
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: dur,
+            type: 'sawtooth',
+            gain: 0.078,
+            attack: 0.003,
+            delay: d,
+            filterFreq: 1480,
+            peakFilterFreq: 2150,
+            endFilterFreq: 1050,
+            filterType: 'bandpass',
+            q: 2.6,
+          });
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: dur * 0.94,
+            type: 'triangle',
+            gain: 0.088,
+            attack: 0.003,
+            delay: d,
+            filterFreq: 1650,
+          });
+        }
+        // Crisp glossy playing-card flick / snap ("fthwip-SNAP!")
+        this.playNoise({
+          duration: 0.028,
+          gain: 0.15,
+          attack: 0.002,
+          delay: 0.305,
+          pan: -0.25,
+          filterFreq: 2800 * j,
+          peakFilterFreq: 5200,
+          endFilterFreq: 1900,
+          filterType: 'bandpass',
+          q: 2.2,
+        });
+        this.playNoise({
+          duration: 0.022,
+          gain: 0.175,
+          attack: 0.002,
+          delay: 0.342,
+          pan: 0.28,
+          filterFreq: 4200 * j,
+          endFilterFreq: 1600,
+          filterType: 'bandpass',
+          q: 2.4,
+        });
+        this.playTone({
+          freq: 1450 * j,
+          endFreq: 580 * j,
+          duration: 0.024,
+          type: 'triangle',
+          gain: 0.085,
+          attack: 0.002,
+          delay: 0.342,
+          pan: 0.28,
+        });
+        break;
+      }
+
+      case 'titan': {
+        // Colossal echoing Thunder-God bass cadence ("BEHOLD... OLYMPUS!") with sky-hall echo & electric crackle! (~560ms)
+        const tj = this.jitter(0.025);
+        const titanSyllables: readonly [number, number, number, number][] = [
+          [92, 108, 0.0, 0.125],
+          [104, 82, 0.132, 0.118],
+          [98, 66, 0.258, 0.175],
+        ];
+        for (const [f1, f2, d, dur] of titanSyllables) {
+          // Monumental olympian thunder-god sub-bass core
+          this.playTone({
+            freq: f1 * tj,
+            endFreq: f2 * tj,
+            duration: dur,
+            type: 'sine',
+            gain: 0.175,
+            attack: 0.008,
+            hold: dur * 0.36,
+            delay: d,
+          });
+          // Colossal resonant deity baritone reed
+          this.playTone({
+            freq: f1 * tj,
+            endFreq: f2 * tj,
+            duration: dur,
+            type: 'sawtooth',
+            gain: 0.135,
+            attack: 0.01,
+            hold: dur * 0.34,
+            delay: d,
+            detune: -5,
+            filterFreq: 460,
+            peakFilterFreq: 920,
+            endFilterFreq: 300,
+            filterType: 'bandpass',
+            q: 2.2,
+          });
+          // Heavenly harmonic fifth deity chorus overtone
+          this.playTone({
+            freq: f1 * 1.5 * tj,
+            endFreq: f2 * 1.5 * tj,
+            duration: dur * 0.96,
+            type: 'triangle',
+            gain: 0.068,
+            attack: 0.012,
+            delay: d,
+            detune: 6,
+            filterFreq: 880,
+          });
+          // Wide stereo cathedral-cloud echoing tails (+72ms L, +144ms R)
+          this.playTone({
+            freq: f1 * tj,
+            endFreq: f2 * tj,
+            duration: dur * 0.92,
+            type: 'triangle',
+            gain: 0.06,
+            attack: 0.012,
+            delay: d + 0.072,
+            pan: -0.45,
+            filterFreq: 620,
+          });
+          this.playTone({
+            freq: f1 * 1.5 * tj,
+            endFreq: f2 * 1.5 * tj,
+            duration: dur * 0.8,
+            type: 'sine',
+            gain: 0.036,
+            attack: 0.014,
+            delay: d + 0.144,
+            pan: 0.45,
+          });
+        }
+        // Subtle crackling thunder-cloud static aura beneath the divine voice
+        this.playNoise({
+          duration: 0.24,
+          gain: 0.058,
+          attack: 0.012,
+          delay: 0.02,
+          filterFreq: 2600,
+          endFilterFreq: 480,
+          filterType: 'bandpass',
+          q: 2.0,
+        });
         break;
       }
 
@@ -10146,6 +11905,502 @@ class SoundEngine {
       filterFreq: 7200,
       filterType: 'highpass',
     });
+  }
+
+  /** Day 9 Jackpot Slot Machine: 5 rapid mechanical slot-reel ticks -> ecstatic ringing brass casino-jackpot bell + cascading coin shower! */
+  slotJackpot(): void {
+    if (!this.canTrigger('slotJackpot', 180)) return;
+    this.duckBgm(0.28, 0.9, 0.56);
+    const j = this.jitter(0.02);
+
+    // 1. 5 rapid mechanical slot-reel spinning ticks (tactile ratchet teeth clicking into place!)
+    const reelTicks: readonly [number, number, number][] = [
+      [0.0, 920, -0.32],
+      [0.056, 1020, 0.3],
+      [0.114, 1140, -0.26],
+      [0.174, 1280, 0.24],
+      [0.238, 1480, 0.0], // 5th tick locks in the 7-7-7!
+    ];
+    reelTicks.forEach(([d, freq, pan], idx) => {
+      const isFinalLock = idx === 4;
+      this.playNoise({
+        duration: isFinalLock ? 0.026 : 0.016,
+        gain: isFinalLock ? 0.19 : 0.145,
+        attack: 0.002,
+        delay: d,
+        pan,
+        filterFreq: (3200 + idx * 320) * j,
+        endFilterFreq: 1150,
+        filterType: 'bandpass',
+        q: 2.3,
+      });
+      this.playTone({
+        freq: freq * j,
+        endFreq: freq * 0.45 * j,
+        duration: isFinalLock ? 0.042 : 0.024,
+        type: 'triangle',
+        gain: isFinalLock ? 0.16 : 0.115,
+        attack: 0.002,
+        delay: d,
+        pan,
+      });
+    });
+
+    // 2. Ecstatic ringing brass casino-jackpot alarm bell! (rapid 6-strike Vegas bell + triumphant brass triad!)
+    const bellStart = 0.295;
+    for (let strike = 0; strike < 6; strike++) {
+      const d = bellStart + strike * 0.068;
+      const pan = strike % 2 === 0 ? -0.24 : 0.24;
+      const isLast = strike === 5;
+      // Bright brass alarm bell core + authentic inharmonic metallic dome partials
+      this.playTone({
+        freq: 1760.0 * j, // A6 bright casino bell dome
+        endFreq: 1768.0 * j,
+        duration: isLast ? 0.34 : 0.11,
+        type: 'sine',
+        gain: isLast ? 0.145 : 0.125,
+        attack: 0.002,
+        delay: d,
+        pan,
+      });
+      this.playTone({
+        freq: 2637.02 * j, // E7 brilliant bell ring
+        duration: isLast ? 0.28 : 0.088,
+        type: 'sine',
+        gain: 0.082,
+        attack: 0.002,
+        delay: d,
+        pan: -pan,
+      });
+      this.playTone({
+        freq: 4848.0 * j, // Metallic brass dome clapper ping (~2.755x)
+        duration: isLast ? 0.16 : 0.052,
+        type: 'triangle',
+        gain: 0.046,
+        attack: 0.002,
+        delay: d,
+        pan,
+      });
+    }
+    // Triumphant Las Vegas big-band brass fanfare hit crowning the jackpot!
+    const brassChord: readonly [number, number, number][] = [
+      [440.0, 0.095, -0.32],  // A4
+      [554.37, 0.085, 0.32],  // C#5
+      [659.25, 0.085, -0.18], // E5
+      [880.0, 0.092, 0.18],   // A5
+    ];
+    for (const [f, g, pan] of brassChord) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 1.004,
+        duration: 0.44,
+        type: 'sawtooth',
+        gain: g,
+        attack: 0.01,
+        hold: 0.14,
+        delay: bellStart + 0.02,
+        detune: pan > 0 ? 5 : -5,
+        pan,
+        filterFreq: 860,
+        peakFilterFreq: 3400,
+        endFilterFreq: 1200,
+        q: 1.5,
+      });
+    }
+
+    // 3. Cascading stereo gold-coin shower clattering into the metal tray!
+    const coins: readonly [number, number, number][] = [
+      [1975.53, 0.38, -0.52],
+      [2349.32, 0.435, 0.48],
+      [2637.02, 0.482, -0.38],
+      [2093.0, 0.532, 0.56],
+      [3135.96, 0.578, -0.46],
+      [2637.02, 0.625, 0.34],
+      [3520.0, 0.674, -0.28],
+      [2793.83, 0.725, 0.44],
+      [3951.07, 0.778, -0.22],
+      [3135.96, 0.835, 0.18],
+    ];
+    for (const [f, d, pan] of coins) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 1.012,
+        duration: 0.11,
+        type: 'sine',
+        gain: 0.064,
+        attack: 0.002,
+        delay: d,
+        pan,
+      });
+      this.playTone({
+        freq: Math.min(7800, f * 2 * j),
+        duration: 0.055,
+        type: 'triangle',
+        gain: 0.026,
+        attack: 0.002,
+        delay: d + 0.003,
+        pan: -pan * 0.6,
+      });
+    }
+  }
+
+  /** Day 10 Zeus Cloud Strike: Monumental crack of celestial sky-lightning (high-voltage snap + rolling deep thunder rumble + shimmering golden chime)! */
+  zeusThunder(): void {
+    if (!this.canTrigger('zeusThunder', 200)) return;
+    this.duckBgm(0.22, 0.96, 0.65);
+    const j = this.jitter(0.025);
+
+    // 1. Crisp High-Voltage Celestial Lightning Crack & Electric Arc Snap (0.00s -> 0.18s)
+    this.playNoise({
+      duration: 0.048,
+      gain: 0.29,
+      attack: 0.002,
+      filterFreq: 5200,
+      endFilterFreq: 1650,
+      filterType: 'highpass',
+    });
+    this.playNoise({
+      duration: 0.14,
+      gain: 0.24,
+      attack: 0.002,
+      delay: 0.008,
+      filterFreq: 3600,
+      peakFilterFreq: 6400,
+      endFilterFreq: 900,
+      filterType: 'bandpass',
+      q: 1.5,
+    });
+    // Jagged stereo sky-bolt electric arc snaps
+    const arcs: readonly [number, number, number, number][] = [
+      [3280, 620, 0.0, -0.45],
+      [4420, 980, 0.032, 0.48],
+      [2560, 440, 0.072, -0.35],
+    ];
+    for (const [f1, f2, d, pan] of arcs) {
+      this.playTone({
+        freq: f1 * j,
+        endFreq: f2 * j,
+        duration: 0.062,
+        type: 'sawtooth',
+        gain: 0.135,
+        attack: 0.002,
+        delay: d,
+        pan,
+        filterFreq: 4200,
+        endFilterFreq: 680,
+        vibratoHz: 42,
+        vibratoDepth: 95,
+      });
+    }
+
+    // 2. Monumental Rolling Deep Thunder Rumble (colossal sub-drop + stereo echoing cloud booms!)
+    this.playTone({
+      freq: 148 * j,
+      endFreq: 24 * j,
+      duration: 0.78,
+      type: 'sine',
+      gain: 0.32,
+      attack: 0.004,
+      delay: 0.015,
+    });
+    this.playTone({
+      freq: 108 * j,
+      endFreq: 32 * j,
+      duration: 0.65,
+      type: 'triangle',
+      gain: 0.18,
+      attack: 0.006,
+      delay: 0.02,
+      filterFreq: 260,
+    });
+    // Rolling stereo thunder waves echoing across Olympus!
+    const thunderWaves: readonly [number, number, number, number, number][] = [
+      [0.03, 0.68, 0.26, 620, 0.0],
+      [0.19, 0.74, 0.21, 440, -0.52],
+      [0.37, 0.76, 0.18, 360, 0.52],
+      [0.58, 0.62, 0.13, 280, -0.28],
+    ];
+    for (const [d, dur, g, cutoff, pan] of thunderWaves) {
+      this.playNoise({
+        duration: dur,
+        gain: g,
+        attack: 0.025,
+        delay: d,
+        pan,
+        filterFreq: cutoff,
+        peakFilterFreq: cutoff * 1.45,
+        endFilterFreq: 75,
+        filterType: 'lowpass',
+        q: 1.4,
+      });
+    }
+
+    // 3. Shimmering Golden Celestial Chime (radiant E-Major / G-Major Olympian harp-chime bloom!)
+    const divineChimes: readonly [number, number, number, number][] = [
+      [659.25, 0.12, 0.52, -0.34],  // E5
+      [987.77, 0.165, 0.5, 0.34],   // B5
+      [1318.51, 0.215, 0.52, -0.22], // E6
+      [1661.22, 0.268, 0.48, 0.26],  // G#6 radiant golden major third
+      [1975.53, 0.325, 0.46, -0.14], // B6
+      [2637.02, 0.388, 0.44, 0.0],   // E7 celestial halo crown!
+    ];
+    for (const [f, d, dur, pan] of divineChimes) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 1.003,
+        duration: dur,
+        type: 'sine',
+        gain: 0.072,
+        attack: 0.005,
+        delay: d,
+        pan,
+        vibratoHz: 6.4,
+        vibratoDepth: 4.5,
+      });
+      this.playTone({
+        freq: f * j,
+        duration: dur * 0.68,
+        type: 'triangle',
+        gain: 0.032,
+        attack: 0.004,
+        delay: d,
+        pan: -pan * 0.7,
+        filterFreq: 3800,
+      });
+    }
+  }
+
+  /** VC Whale [4] Hostile Buyout: Brisk cash-register Ka-Ching! + fluttering fanned hundred-dollar bills + triumphant golden chord! */
+  buyoutCash(): void {
+    if (!this.canTrigger('buyoutCash', 180)) return;
+    this.duckBgm(0.32, 0.78, 0.5);
+    const j = this.jitter(0.018);
+
+    // 1. Brisk Cash-Register "Ka-Ching!"
+    this.playCashRegister(0, 1.12);
+
+    // 2. Fluttering cascade of fanned crisp hundred-dollar bills! (6 rapid stereo paper-riffle snaps)
+    const billFlaps: readonly [number, number, number][] = [
+      [0.115, 2400, -0.46],
+      [0.162, 2750, -0.26],
+      [0.208, 3050, -0.06],
+      [0.252, 2850, 0.14],
+      [0.296, 3250, 0.34],
+      [0.342, 3550, 0.5],
+    ];
+    for (const [d, cutoff, pan] of billFlaps) {
+      this.playNoise({
+        duration: 0.044,
+        gain: 0.145,
+        attack: 0.004,
+        delay: d,
+        pan,
+        filterFreq: cutoff * j,
+        peakFilterFreq: cutoff * 1.45 * j,
+        endFilterFreq: 960,
+        filterType: 'bandpass',
+        q: 2.1,
+      });
+      this.playTone({
+        freq: 360 * j,
+        endFreq: 195 * j,
+        duration: 0.022,
+        type: 'triangle',
+        gain: 0.045,
+        attack: 0.002,
+        delay: d,
+        pan,
+      });
+    }
+
+    // 3. Triumphant Golden Billionaire Chord (lush brass + shimmering major-9th golden chime!)
+    const chordDelay = 0.24;
+    const goldenBrass: readonly [number, number, number][] = [
+      [261.63, 0.105, 0.0],   // C4 rich tonic anchor
+      [329.63, 0.088, -0.32], // E4
+      [392.0, 0.09, 0.32],    // G4
+      [493.88, 0.072, -0.2],  // B4 plush major-7th wealth
+      [587.33, 0.082, 0.2],   // D5 golden major-9th brilliance
+    ];
+    for (const [f, g, pan] of goldenBrass) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 1.003,
+        duration: 0.56,
+        type: 'sawtooth',
+        gain: g,
+        attack: 0.016,
+        hold: 0.18,
+        delay: chordDelay,
+        detune: pan >= 0 ? 5 : -5,
+        pan,
+        filterFreq: 760,
+        peakFilterFreq: 3150,
+        endFilterFreq: 1180,
+        q: 1.4,
+      });
+      this.playTone({
+        freq: f * j,
+        duration: 0.52,
+        type: 'triangle',
+        gain: g * 0.65,
+        attack: 0.012,
+        delay: chordDelay,
+        pan: -pan * 0.6,
+      });
+    }
+    // Diamond-trimmed golden sparkle arpeggio on top of the chord
+    const goldSparkles: readonly [number, number, number][] = [
+      [1046.5, 0.26, -0.38],  // C6
+      [1318.51, 0.315, 0.38], // E6
+      [1567.98, 0.37, -0.26], // G6
+      [2093.0, 0.425, 0.26],  // C7
+      [2349.32, 0.48, 0.0],   // D7
+    ];
+    for (const [f, d, pan] of goldSparkles) {
+      this.playTone({
+        freq: f * j,
+        duration: 0.26,
+        type: 'sine',
+        gain: 0.056,
+        attack: 0.003,
+        delay: d,
+        pan,
+        vibratoHz: 7.2,
+        vibratoDepth: 4.5,
+      });
+    }
+  }
+
+  /** Day 9 Boss Loaded Dice: Tactile rattling wooden/ivory dice shake + double casino-table bounce clatter + cheeky jazz brass hit! */
+  dealerDice(): void {
+    if (!this.canTrigger('dealerDice', 160)) return;
+    this.duckBgm(0.38, 0.58, 0.45);
+    const j = this.jitter(0.03);
+
+    // 1. Tactile rattling wooden/ivory dice shake in leather cup (5 brisk hollow clicks!)
+    const shakeClicks: readonly [number, number, number][] = [
+      [0.0, 2180, -0.34],
+      [0.034, 2640, 0.28],
+      [0.066, 1980, -0.22],
+      [0.098, 2890, 0.32],
+      [0.132, 2360, -0.16],
+    ];
+    for (const [d, f, pan] of shakeClicks) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * 0.62 * j,
+        duration: 0.018,
+        type: 'triangle',
+        gain: 0.115,
+        attack: 0.002,
+        delay: d,
+        pan,
+        filterFreq: f * 1.1,
+        filterType: 'bandpass',
+        q: 3.4,
+      });
+      this.playNoise({
+        duration: 0.014,
+        gain: 0.12,
+        attack: 0.002,
+        delay: d,
+        pan,
+        filterFreq: f * 1.45,
+        endFilterFreq: f * 0.7,
+        filterType: 'bandpass',
+        q: 2.8,
+      });
+    }
+
+    // 2. Double casino-table bounce clatter (green-felt mahogany table thump + crisp ivory bounce clicks!)
+    const bounces: readonly { delay: number; gain: number; pitch: number; pan: number }[] = [
+      { delay: 0.178, gain: 1.0, pitch: 1.0, pan: -0.2 },
+      { delay: 0.264, gain: 0.78, pitch: 1.12, pan: 0.24 },
+      { delay: 0.326, gain: 0.48, pitch: 1.24, pan: 0.12 }, // tiny final loaded-die settle!
+    ];
+    for (const b of bounces) {
+      // Mahogany felt-table warm body thud
+      this.playTone({
+        freq: 210 * b.pitch * j,
+        endFreq: 78 * j,
+        duration: 0.048,
+        type: 'sine',
+        gain: 0.155 * b.gain,
+        attack: 0.002,
+        delay: b.delay,
+        pan: b.pan,
+      });
+      // Pair of ivory dice clacking together on impact
+      this.playTone({
+        freq: 2740 * b.pitch * j,
+        endFreq: 1840 * b.pitch * j,
+        duration: 0.022,
+        type: 'triangle',
+        gain: 0.13 * b.gain,
+        attack: 0.002,
+        delay: b.delay,
+        pan: b.pan,
+        filterFreq: 2600,
+        filterType: 'bandpass',
+        q: 3.6,
+      });
+      this.playNoise({
+        duration: 0.02,
+        gain: 0.14 * b.gain,
+        attack: 0.002,
+        delay: b.delay + 0.005,
+        pan: -b.pan * 0.5,
+        filterFreq: 3900 * b.pitch,
+        endFilterFreq: 1500,
+        filterType: 'bandpass',
+        q: 2.5,
+      });
+    }
+
+    // 3. Cheeky Vegas Jazz Brass Hit! ("ba-DWAH!" sassy A7#9 muted big-band sting!)
+    const pickupDelay = 0.355;
+    const stabDelay = 0.425;
+    // Quick sassy jazz pickup blip (A4)
+    this.playTone({
+      freq: 440.0 * j,
+      endFreq: 466.16 * j,
+      duration: 0.058,
+      type: 'sawtooth',
+      gain: 0.095,
+      attack: 0.004,
+      delay: pickupDelay,
+      filterFreq: 950,
+      peakFilterFreq: 2550,
+      endFilterFreq: 1100,
+    });
+    // Punchy sassy Vegas A7#9 brass section stab with cheeky swagger droop!
+    const jazzStab: readonly [number, number, number][] = [
+      [220.0, 0.115, 0.0],    // A3 root
+      [277.18, 0.095, -0.34], // C#4 major third
+      [392.0, 0.092, 0.34],   // G4 dominant seventh
+      [523.25, 0.1, -0.18],   // C5 spicy #9 jazz bite!
+      [659.25, 0.088, 0.22],  // E5 brass top sheen
+    ];
+    for (const [f, g, pan] of jazzStab) {
+      this.playTone({
+        freq: f * 0.985 * j,
+        endFreq: f * 0.972 * j,
+        glideDelay: 0.09,
+        duration: 0.24,
+        type: 'sawtooth',
+        gain: g,
+        attack: 0.006,
+        hold: 0.08,
+        delay: stabDelay,
+        detune: pan >= 0 ? 5 : -5,
+        pan,
+        filterFreq: 640,
+        peakFilterFreq: 3250,
+        endFilterFreq: 860,
+        q: 2.0,
+      });
+    }
   }
 }
 

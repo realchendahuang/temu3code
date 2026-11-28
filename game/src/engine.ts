@@ -101,7 +101,7 @@ const VALID_ACHIEVEMENT_IDS = new Set<AchievementId>(ACHIEVEMENTS.map((a) => a.i
 const VALID_HERO_IDS = new Set<HeroId>(HERO_ORDER);
 const VALID_RELIC_IDS = new Set<RelicId>(RELICS.map((r) => r.id));
 const VALID_MUTATOR_IDS = new Set<FunMutatorId>(FUN_MUTATORS.map((m) => m.id));
-const ACT_II_STAGES = new Set<StageId>(['court', 'yacht', 'moon', 'meta']);
+const ACT_II_STAGES = new Set<StageId>(['court', 'yacht', 'moon', 'meta', 'casino', 'olympus']);
 const ELITE_AFFIXES: readonly EliteAffix[] = ['swift', 'armored', 'vampiric'];
 
 export function loadUnlockedAchievements(): AchievementId[] {
@@ -419,6 +419,10 @@ export function getTotalEarnedStars(): number {
   return total;
 }
 
+export function getApexStars(): number {
+  return Math.min(6, Math.max(0, getTotalEarnedStars() - 24));
+}
+
 export function getSpentStars(state?: StarUpgradeState): number {
   const s = state ?? loadStarUpgrades();
   let spent = 0;
@@ -631,6 +635,8 @@ export function resetAllLocalProgress(): void {
       'temu3_kingdom_best_yacht_v1',
       'temu3_kingdom_best_moon_v1',
       'temu3_kingdom_best_meta_v1',
+      'temu3_kingdom_best_casino_v1',
+      'temu3_kingdom_best_olympus_v1',
       STAR_UPGRADE_STORAGE_KEY,
       RELIC_STORAGE_KEY,
       ACHIEVEMENTS_STORAGE_KEY,
@@ -680,6 +686,7 @@ export class GameEngine {
   public victoryShown = false;
   public gameOver = false;
   public paused = false;
+  public autoWave = false;
   public speedMultiplier: 1 | 2 | 3 = 1;
 
   public time = 0;
@@ -744,6 +751,9 @@ export class GameEngine {
   private lastInternAuraFloatAt = -99;
   private deleteCastTimes = new WeakMap<FallingDeleteKey, number>();
   private aiBotChainProjs = new WeakSet<Projectile>();
+  private whaleHeroProjs = new WeakSet<Projectile>();
+  private autoWaveDelay = 0;
+  private slotJackpotIndex = 0;
   private lastBgmIntensity: -1 | 0 | 1 | 2 = -1;
   private eliteSpawnCounter = 0;
   private runCashEarned = 0;
@@ -866,6 +876,32 @@ export class GameEngine {
         radius: 220,
       };
     }
+    if (this.stageId === 'casino') {
+      return {
+        kind: 'slot',
+        x: 565,
+        y: 355,
+        cost: 40,
+        cd: 0,
+        maxCd: 22,
+        activeTimer: 0,
+        maxActive: 5.0,
+        radius: 230,
+      };
+    }
+    if (this.stageId === 'olympus') {
+      return {
+        kind: 'zeus',
+        x: 565,
+        y: 355,
+        cost: 60,
+        cd: 0,
+        maxCd: 26,
+        activeTimer: 0,
+        maxActive: 3.5,
+        radius: 240,
+      };
+    }
     return null;
   }
 
@@ -949,6 +985,23 @@ export class GameEngine {
     this.callbacks.onHudDirty();
   }
 
+  public setAutoWave(on: boolean): void {
+    this.autoWave = Boolean(on);
+    if (!this.autoWave) {
+      this.autoWaveDelay = 0;
+    } else if (
+      !this.waveActive &&
+      this.waveIndex > 0 &&
+      !this.gameOver &&
+      !this.paused &&
+      this.pendingPolicies === null &&
+      this.canCallNextWave()
+    ) {
+      this.autoWaveDelay = this.autoWaveDelay > 0 ? Math.min(this.autoWaveDelay, 1.4) : 1.4;
+    }
+    this.callbacks.onHudDirty();
+  }
+
   public setBossRushMode(on: boolean): void {
     this.bossRushMode = Boolean(on);
     if (this.bossRushMode && this.activeDaily) {
@@ -992,9 +1045,13 @@ export class GameEngine {
     const diffDelta = DIFFICULTY_CONFIG[this.difficulty].startGold - INITIAL_GOLD;
     const cashLv = this.starUpgrades.seed_cash;
     const cashBonus = cashLv === 2 ? 65 : cashLv === 1 ? 30 : 0;
+    const apexGoldBonus = getApexStars() * 15;
     const ironBonus = this.ironMode ? IRON_START_GOLD_BONUS : 0;
     const relicBonus = this.relicId === 'black_card' ? 95 : 0;
-    const rawStart = Math.max(100, baseGold + diffDelta + cashBonus + ironBonus + relicBonus);
+    const rawStart = Math.max(
+      100,
+      baseGold + diffDelta + cashBonus + apexGoldBonus + ironBonus + relicBonus
+    );
     return this.funMutators.has('double_gold') ? rawStart * 2 : rawStart;
   }
 
@@ -1002,12 +1059,19 @@ export class GameEngine {
     return this.relicId === 'black_card' ? 0.9 : 0.72;
   }
 
+  private getApexDamageMult(): number {
+    return 1 + getApexStars() * 0.03;
+  }
+
   private getHeroDamageMult(): number {
-    return this.relicId === 'golden_mic' || this.relicId === 'glass_cannon' ? 1.25 : 1;
+    return (
+      (this.relicId === 'golden_mic' || this.relicId === 'glass_cannon' ? 1.25 : 1) *
+      this.getApexDamageMult()
+    );
   }
 
   private getTowerDamageMult(): number {
-    return this.relicId === 'glass_cannon' ? 1.25 : 1;
+    return (this.relicId === 'glass_cannon' ? 1.25 : 1) * this.getApexDamageMult();
   }
 
   private getTowerCdMult(): number {
@@ -1247,6 +1311,15 @@ export class GameEngine {
     const extSfx = sfx as unknown as { policyPick?: () => void };
     if (extSfx.policyPick) extSfx.policyPick();
     else sfx.vipSuccess();
+    if (
+      this.autoWave &&
+      !this.waveActive &&
+      this.waveIndex > 0 &&
+      !this.gameOver &&
+      this.canCallNextWave()
+    ) {
+      this.autoWaveDelay = 1.4;
+    }
     this.callbacks.onHudDirty();
     return true;
   }
@@ -1409,6 +1482,9 @@ export class GameEngine {
     }
     this.deleteCastTimes = new WeakMap<FallingDeleteKey, number>();
     this.aiBotChainProjs = new WeakSet<Projectile>();
+    this.whaleHeroProjs = new WeakSet<Projectile>();
+    this.autoWaveDelay = 0;
+    this.slotJackpotIndex = 0;
     this.heroChaseVipId = null;
     this.heroIgnoreVipTimer = 0;
     this.lastBgmIntensity = -1;
@@ -1579,12 +1655,29 @@ export class GameEngine {
     if (sevenDayCleared) {
       this.unlockAchievement('seven_day_emperor');
     }
-    const eightDayCleared = STAGE_ORDER.every((id) => {
+    const eightDayIds: StageId[] = [
+      'meadow',
+      'bridge',
+      'furnace',
+      'studio',
+      'court',
+      'yacht',
+      'moon',
+      'meta',
+    ];
+    const eightDayCleared = eightDayIds.every((id) => {
       const rec = loadStageBestRecord(id);
       return rec !== null && rec.wave >= 10 && rec.stars >= 1;
     });
     if (eightDayCleared) {
       this.unlockAchievement('eight_day_god');
+    }
+    const tenDayCleared = STAGE_ORDER.every((id) => {
+      const rec = loadStageBestRecord(id);
+      return rec !== null && rec.wave >= 10 && rec.stars >= 1;
+    });
+    if (tenDayCleared) {
+      this.unlockAchievement('ten_day_legend');
     }
   }
 
@@ -1788,6 +1881,7 @@ export class GameEngine {
     this.waveIndex = def.waveNumber;
     this.waveActive = true;
     this.betweenWaveTimer = 0;
+    this.autoWaveDelay = 0;
     this.spawnQueue = def.events.map((e) => ({ ...e }));
     this.spawnTimer = 0;
 
@@ -1859,7 +1953,11 @@ export class GameEngine {
                   ? 'toast.bossIncomingOrbital'
                   : def.events.some((ev) => ev.entityType === 'algo')
                     ? 'toast.bossIncomingAlgo'
-                    : 'toast.bossIncoming';
+                    : def.events.some((ev) => ev.entityType === 'dealer')
+                      ? 'toast.bossIncomingDealer'
+                      : def.events.some((ev) => ev.entityType === 'titan')
+                        ? 'toast.bossIncomingTitan'
+                        : 'toast.bossIncoming';
       this.callbacks.onToast(t(this.lang, bossToastKey), 'warn');
     } else {
       this.callbacks.onToast(
@@ -1891,6 +1989,9 @@ export class GameEngine {
     this.victoryShown = false;
     this.paused = false;
     this.betweenWaveTimer = 8;
+    if (this.autoWave) {
+      this.autoWaveDelay = 1.4;
+    }
     this.callbacks.onToast(t(this.lang, 'toast.endlessStart'), 'purple');
     this.syncBgmIntensity();
     this.callbacks.onHudDirty();
@@ -1925,7 +2026,8 @@ export class GameEngine {
     const ndaMult = this.hasPolicy('nda_blanket') ? 1.12 : 1;
     const ocMult = tw.overclocked ? 1.1 : 1;
     const beaconMult = tw.type === 'beacon' ? 1 : (tw.beaconRangeMult ?? 1);
-    return stat.range * ndaMult * ocMult * beaconMult;
+    const diceRangeMult = (tw.diceDebuffTimer ?? 0) > 0 ? 0.65 : 1;
+    return stat.range * ndaMult * ocMult * beaconMult * diceRangeMult;
   }
 
   private refreshBeaconAuras(): void {
@@ -2000,6 +2102,8 @@ export class GameEngine {
       beaconSpeedMult: 1,
       beaconRangeMult: 1,
       beaconCritBonus: 0,
+      slotFeverTimer: 0,
+      diceDebuffTimer: 0,
     };
     this.towers.push(tower);
     this.builtBaseTypes.add(type);
@@ -2693,6 +2797,91 @@ export class GameEngine {
       return true;
     }
 
+    if (this.heroId === 'vc_whale') {
+      this.hero.apologyAuraTimer = 3.2;
+      this.leakAlarm = Math.max(0, this.leakAlarm - 24);
+      this.screenShake = Math.max(this.screenShake, 8);
+
+      const buyoutTargets = this.enemies
+        .filter((e) => !e.isBoss && e.hp > 0)
+        .sort((a, b) => a.hp - b.hp || b.dist - a.dist)
+        .slice(0, 2);
+
+      for (const target of buyoutTargets) {
+        if (!this.enemies.includes(target)) continue;
+        if (target.camouflaged) {
+          this.revealStealthEnemy(target);
+        }
+        const tx = target.x;
+        const ty = target.y;
+        this.damageEnemy(target, target.hp + 99999, 'true');
+        this.addEarnedGold(35);
+        this.spawnFlyingCoins(tx, ty - 18, 35, 4);
+        this.addFloatText(tx, ty - 42, t(this.lang, 'float.buyoutCash'), '#fde047', 1.24);
+        this.spawnBurst(tx, ty - 14, '#fde047', 16, 125);
+        this.pushComedyEffect({
+          kind: 'buyoutRain',
+          x: tx,
+          y: ty - 16,
+          radius: 74,
+          life: 1.15,
+          maxLife: 1.15,
+        });
+      }
+
+      for (const e of this.enemies) {
+        if (Math.hypot(e.x - this.hero.x, e.y - this.hero.y) <= 220) {
+          if (e.camouflaged) {
+            this.revealStealthEnemy(e);
+          }
+          e.stunTimer = Math.max(e.stunTimer, 2.8);
+        }
+      }
+
+      if (this.leakPuddles.length > 0) {
+        const keptPuddles: LeakPuddle[] = [];
+        for (const p of this.leakPuddles) {
+          if (Math.hypot(p.x - this.hero.x, p.y - this.hero.y) <= 220) {
+            this.spawnBurst(p.x, p.y, '#fde047', 8, 80);
+          } else {
+            keptPuddles.push(p);
+          }
+        }
+        this.leakPuddles = keptPuddles;
+      }
+
+      this.pushComedyEffect({
+        kind: 'buyoutRain',
+        x: this.hero.x,
+        y: this.hero.y - 16,
+        radius: 220,
+        life: 1.45,
+        maxLife: 1.45,
+      });
+      this.pushParticle({
+        x: this.hero.x,
+        y: this.hero.y - 14,
+        vx: 0,
+        vy: 0,
+        size: 220,
+        color: '#facc15',
+        life: 0.55,
+        maxLife: 0.55,
+        ring: true,
+      });
+      this.spawnBurst(this.hero.x, this.hero.y - 16, '#fde047', 26, 155);
+      const extWhaleSfx = sfx as unknown as {
+        buyoutCash?: () => void;
+        playVoice?: (s: string) => void;
+      };
+      if (extWhaleSfx.buyoutCash) extWhaleSfx.buyoutCash();
+      else sfx.vipSuccess();
+      extWhaleSfx.playVoice?.('vc_whale');
+      this.callbacks.onToast(t(this.lang, 'toast.buyout'), 'good');
+      this.callbacks.onHudDirty();
+      return true;
+    }
+
     this.hero.apologyAuraTimer = 3.6;
 
     const casts = this.hero.apologyCasts;
@@ -3124,6 +3313,143 @@ export class GameEngine {
       else if (extKsSfx.reboot) extKsSfx.reboot();
       else sfx.apology();
       this.callbacks.onToast(t(this.lang, 'gadget.killswitch.toast'), 'good');
+    } else if (g.kind === 'slot') {
+      // 'slot' (Day 9 Vegas IPO 7-7-7 Jackpot Slot Machine)
+      this.screenShake = Math.max(this.screenShake, 9);
+      const roll = this.slotJackpotIndex % 3;
+      this.slotJackpotIndex++;
+      this.pushComedyEffect({
+        kind: 'slotJackpot',
+        x: g.x,
+        y: g.y,
+        radius: g.radius,
+        life: 1.5,
+        maxLife: 1.5,
+      });
+      this.pushParticle({
+        x: g.x,
+        y: g.y,
+        vx: 0,
+        vy: 0,
+        size: g.radius,
+        color: '#facc15',
+        life: 0.56,
+        maxLife: 0.56,
+        ring: true,
+      });
+      this.spawnBurst(g.x, g.y, '#fde047', 28, 165);
+      const extSlotSfx = sfx as unknown as { slotJackpot?: () => void };
+      if (extSlotSfx.slotJackpot) extSlotSfx.slotJackpot();
+      else sfx.vipSuccess();
+
+      if (roll === 0) {
+        // 7-7-7 Cash Jackpot (+$115 cash + VIPs on map +$40 each)
+        this.addEarnedGold(115);
+        this.spawnFlyingCoins(g.x, g.y - 20, 115, 6);
+        for (const v of this.vips) {
+          if (!v.fleeing) {
+            this.addEarnedGold(40);
+            this.spawnFlyingCoins(v.x, v.y - 18, 40, 3);
+            this.addFloatText(v.x, v.y - 36, '+$40', '#fde047', 1.18);
+            this.spawnBurst(v.x, v.y - 14, '#fde047', 10, 85);
+          }
+        }
+        this.addFloatText(g.x, g.y - 68, t(this.lang, 'float.slotCash'), '#fde047', 1.32);
+        this.callbacks.onToast(t(this.lang, 'gadget.slot.toastCash'), 'good');
+      } else if (roll === 1) {
+        // Mega Stun Bell (stuns all ground & flying in 240px for 3.8s, reveals stealth, 110 true dmg)
+        for (const e of [...this.enemies]) {
+          if (Math.hypot(e.x - g.x, e.y - g.y) <= 240 + e.radius * 0.4) {
+            if (e.camouflaged) {
+              this.revealStealthEnemy(e);
+            }
+            e.stunTimer = Math.max(e.stunTimer, 3.8);
+            this.damageEnemy(e, 110, 'true');
+          }
+        }
+        this.spawnBurst(g.x, g.y, '#38bdf8', 18, 145);
+        this.addFloatText(g.x, g.y - 68, t(this.lang, 'float.slotStun'), '#38bdf8', 1.32);
+        this.callbacks.onToast(t(this.lang, 'gadget.slot.toastStun'), 'good');
+      } else {
+        // Overclock Fever (slotFeverTimer = 7.5 on ALL towers on map for * 0.71 cooldown = +40% atk speed!)
+        for (const tw of this.towers) {
+          tw.slotFeverTimer = Math.max(tw.slotFeverTimer ?? 0, 7.5);
+          this.spawnBurst(tw.x, tw.y - 20, '#fde047', 8, 80);
+        }
+        this.addFloatText(g.x, g.y - 68, t(this.lang, 'float.slotFever'), '#fbbf24', 1.32);
+        this.callbacks.onToast(t(this.lang, 'gadget.slot.toastFever'), 'good');
+      }
+    } else if (g.kind === 'zeus') {
+      // 'zeus' (Day 10 Cloud Olympus Celestial Zeus Cloud Strike)
+      this.screenShake = Math.max(this.screenShake, 13);
+      this.leakAlarm = Math.max(0, this.leakAlarm - 18);
+      const extZeusSfx = sfx as unknown as { zeusThunder?: () => void };
+      if (extZeusSfx.zeusThunder) extZeusSfx.zeusThunder();
+      else sfx.deleteSlam();
+
+      const targets = this.enemies
+        .filter((e) => e.hp > 0)
+        .sort((a, b) => b.hp - a.hp || b.dist - a.dist)
+        .slice(0, 5);
+
+      for (const target of targets) {
+        if (!this.enemies.includes(target)) continue;
+        if (target.camouflaged) {
+          this.revealStealthEnemy(target);
+        }
+        const tx = target.x;
+        const ty = target.y - (target.isFlying ? 28 : 12);
+        this.pushComedyEffect({
+          kind: 'zeusBolt',
+          x: tx,
+          y: ty,
+          radius: 58,
+          life: 0.95,
+          maxLife: 0.95,
+        });
+        this.spawnBurst(tx, ty, '#38bdf8', 14, 130);
+        this.spawnBurst(tx, ty, '#fde047', 10, 110);
+        target.stunTimer = Math.max(target.stunTimer, 2.2);
+        this.damageEnemy(target, 240, 'true');
+      }
+
+      if (targets.length === 0) {
+        this.pushComedyEffect({
+          kind: 'zeusBolt',
+          x: g.x,
+          y: g.y,
+          radius: 90,
+          life: 0.95,
+          maxLife: 0.95,
+        });
+      }
+
+      for (const v of this.vips) {
+        if (!v.fleeing && !v.zeusBlessed) {
+          v.zeusBlessed = true;
+          this.addEarnedGold(40);
+          this.spawnFlyingCoins(v.x, v.y - 18, 40, 4);
+          this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.zeusVip'), '#fde047', 1.24);
+          this.spawnBurst(v.x, v.y - 14, '#fde047', 12, 90);
+          this.spawnBurst(v.x, v.y - 14, '#38bdf8', 8, 80);
+        }
+      }
+
+      this.pushParticle({
+        x: g.x,
+        y: g.y,
+        vx: 0,
+        vy: 0,
+        size: g.radius,
+        color: '#38bdf8',
+        life: 0.58,
+        maxLife: 0.58,
+        ring: true,
+      });
+      this.spawnBurst(g.x, g.y, '#fde047', 24, 155);
+      this.spawnBurst(g.x, g.y, '#38bdf8', 22, 165);
+      this.addFloatText(g.x, g.y - 68, t(this.lang, 'gadget.zeus.active'), '#38bdf8', 1.28);
+      this.callbacks.onToast(t(this.lang, 'gadget.zeus.toast'), 'good');
     }
 
     this.callbacks.onHudDirty();
@@ -3300,7 +3626,11 @@ export class GameEngine {
                     ? 4.6
                     : kind === 'algo'
                       ? 4.4
-                      : 4.5,
+                      : kind === 'dealer'
+                        ? 4.2
+                        : kind === 'titan'
+                          ? 4.4
+                          : 4.5,
       spotlightDebuffTimer: 0,
       clipTimer: kind === 'troll' ? 3.8 : undefined,
       healAuraTimer: kind === 'lawyer' ? 3.6 : undefined,
@@ -3335,7 +3665,9 @@ export class GameEngine {
         kind === 'judge' ||
         kind === 'shark' ||
         kind === 'orbital' ||
-        kind === 'algo'
+        kind === 'algo' ||
+        kind === 'dealer' ||
+        kind === 'titan'
       ) {
         (sfx as unknown as { playVoice?: (s: string) => void }).playVoice?.(kind);
       }
@@ -3375,6 +3707,7 @@ export class GameEngine {
       thrusterToasted: false,
       beaconBoostedIds: [],
       killswitchToasted: false,
+      zeusBlessed: false,
       fleeing: false,
       fleeTimer: 0,
       walkPhase: Math.random() * 6,
@@ -3835,7 +4168,9 @@ export class GameEngine {
           (this.hasPolicy('tiny_grey_tos') ? 20 : 0) +
           this.getVipPayoutUpgradeBonus() +
           (this.relicId === 'kevlar_suit' ? 25 : 0);
-        const basePay = (doubled ? VIP_ESCORT_PAYOUT : VIP_PAYOUT) + policyBonus;
+        const escortPay =
+          this.heroId === 'vc_whale' ? Math.round(VIP_PAYOUT * 2.5) : VIP_ESCORT_PAYOUT;
+        const basePay = (doubled ? escortPay : VIP_PAYOUT) + policyBonus;
         const headlineMult = this.activeHeadline?.id === 'vip_bonus' ? 1.5 : 1;
         const dailyVipMult = this.activeDaily?.mutator === 'double_vip' ? 2 : 1;
         const pay = Math.round(basePay * headlineMult * dailyVipMult);
@@ -4062,7 +4397,9 @@ export class GameEngine {
               ? 'intern'
               : h.heroId === 'ai_bot'
                 ? 'ai_bot'
-                : 'theo_vip';
+                : h.heroId === 'vc_whale'
+                  ? 'vc_whale'
+                  : 'theo_vip';
         (sfx as unknown as { playVoice?: (s: string) => void }).playVoice?.(vipVoice);
       }
       this.heroRegenIdle += dt;
@@ -4074,9 +4411,10 @@ export class GameEngine {
       }
     } else {
       h.escortingVipId = null;
-      if (h.heroId === 'pr_queen' || h.heroId === 'ai_bot') {
-        // Ranged anti-air & ground hero ('pr_queen' Spin Memo or 'ai_bot' Plasma Bolt — never hurts VIPs!)
+      if (h.heroId === 'pr_queen' || h.heroId === 'ai_bot' || h.heroId === 'vc_whale') {
+        // Ranged anti-air & ground hero ('pr_queen' Spin Memo, 'ai_bot' Plasma Bolt, or 'vc_whale' Money Stack — never hurts VIPs!)
         const isAiBot = h.heroId === 'ai_bot';
+        const isWhale = h.heroId === 'vc_whale';
         let target: Enemy | null = null;
         for (const e of this.enemies) {
           if (e.camouflaged) continue;
@@ -4098,6 +4436,10 @@ export class GameEngine {
             h.attackTimer = cfg.attackCooldown;
             h.lungeTimer = 0.2;
             const tgtYOff = target.isFlying ? 32 : 14;
+            const whaleGoldMult = isWhale
+              ? 1 + Math.min(0.4, Math.floor(this.gold / 25) * 0.01)
+              : 1;
+            const shotDmg = isWhale ? Math.max(1, Math.round(h.damage * whaleGoldMult)) : h.damage;
             const mainProj: Projectile = {
               id: this.nextId++,
               kind: 'magic',
@@ -4109,13 +4451,13 @@ export class GameEngine {
               targetY: target.y - tgtYOff,
               targetEnemyId: target.id,
               progress: 0,
-              duration: isAiBot ? 0.2 : 0.24,
-              arcHeight: isAiBot ? 10 : 16,
-              damage: h.damage,
-              damageType: 'magic',
+              duration: isAiBot ? 0.2 : isWhale ? 0.22 : 0.24,
+              arcHeight: isAiBot ? 10 : isWhale ? 18 : 16,
+              damage: shotDmg,
+              damageType: isWhale ? 'physical' : 'magic',
               splashRadius: 0,
-              slowAmount: isAiBot ? undefined : 0.25,
-              slowDuration: isAiBot ? undefined : 1.8,
+              slowAmount: !isAiBot && !isWhale ? 0.25 : undefined,
+              slowDuration: !isAiBot && !isWhale ? 1.8 : undefined,
               hitsVip: false,
               invoiceChance: isAiBot ? 0.25 : undefined,
             };
@@ -4123,7 +4465,10 @@ export class GameEngine {
             if (isAiBot && h.level >= 5) {
               this.aiBotChainProjs.add(mainProj);
             }
-            if (!isAiBot && h.level >= 5) {
+            if (isWhale) {
+              this.whaleHeroProjs.add(mainProj);
+            }
+            if (!isAiBot && !isWhale && h.level >= 5) {
               // PR Queen Lv.5 Milestone: Spin Memo splits to hit 1 extra nearby enemy (65% dmg)!
               let splitTarget: Enemy | null = null;
               let bestSplitDist = 155;
@@ -4159,14 +4504,21 @@ export class GameEngine {
                 });
               }
             }
-            this.spawnBurst(h.x + h.facing * 14, h.y - 22, isAiBot ? '#38bdf8' : '#22d3ee', 5, 65);
-            sfx.magic();
+            this.spawnBurst(
+              h.x + h.facing * 14,
+              h.y - 22,
+              isWhale ? '#fde047' : isAiBot ? '#38bdf8' : '#22d3ee',
+              5,
+              65
+            );
+            if (isWhale) sfx.arrow();
+            else sfx.magic();
             if (!h.bubbleText && Math.random() < 0.24) {
               const list = getHeroBubbles(this.lang).rage;
               h.bubbleText = list[Math.floor(Math.random() * list.length)];
               h.bubbleTimer = 2.0;
               (sfx as unknown as { playVoice?: (s: string) => void }).playVoice?.(
-                isAiBot ? 'ai_bot' : 'pr_queen'
+                isAiBot ? 'ai_bot' : isWhale ? 'vc_whale' : 'pr_queen'
               );
             }
           }
@@ -4507,6 +4859,12 @@ export class GameEngine {
           }
           if (parentTw && (parentTw.beaconSpeedMult ?? 1) < 1) {
             guardRate /= parentTw.beaconSpeedMult ?? 1;
+          }
+          if (parentTw && (parentTw.slotFeverTimer ?? 0) > 0) {
+            guardRate /= 0.71;
+          }
+          if (parentTw && (parentTw.diceDebuffTimer ?? 0) > 0) {
+            guardRate *= 0.65;
           }
           if (internAuraActive) {
             const internCdMult = this.hero.level >= 5 ? 0.77 : 0.82;
@@ -5079,6 +5437,153 @@ export class GameEngine {
             }
             e.bubbleText = t(this.lang, 'bubble.algoScramble');
             e.bubbleTimer = 2.6;
+          } else if (e.kind === 'dealer') {
+            e.bossAuraTimer = 6.0;
+            let bestTower: Tower | null = null;
+            let bestDist = Infinity;
+            for (const tw of this.towers) {
+              if ((tw.diceDebuffTimer ?? 0) > 0) continue;
+              const d = Math.hypot(tw.x - e.x, tw.y - e.y);
+              if (d < bestDist) {
+                bestDist = d;
+                bestTower = tw;
+              }
+            }
+            if (!bestTower) {
+              for (const tw of this.towers) {
+                const d = Math.hypot(tw.x - e.x, tw.y - e.y);
+                if (d < bestDist) {
+                  bestDist = d;
+                  bestTower = tw;
+                }
+              }
+            }
+            if (bestTower) {
+              bestTower.diceDebuffTimer = Math.max(bestTower.diceDebuffTimer ?? 0, 4.0);
+              this.pushComedyEffect({
+                kind: 'dealerDice',
+                x: e.x,
+                y: e.y - 28,
+                toX: bestTower.x,
+                toY: bestTower.y - 22,
+                radius: 46,
+                life: 0.9,
+                maxLife: 0.9,
+              });
+              this.spawnBurst(bestTower.x, bestTower.y - 22, '#ef4444', 12, 85);
+              this.addFloatText(
+                bestTower.x,
+                bestTower.y - 44,
+                t(this.lang, 'float.dealerDice'),
+                '#f87171',
+                1.15
+              );
+            } else {
+              this.pushComedyEffect({
+                kind: 'dealerDice',
+                x: e.x,
+                y: e.y - 24,
+                radius: 110,
+                life: 0.85,
+                maxLife: 0.85,
+              });
+            }
+            (sfx as unknown as { dealerDice?: () => void }).dealerDice?.();
+            const moleOffsets = [
+              { back: 30, side: -16 },
+              { back: 52, side: 16 },
+            ];
+            for (const off of moleOffsets) {
+              const m = this.createEnemyInstance('stealth', e.lane);
+              m.dist = Math.max(10, e.dist - off.back);
+              m.laneOffset = off.side;
+              const pos = sampleStagePathAt(this.stageId, m.lane, m.dist, m.laneOffset);
+              m.x = pos.x;
+              m.y = pos.y;
+              summonedDuringTick.push(m);
+              this.spawnBurst(m.x, m.y - 12, '#f59e0b', 7, 70);
+            }
+            e.bubbleText = t(this.lang, 'bubble.dealerDice');
+            e.bubbleTimer = 2.6;
+          } else if (e.kind === 'titan') {
+            e.bossAuraTimer = 6.0;
+            this.screenShake = Math.max(this.screenShake, 9);
+            const extTitanSfx = sfx as unknown as { zeusThunder?: () => void };
+            if (extTitanSfx.zeusThunder) extTitanSfx.zeusThunder();
+            else sfx.alarmSiren();
+
+            let bestTower: Tower | null = null;
+            let bestDist = Infinity;
+            for (const tw of this.towers) {
+              if ((tw.frozenTimer ?? 0) > 0) continue;
+              const d = Math.hypot(tw.x - e.x, tw.y - e.y);
+              if (d < bestDist) {
+                bestDist = d;
+                bestTower = tw;
+              }
+            }
+            if (!bestTower) {
+              for (const tw of this.towers) {
+                const d = Math.hypot(tw.x - e.x, tw.y - e.y);
+                if (d < bestDist) {
+                  bestDist = d;
+                  bestTower = tw;
+                }
+              }
+            }
+            if (bestTower) {
+              bestTower.frozenTimer = Math.max(bestTower.frozenTimer ?? 0, 3.0);
+              this.pushComedyEffect({
+                kind: 'zeusBolt',
+                x: bestTower.x,
+                y: bestTower.y - 20,
+                radius: 54,
+                life: 0.95,
+                maxLife: 0.95,
+              });
+              this.spawnBurst(bestTower.x, bestTower.y - 22, '#38bdf8', 14, 95);
+              this.addFloatText(
+                bestTower.x,
+                bestTower.y - 44,
+                t(this.lang, 'float.orbitalFreeze'),
+                '#38bdf8',
+                1.15
+              );
+            } else {
+              this.pushComedyEffect({
+                kind: 'zeusBolt',
+                x: e.x,
+                y: e.y - 20,
+                radius: 110,
+                life: 0.9,
+                maxLife: 0.9,
+              });
+            }
+
+            for (const g of this.guards) {
+              if (g.alive && Math.hypot(g.x - e.x, g.y - e.y) <= 170) {
+                g.stunTimer = Math.max(g.stunTimer ?? 0, 1.8);
+                g.hitFlash = 1;
+              }
+            }
+
+            const divineSummons: Array<{ kind: EnemyKind; back: number; side: number }> = [
+              { kind: 'drone', back: 28, side: -16 },
+              { kind: 'drone', back: 48, side: 16 },
+              { kind: 'lawyer', back: 66, side: 0 },
+            ];
+            for (const spec of divineSummons) {
+              const m = this.createEnemyInstance(spec.kind, e.lane);
+              m.dist = Math.max(10, e.dist - spec.back);
+              m.laneOffset = spec.side;
+              const pos = sampleStagePathAt(this.stageId, m.lane, m.dist, m.laneOffset);
+              m.x = pos.x;
+              m.y = pos.y;
+              summonedDuringTick.push(m);
+              this.spawnBurst(m.x, m.y - (m.isFlying ? 24 : 12), '#38bdf8', 8, 75);
+            }
+            e.bubbleText = t(this.lang, 'bubble.titanPhase2');
+            e.bubbleTimer = 2.6;
           } else {
             e.bossAuraTimer = 6.0;
             this.pushParticle({
@@ -5448,6 +5953,12 @@ export class GameEngine {
 
     for (const tw of this.towers) {
       if (tw.recoil > 0) tw.recoil = Math.max(0, tw.recoil - dt * 5);
+      if (tw.slotFeverTimer && tw.slotFeverTimer > 0) {
+        tw.slotFeverTimer = Math.max(0, tw.slotFeverTimer - dt);
+      }
+      if (tw.diceDebuffTimer && tw.diceDebuffTimer > 0) {
+        tw.diceDebuffTimer = Math.max(0, tw.diceDebuffTimer - dt);
+      }
       if (tw.jamTimer && tw.jamTimer > 0) {
         tw.jamTimer = Math.max(0, tw.jamTimer - dt);
         continue;
@@ -5463,6 +5974,8 @@ export class GameEngine {
         internAuraActive && Math.hypot(this.hero.x - tw.x, this.hero.y - tw.y) <= internAuraRadius
           ? 1 / internCdMult
           : 1;
+      const slotFeverRate = (tw.slotFeverTimer ?? 0) > 0 ? 1 / 0.71 : 1;
+      const diceRate = (tw.diceDebuffTimer ?? 0) > 0 ? 0.65 : 1;
       const stat = getTowerStat(tw.type, tw.level, tw.branch);
       const effectiveRange = this.getEffectiveTowerRange(tw);
       const ocDmgMult = tw.overclocked ? 1.35 : 1;
@@ -5491,7 +6004,8 @@ export class GameEngine {
           }
         }
         if (tw.level === 3 && tw.branch === 'a') {
-          const pulseRate = policyRate * internRate * (tw.overclocked ? 1 / 0.85 : 1);
+          const pulseRate =
+            policyRate * internRate * (tw.overclocked ? 1 / 0.85 : 1) * slotFeverRate * diceRate;
           tw.auraPulseTimer = Math.max(0, (tw.auraPulseTimer ?? 1.2) - dt * pulseRate);
           if (tw.auraPulseTimer <= 0 && inRange.length > 0) {
             tw.auraPulseTimer = stat.cooldown * towerCdMult;
@@ -5531,7 +6045,8 @@ export class GameEngine {
       const auraBoost = botAuras.some((b) => Math.hypot(b.x - tw.x, b.y - tw.y) <= 255) ? 1.15 : 1;
       const beaconRate = 1 / (tw.beaconSpeedMult ?? 1);
       const overclockRate = tw.overclocked ? 1 / 0.85 : 1;
-      tw.cooldownTimer -= dt * auraBoost * policyRate * internRate * beaconRate * overclockRate;
+      tw.cooldownTimer -=
+        dt * auraBoost * policyRate * internRate * beaconRate * overclockRate * slotFeverRate * diceRate;
       if (tw.cooldownTimer > 0) continue;
 
       const algoMult = this.getAlgoDamageMult();
@@ -5922,6 +6437,8 @@ export class GameEngine {
     const tgtX = tgt.x;
     const tgtY = tgt.y;
     const tgtId = tgt.id;
+    const isWhaleProj = this.whaleHeroProjs.has(p);
+    const tgtAliveBefore = this.enemies.includes(tgt);
     const triggerSuperConduct =
       p.kind === 'magic' &&
       p.sourceTowerId !== undefined &&
@@ -5929,6 +6446,13 @@ export class GameEngine {
         this.leakPuddles.some((lp) => Math.hypot(tgtX - lp.x, tgtY - lp.y) <= 80));
 
     this.damageEnemy(tgt, finalDmg, p.damageType, armorPierce, p.sourceTowerId, Boolean(p.crit));
+    if (isWhaleProj && tgtAliveBefore && !this.enemies.includes(tgt)) {
+      this.addEarnedGold(6);
+      this.spawnFlyingCoins(tgtX, tgtY - 18, 6, 2);
+      this.addFloatText(tgtX, tgtY - 38, t(this.lang, 'float.whaleKickback'), '#fde047', 1.02);
+      sfx.coin();
+      this.callbacks.onHudDirty();
+    }
     if (p.crit) {
       this.addFloatText(tgtX, tgtY - 34, t(this.lang, 'float.crit', { dmg: finalDmg }), '#fde047', 1.15);
       this.spawnBurst(tgtX, tgtY - 14, '#fde047', 7, 75);
@@ -6027,6 +6551,39 @@ export class GameEngine {
           70
         );
         this.damageEnemy(chainTarget, Math.max(1, Math.round(p.damage * 0.65)), 'magic');
+      }
+    }
+    if (isWhaleProj && this.hero.heroId === 'vc_whale' && this.hero.level >= 5) {
+      // VC Whale Lv.5 Milestone: Money stacks burst in a 55px golden coin AoE splash (60% dmg, hits ground & air, never hurts VIPs!)
+      const splashDmg = Math.max(1, Math.round(p.damage * 0.6));
+      const burstY = tgtY - (tgt.isFlying ? 28 : 12);
+      this.pushParticle({
+        x: tgtX,
+        y: burstY,
+        vx: 0,
+        vy: 0,
+        size: 55,
+        color: '#fde047',
+        life: 0.3,
+        maxLife: 0.3,
+        ring: true,
+      });
+      this.spawnBurst(tgtX, burstY, '#fde047', 12, 95);
+      for (const cand of [...this.enemies]) {
+        if (cand.id === tgtId || cand.hp <= 0 || cand.camouflaged) continue;
+        if (Math.hypot(cand.x - tgtX, cand.y - tgtY) <= 55 + cand.radius * 0.4) {
+          const candAliveBefore = this.enemies.includes(cand);
+          const cx = cand.x;
+          const cy = cand.y;
+          this.damageEnemy(cand, splashDmg, 'physical');
+          if (candAliveBefore && !this.enemies.includes(cand)) {
+            this.addEarnedGold(6);
+            this.spawnFlyingCoins(cx, cy - 18, 6, 2);
+            this.addFloatText(cx, cy - 38, t(this.lang, 'float.whaleKickback'), '#fde047', 1.02);
+            sfx.coin();
+            this.callbacks.onHudDirty();
+          }
+        }
       }
     }
   }
@@ -6301,7 +6858,11 @@ export class GameEngine {
                   ? '#38bdf8'
                   : boss.kind === 'algo'
                     ? '#e879f9'
-                    : '#60a5fa';
+                    : boss.kind === 'dealer'
+                      ? '#f59e0b'
+                      : boss.kind === 'titan'
+                        ? '#38bdf8'
+                        : '#60a5fa';
     this.spawnBurst(boss.x, boss.y - 16, accentColor, 26, 155);
     this.spawnBurst(boss.x, boss.y - 16, '#fde047', 16, 120);
     this.pushParticle({
@@ -6523,6 +7084,61 @@ export class GameEngine {
         { kind: 'lawyer', bubbleKey: 'bubble.lawyerHeal', back: 84, side: 14 },
         { kind: 'auditor', bubbleKey: 'bubble.auditEscort', back: 104, side: 0 }
       );
+    } else if (boss.kind === 'dealer') {
+      (sfx as unknown as { dealerDice?: () => void }).dealerDice?.();
+      this.pushComedyEffect({
+        kind: 'dealerDice',
+        x: boss.x,
+        y: boss.y - 24,
+        radius: 175,
+        life: 0.95,
+        maxLife: 0.95,
+      });
+      boss.bossShieldTimer = 4.0;
+      boss.bubbleText = t(this.lang, 'bubble.dealerPhase2');
+      boss.bubbleTimer = 3.5;
+      this.addLeakAlarm(10);
+      this.addFloatText(
+        boss.x,
+        boss.y - 54,
+        t(this.lang, 'float.dealerPhase2'),
+        '#facc15',
+        1.38
+      );
+      this.callbacks.onToast(t(this.lang, 'toast.bossIncomingDealer'), 'warn');
+      escortsToSpawn.push(
+        { kind: 'tanker', bubbleKey: 'bubble.auditEscort', back: 36, side: 0 },
+        { kind: 'troll', bubbleKey: 'bubble.trollClip', back: 62, side: -16 },
+        { kind: 'troll', bubbleKey: 'bubble.trollClip', back: 82, side: 16 }
+      );
+    } else if (boss.kind === 'titan') {
+      (sfx as unknown as { zeusThunder?: () => void }).zeusThunder?.();
+      this.pushComedyEffect({
+        kind: 'zeusBolt',
+        x: boss.x,
+        y: boss.y - 20,
+        radius: 195,
+        life: 1.0,
+        maxLife: 1.0,
+      });
+      boss.bossShieldTimer = 4.5;
+      boss.bubbleText = t(this.lang, 'bubble.titanPhase2');
+      boss.bubbleTimer = 3.6;
+      this.addLeakAlarm(12);
+      this.addFloatText(
+        boss.x,
+        boss.y - 54,
+        t(this.lang, 'float.titanPhase2'),
+        '#fde047',
+        1.42
+      );
+      this.callbacks.onToast(t(this.lang, 'toast.bossIncomingTitan'), 'warn');
+      escortsToSpawn.push(
+        { kind: 'tanker', bubbleKey: 'bubble.auditEscort', back: 34, side: 0 },
+        { kind: 'drone', bubbleKey: 'float.droneFlash', back: 52, side: -16 },
+        { kind: 'drone', bubbleKey: 'float.droneFlash', back: 72, side: 16 },
+        { kind: 'stealth', bubbleKey: 'bubble.auditorLeak', back: 92, side: 0 }
+      );
     } else {
       boss.bubbleText = t(this.lang, 'bubble.gdprPhase2');
       boss.bubbleTimer = 3.2;
@@ -6639,6 +7255,26 @@ export class GameEngine {
     if (this.gameOver) return;
 
     if (!this.waveActive) {
+      if (
+        this.autoWave &&
+        this.waveIndex > 0 &&
+        !this.paused &&
+        this.pendingPolicies === null &&
+        (!this.victoryShown || this.endlessMode) &&
+        this.canCallNextWave()
+      ) {
+        if (this.autoWaveDelay <= 0) {
+          this.autoWaveDelay = 1.4;
+        }
+        this.autoWaveDelay -= dt;
+        if (this.autoWaveDelay <= 0) {
+          this.autoWaveDelay = 0;
+          this.callNextWave();
+          return;
+        }
+      } else {
+        this.autoWaveDelay = 0;
+      }
       if (this.betweenWaveTimer > 0 && this.waveIndex > 0 && (!this.victoryShown || this.endlessMode)) {
         this.betweenWaveTimer -= dt;
         if (this.betweenWaveTimer <= 0 && this.canCallNextWave()) {
@@ -6734,6 +7370,15 @@ export class GameEngine {
         if (this.stageId === 'meta') {
           this.unlockAchievement('meta_ascended');
         }
+        if (this.stageId === 'casino') {
+          this.unlockAchievement('vegas_highroller');
+        }
+        if (this.stageId === 'olympus') {
+          this.unlockAchievement('olympus_god');
+        }
+        if (this.heroId === 'vc_whale') {
+          this.unlockAchievement('whale_tycoon');
+        }
         if (loadHeroWins().length >= 3) {
           this.unlockAchievement('hero_trio');
         }
@@ -6764,6 +7409,8 @@ export class GameEngine {
         if (milestone !== null) {
           this.draftedWaves.add(milestone);
           this.triggerPolicyDraft();
+        } else if (this.autoWave && this.canCallNextWave()) {
+          this.autoWaveDelay = 1.4;
         }
       }
       this.callbacks.onHudDirty();

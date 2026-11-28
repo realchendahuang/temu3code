@@ -7,7 +7,7 @@ export interface SharePosterData {
   ironBadgeText?: string; // optional metallic crimson-steel Iron Crest pill beside stage/difficulty
   modeBadgeText?: string; // optional Boss Rush Crown or Daily Challenge date badge beside ironBadgeText
   waveText: string;
-  seriesStarsText?: string; // optional e.g. '★ 12/15' or '12 / 15'
+  seriesStarsText?: string; // optional e.g. '★ 28/30' or '30 / 30' (Golden Apex Prestige tint when earned > 24)
   stars: number; // 0..3
   badgeText: string; // e.g. ending badge or defeat rank
   titleText: string; // big headline
@@ -1047,12 +1047,15 @@ function drawTopPillRow(
     ironW = Math.ceil(13 + 15 + 6 + ironFit.width + 14);
   }
 
-  // 2c. Optional Series Stars Pill (e.g. "★ 12/21" or "12 / 21")
+  // 2c. Optional Series Stars Progress Pill (e.g. "★ 25/30" or "30 / 30", golden Apex Prestige tint when > 24!)
+  const seriesStarMatch = cleanSeriesStars.match(/(\d+)\s*\/\s*(\d+)/);
+  const earnedSeriesStars = seriesStarMatch ? parseInt(seriesStarMatch[1], 10) : 0;
+  const isApexPrestigeStars = Number.isFinite(earnedSeriesStars) && earnedSeriesStars > 24;
   let seriesW = 0;
   let seriesFit: { text: string; fontSize: number; width: number } | null = null;
   if (cleanSeriesStars) {
     ctx.direction = 'ltr';
-    const seriesCap = activeOptionalCount >= 3 ? 112 : 138;
+    const seriesCap = activeOptionalCount >= 3 ? 118 : 144;
     seriesFit = fitSingleLine(
       ctx,
       isolateLtr(cleanSeriesStars),
@@ -1062,7 +1065,7 @@ function drawTopPillRow(
       13.5,
       10
     );
-    seriesW = Math.ceil(13 + 15 + 6 + seriesFit.width + 14);
+    seriesW = Math.ceil(13 + 15 + 6 + seriesFit.width + (isApexPrestigeStars ? 18 : 14));
   }
 
   // 3. Stage & Difficulty Pill occupies remaining space (gracefully fit with zero collision!)
@@ -1253,26 +1256,65 @@ function drawTopPillRow(
 
   // Draw Optional Series Stars Progress Pill right next to Stage + Difficulty (or Iron Crest)
   if (seriesFit && seriesW > 0) {
+    ctx.save();
+    if (isApexPrestigeStars) {
+      ctx.shadowColor = 'rgba(250, 204, 21, 0.46)';
+      ctx.shadowBlur = 12;
+    }
     roundRectPath(ctx, seriesX, rowY, seriesW, pillH, pillH / 2);
     const starPillGrad = ctx.createLinearGradient(seriesX, rowY, seriesX, rowY + pillH);
-    starPillGrad.addColorStop(0, 'rgba(120, 53, 15, 0.56)');
-    starPillGrad.addColorStop(1, 'rgba(30, 20, 12, 0.86)');
+    if (isApexPrestigeStars) {
+      // Radiant Golden Apex Prestige tint for > 24 earned stars (up to 30 / 30!)
+      starPillGrad.addColorStop(0, 'rgba(202, 138, 4, 0.80)');
+      starPillGrad.addColorStop(0.42, 'rgba(133, 77, 14, 0.88)');
+      starPillGrad.addColorStop(1, 'rgba(42, 22, 6, 0.96)');
+    } else {
+      starPillGrad.addColorStop(0, 'rgba(120, 53, 15, 0.56)');
+      starPillGrad.addColorStop(1, 'rgba(30, 20, 12, 0.86)');
+    }
     ctx.fillStyle = starPillGrad;
     ctx.fill();
-    ctx.lineWidth = 1.2;
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.62)';
-    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    if (isApexPrestigeStars) {
+      const apexBorder = ctx.createLinearGradient(seriesX, rowY, seriesX + seriesW, rowY + pillH);
+      apexBorder.addColorStop(0, '#fef9c3');
+      apexBorder.addColorStop(0.35, '#facc15');
+      apexBorder.addColorStop(0.68, '#ffffff');
+      apexBorder.addColorStop(1, '#d97706');
+      ctx.lineWidth = 1.55;
+      ctx.strokeStyle = apexBorder;
+      ctx.stroke();
+
+      // Subtle gilded specular top hairline
+      ctx.beginPath();
+      ctx.moveTo(seriesX + pillH * 0.45, rowY + 1.5);
+      ctx.lineTo(seriesX + seriesW - pillH * 0.45, rowY + 1.5);
+      ctx.lineWidth = 0.95;
+      ctx.strokeStyle = 'rgba(254, 249, 195, 0.58)';
+      ctx.stroke();
+    } else {
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.62)';
+      ctx.stroke();
+    }
 
     const starCx = isRtl ? seriesX + seriesW - 20 : seriesX + 20;
-    drawVectorStar(ctx, starCx, rowY + pillH / 2, 7.6, true);
+    drawVectorStar(ctx, starCx, rowY + pillH / 2, isApexPrestigeStars ? 8.1 : 7.6, true);
+    if (isApexPrestigeStars) {
+      // Gleaming Apex 4-point prestige sparkle perched beside the star
+      const spX = isRtl ? seriesX + 11 : seriesX + seriesW - 11;
+      drawFourPointSparkle(ctx, spX, rowY + pillH / 2 - 5, 3.8, '#fef9c3', 0.92);
+    }
 
     ctx.direction = 'ltr';
     ctx.font = `800 ${seriesFit.fontSize}px ${FONT_DISPLAY}`;
-    ctx.fillStyle = '#fef08a';
+    ctx.fillStyle = isApexPrestigeStars ? '#fef9c3' : '#fef08a';
     ctx.textAlign = isRtl ? 'right' : 'left';
     ctx.textBaseline = 'middle';
     const starTextX = isRtl ? seriesX + seriesW - 33 : seriesX + 33;
     ctx.fillText(seriesFit.text, starTextX, rowY + pillH / 2 + 0.5);
+    ctx.restore();
   }
 
   // Draw Wave Pill

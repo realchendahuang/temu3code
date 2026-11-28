@@ -123,10 +123,68 @@ interface RoadLanternPost {
   side: number;
 }
 
-type RoadTheme = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht' | 'moon' | 'meta';
+type RoadTheme =
+  | 'meadow'
+  | 'bridge'
+  | 'furnace'
+  | 'studio'
+  | 'court'
+  | 'yacht'
+  | 'moon'
+  | 'meta'
+  | 'casino'
+  | 'olympus';
 
 function getRoadTheme(stage: StageConfig): RoadTheme {
   return stage.roadTheme as RoadTheme;
+}
+
+interface CasinoBrassInlay {
+  x: number;
+  y: number;
+  ang: number;
+  diamond: boolean;
+}
+
+interface CasinoMarqueeBulb {
+  x: number;
+  y: number;
+  laneIdx: number;
+  order: number;
+}
+
+interface CasinoChandelierSparkle {
+  baseX: number;
+  baseY: number;
+  ampX: number;
+  ampY: number;
+  speedX: number;
+  speedY: number;
+  pulseSpeed: number;
+  phase: number;
+  radius: number;
+  tone: 'gold' | 'champagne' | 'emerald';
+}
+
+interface OlympusMarbleSeam {
+  x: number;
+  y: number;
+  ang: number;
+  width: number;
+  gilded: boolean;
+}
+
+interface OlympusCloudMote {
+  baseX: number;
+  baseY: number;
+  driftX: number;
+  riseSpeed: number;
+  swayAmp: number;
+  swaySpeed: number;
+  pulseSpeed: number;
+  phase: number;
+  radius: number;
+  tone: 'gold' | 'azure' | 'ivory';
 }
 
 interface MetaHexSeam {
@@ -281,6 +339,11 @@ interface StageScenery {
   metaNexusCenter: Vec2 | null;
   metaHexSeams: MetaHexSeam[];
   metaPortalArches: MetaPortalArch[];
+  casinoRouletteCenter: Vec2 | null;
+  casinoBrassInlays: CasinoBrassInlay[];
+  casinoMarqueeBulbs: CasinoMarqueeBulb[];
+  olympusAltarCenter: Vec2 | null;
+  olympusMarbleSeams: OlympusMarbleSeam[];
   combinedRoadPath: Path2D | null;
 }
 
@@ -397,6 +460,8 @@ interface TrackedProjectile {
   targetX: number;
   targetY: number;
   crit?: boolean;
+  isWhaleBolt?: boolean;
+  splashRadius?: number;
 }
 
 // Deterministic pseudo-random helper [0, 1) so scenery never jitters
@@ -411,11 +476,11 @@ function getLungeTimer(entity: Enemy | Guard | Hero): number {
   return typeof val === 'number' && Number.isFinite(val) ? Math.max(0, val) : 0;
 }
 
-type LocalHeroId = 'theo' | 'pr_queen' | 'intern' | 'ai_bot';
+type LocalHeroId = 'theo' | 'pr_queen' | 'intern' | 'ai_bot' | 'vc_whale';
 
 function getHeroId(hero: Hero): LocalHeroId {
   const id = (hero as { heroId?: string }).heroId;
-  return id === 'pr_queen' || id === 'intern' || id === 'ai_bot' ? id : 'theo';
+  return id === 'pr_queen' || id === 'intern' || id === 'ai_bot' || id === 'vc_whale' ? id : 'theo';
 }
 
 function getHeroInvulnTimer(hero: Hero): number {
@@ -450,6 +515,24 @@ function getEnemyBurnTimer(enemy: Enemy): number {
 function getTowerFrozenTimer(tw: Tower): number {
   const val = (tw as { frozenTimer?: number }).frozenTimer;
   return typeof val === 'number' && Number.isFinite(val) ? Math.max(0, val) : 0;
+}
+
+function getTowerSlotFeverTimer(tw: Tower): number {
+  const val = (tw as { slotFeverTimer?: number }).slotFeverTimer;
+  return typeof val === 'number' && Number.isFinite(val) ? Math.max(0, val) : 0;
+}
+
+function getTowerDiceDebuffTimer(tw: Tower): number {
+  const val = (tw as { diceDebuffTimer?: number }).diceDebuffTimer;
+  return typeof val === 'number' && Number.isFinite(val) ? Math.max(0, val) : 0;
+}
+
+function isEnemyDealer(enemy: Enemy): boolean {
+  return (enemy.kind as string) === 'dealer';
+}
+
+function isEnemyTitan(enemy: Enemy): boolean {
+  return (enemy.kind as string) === 'titan';
 }
 
 function isTowerOverclocked(tw: Tower): boolean {
@@ -998,6 +1081,44 @@ const META_FLOAT_MOTES: MetaFloatMote[] = Array.from({ length: 30 }, (_, i) => {
   };
 });
 
+// Deterministic gentle drifting golden casino chandelier sparkles on Day 9 Vegas IPO Casino
+const CASINO_CHANDELIER_SPARKLES: CasinoChandelierSparkle[] = Array.from({ length: 28 }, (_, i) => {
+  const roll = hash01(i * 57.1 + 3.4);
+  const tone: CasinoChandelierSparkle['tone'] =
+    roll < 0.54 ? 'gold' : roll < 0.84 ? 'champagne' : 'emerald';
+  return {
+    baseX: 46 + hash01(i * 31.3 + 2.7) * (LOGICAL_W - 92),
+    baseY: 54 + hash01(i * 43.7 + 6.1) * (LOGICAL_H - 108),
+    ampX: 16 + hash01(i * 19.3 + 4.8) * 26,
+    ampY: 11 + hash01(i * 23.1 + 1.9) * 18,
+    speedX: 0.24 + hash01(i * 11.7 + 5.2) * 0.34,
+    speedY: 0.30 + hash01(i * 17.9 + 3.6) * 0.36,
+    pulseSpeed: 2.0 + hash01(i * 37.3 + 7.4) * 2.4,
+    phase: hash01(i * 61.1 + 2.3) * Math.PI * 2,
+    radius: 1.8 + hash01(i * 13.7 + 8.5) * 1.9,
+    tone,
+  };
+});
+
+// Deterministic floating golden cloud-dust motes & azure-ivory celestial glints on Day 10 Cloud Olympus
+const OLYMPUS_CLOUD_MOTES: OlympusCloudMote[] = Array.from({ length: 30 }, (_, i) => {
+  const roll = hash01(i * 63.7 + 1.9);
+  const tone: OlympusCloudMote['tone'] =
+    roll < 0.5 ? 'gold' : roll < 0.8 ? 'azure' : 'ivory';
+  return {
+    baseX: 42 + hash01(i * 29.1 + 4.3) * (LOGICAL_W - 84),
+    baseY: 52 + hash01(i * 37.3 + 7.8) * (LOGICAL_H - 104),
+    driftX: 9 + hash01(i * 15.7 + 2.1) * 11,
+    riseSpeed: 6 + hash01(i * 21.9 + 5.4) * 9,
+    swayAmp: 11 + hash01(i * 33.1 + 3.9) * 16,
+    swaySpeed: 0.42 + hash01(i * 13.9 + 6.7) * 0.52,
+    pulseSpeed: 1.8 + hash01(i * 41.9 + 1.6) * 2.1,
+    phase: hash01(i * 71.3 + 4.5) * Math.PI * 2,
+    radius: 1.7 + hash01(i * 17.1 + 9.2) * 1.8,
+    tone,
+  };
+});
+
 // Exact waypoints along the painted top-left brook on map-meadow.webp (1280x720)
 const BROOK_UPPER_PTS: Vec2[] = [
   { x: 204, y: 4 },
@@ -1222,9 +1343,13 @@ export class GameRenderer {
                 ? 'rgba(148, 163, 184, 0.44)'
                 : theme === 'meta'
                   ? 'rgba(232, 121, 249, 0.44)'
-                  : theme === 'bridge'
-                ? 'rgba(203, 213, 225, 0.48)'
-                : 'rgba(217, 198, 159, 0.58)';
+                  : theme === 'casino'
+                    ? 'rgba(253, 224, 71, 0.46)'
+                    : theme === 'olympus'
+                      ? 'rgba(224, 242, 254, 0.56)'
+                      : theme === 'bridge'
+                        ? 'rgba(203, 213, 225, 0.48)'
+                        : 'rgba(217, 198, 159, 0.58)';
     const count = heavy ? 3 : 1;
     for (let i = 0; i < count; i++) {
       this.pushSpark({
@@ -1442,6 +1567,9 @@ export class GameRenderer {
     const moonRunwayLights: MoonRunwayLight[] = [];
     const metaHexSeams: MetaHexSeam[] = [];
     const metaPortalArches: MetaPortalArch[] = [];
+    const casinoBrassInlays: CasinoBrassInlay[] = [];
+    const casinoMarqueeBulbs: CasinoMarqueeBulb[] = [];
+    const olympusMarbleSeams: OlympusMarbleSeam[] = [];
     const theme = getRoadTheme(stage);
     const crossingCenter = findCrossingCenter(stage.sampledPaths, stage.id);
     const furnaceJunctions = findFurnaceJunctions(stage.sampledPaths, theme);
@@ -1450,10 +1578,17 @@ export class GameRenderer {
     const yachtHelipadCenter: Vec2 | null = theme === 'yacht' ? { x: 550, y: 355 } : null;
     const moonPitCenter: Vec2 | null = theme === 'moon' ? { x: 575, y: 355 } : null;
     const metaNexusCenter: Vec2 | null = theme === 'meta' ? { x: 570, y: 355 } : null;
+    const casinoRouletteCenter: Vec2 | null = theme === 'casino' ? { x: 565, y: 355 } : null;
+    const olympusAltarCenter: Vec2 | null = theme === 'olympus' ? { x: 565, y: 355 } : null;
     const fiberEdgeStrips =
       theme === 'furnace'
         ? buildFiberEdgeStrips(stage.sampledPaths, stage.castlePos.x)
-        : theme === 'studio' || theme === 'yacht' || theme === 'moon' || theme === 'meta'
+        : theme === 'studio' ||
+            theme === 'yacht' ||
+            theme === 'moon' ||
+            theme === 'meta' ||
+            theme === 'casino' ||
+            theme === 'olympus'
           ? buildRoadEdgeStrips(stage.sampledPaths, stage.castlePos.x, 24.5)
           : [];
 
@@ -2040,6 +2175,105 @@ export class GameRenderer {
       }
     }
 
+    // Bespoke Stage 9 ('casino' — Vegas IPO High-Roller Casino): brass floor inlays & warm marquee chase-bulbs flanking the velvet promenade!
+    if (theme === 'casino') {
+      const roulette = casinoRouletteCenter ?? { x: 565, y: 355 };
+      const gateMerge = { x: 1020, y: 350 };
+      for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
+        const path = stage.sampledPaths[pIdx];
+        const otherPts = stage.sampledPaths[pIdx === 0 ? 1 : 0].points;
+        let nextInlayDist = 28;
+        let nextBulbDist = 42;
+        let inlayCount = 0;
+        let bulbOrder = 0;
+
+        for (let i = 1; i < path.points.length - 1; i++) {
+          const d = path.cumDist[i];
+          const pt = path.points[i];
+          if (pt.x < -8 || pt.x > stage.castlePos.x - 52) continue;
+          if (pIdx === 1 && pt.x > gateMerge.x - 16) continue;
+
+          const prev = path.points[Math.max(0, i - 1)];
+          const next = path.points[Math.min(path.points.length - 1, i + 1)];
+          const ang = Math.atan2(next.y - prev.y, next.x - prev.x);
+          const nx = -Math.sin(ang);
+          const ny = Math.cos(ang);
+
+          const nearRoulette = Math.hypot(pt.x - roulette.x, pt.y - roulette.y) < 62;
+          const nearMerge = Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34;
+
+          if (d >= nextInlayDist && !nearRoulette && !nearMerge) {
+            nextInlayDist = d + 38;
+            inlayCount++;
+            casinoBrassInlays.push({
+              x: pt.x,
+              y: pt.y,
+              ang,
+              diamond: inlayCount % 2 === 0,
+            });
+          }
+
+          if (d >= nextBulbDist && pt.x > 26 && pt.x < stage.castlePos.x - 62) {
+            nextBulbDist = d + 54;
+            bulbOrder++;
+            if (Math.hypot(pt.x - roulette.x, pt.y - roulette.y) >= 64) {
+              for (const side of [-1, 1]) {
+                const bx = pt.x + nx * side * 28.5;
+                const by = pt.y + ny * side * 28.5;
+                if (by < 40 || by > LOGICAL_H - 36) continue;
+                let blocked = false;
+                for (let j = 0; j < otherPts.length; j += 2) {
+                  if (Math.hypot(bx - otherPts[j].x, by - otherPts[j].y) < 25) {
+                    blocked = true;
+                    break;
+                  }
+                }
+                if (blocked) continue;
+                if (stage.pads.some((pad) => Math.hypot(pad.x - bx, pad.y - by) < 36)) continue;
+                casinoMarqueeBulbs.push({ x: bx, y: by, laneIdx: pIdx, order: bulbOrder });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Bespoke Stage 10 ('olympus' — Cloud Olympus Grand Finale): sunlit ivory-marble alabaster tile seams & gilded temple inlays!
+    if (theme === 'olympus') {
+      const altar = olympusAltarCenter ?? { x: 565, y: 355 };
+      const gateMerge = { x: 1022, y: 350 };
+      for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
+        const path = stage.sampledPaths[pIdx];
+        let nextSeamDist = 24;
+        let seamIdx = 0;
+
+        for (let i = 1; i < path.points.length - 1; i++) {
+          const d = path.cumDist[i];
+          const pt = path.points[i];
+          if (pt.x < -8 || pt.x > stage.castlePos.x - 52) continue;
+          if (pIdx === 1 && pt.x > gateMerge.x - 16) continue;
+
+          const nearAltar = Math.hypot(pt.x - altar.x, pt.y - altar.y) < 62;
+          const nearMerge = Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34;
+
+          if (d >= nextSeamDist && !nearAltar && !nearMerge) {
+            nextSeamDist = d + 28;
+            seamIdx++;
+            const prev = path.points[Math.max(0, i - 1)];
+            const next = path.points[Math.min(path.points.length - 1, i + 1)];
+            const ang = Math.atan2(next.y - prev.y, next.x - prev.x);
+            olympusMarbleSeams.push({
+              x: pt.x,
+              y: pt.y,
+              ang,
+              width: 42,
+              gilded: seamIdx % 3 === 0,
+            });
+          }
+        }
+      }
+    }
+
     const scenery: StageScenery = {
       roadPebbles,
       grassTufts,
@@ -2061,6 +2295,11 @@ export class GameRenderer {
       metaNexusCenter,
       metaHexSeams,
       metaPortalArches,
+      casinoRouletteCenter,
+      casinoBrassInlays,
+      casinoMarqueeBulbs,
+      olympusAltarCenter,
+      olympusMarbleSeams,
       combinedRoadPath: buildCombinedRoadPath2D(stage.sampledPaths),
     };
     this.sceneryCache.set(stage.id, scenery);
@@ -2185,13 +2424,15 @@ export class GameRenderer {
         // Spawn knockback spin + comic puff for defeated enemies (skip enemies that reached castle gate)
         if (snap.x < castleGateX) {
           const spriteW = snap.isBoss
-            ? (snap.kind as string) === 'algo'
-              ? 100
-              : (snap.kind as string) === 'orbital'
-                ? 98
-                : snap.kind === 'judge' || (snap.kind as string) === 'shark'
-                  ? 96
-                  : 92
+            ? (snap.kind as string) === 'titan'
+              ? 104
+              : (snap.kind as string) === 'algo'
+                ? 100
+                : (snap.kind as string) === 'orbital' || (snap.kind as string) === 'dealer'
+                  ? 98
+                  : snap.kind === 'judge' || (snap.kind as string) === 'shark'
+                    ? 96
+                    : 92
             : (snap.kind as string) === 'tanker'
               ? 78
               : (snap.kind as string) === 'stealth'
@@ -2301,11 +2542,13 @@ export class GameRenderer {
       if (pop.age >= pop.duration) this.towerPops.delete(id);
     }
 
-    // Track projectiles to spawn crisp sniper laser afterimages & mortar burst puffs on completion
+    // Track projectiles to spawn crisp sniper laser afterimages, mortar puffs & VC Whale Lv.5 golden coin splash bursts
     const currentProjIds = new Set<number>();
+    const isWhaleHero = getHeroId(engine.hero) === 'vc_whale';
     for (const p of engine.projectiles) {
       currentProjIds.add(p.id);
       if (p.progress >= 0) {
+        const isWhaleBolt = isWhaleHero && p.sourceTowerId === undefined && (p.kind === 'arrow' || p.kind === 'magic');
         this.prevProjectiles.set(p.id, {
           kind: p.kind,
           startX: p.startX,
@@ -2315,12 +2558,31 @@ export class GameRenderer {
           targetX: p.targetX,
           targetY: p.targetY,
           crit: p.crit,
+          isWhaleBolt,
+          splashRadius: p.splashRadius,
         });
       }
     }
     for (const [id, prev] of this.prevProjectiles.entries()) {
       if (!currentProjIds.has(id)) {
-        if (prev.kind === 'sniper') {
+        if (prev.isWhaleBolt && ((prev.splashRadius ?? 0) > 0 || engine.hero.level >= 5)) {
+          // VC Whale Lv.5 golden coin & star splash burst on cash-stack impact!
+          for (let i = 0; i < 10; i++) {
+            const ang = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.35;
+            const sp = 55 + Math.random() * 88;
+            this.pushSpark({
+              x: prev.targetX + (Math.random() - 0.5) * 8,
+              y: prev.targetY + (Math.random() - 0.5) * 6,
+              vx: Math.cos(ang) * sp,
+              vy: Math.sin(ang) * sp - 28,
+              size: i % 2 === 0 ? 5.2 : 3.6,
+              color: i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#facc15' : '#4ade80',
+              life: 0.34 + Math.random() * 0.14,
+              maxLife: 0.48,
+              kind: i % 2 === 0 ? 'star' : 'spark',
+            });
+          }
+        } else if (prev.kind === 'sniper') {
           this.laserTracers.push({
             x1: prev.startX,
             y1: prev.startY,
@@ -2433,9 +2695,13 @@ export class GameRenderer {
                   ? '#0e172a'
                   : roadTheme === 'meta'
                     ? '#09071a'
-                    : roadTheme === 'bridge'
-                    ? '#4a4e16'
-                    : '#477f2f';
+                    : roadTheme === 'casino'
+                      ? '#093224'
+                      : roadTheme === 'olympus'
+                        ? '#dbeafe'
+                        : roadTheme === 'bridge'
+                          ? '#4a4e16'
+                          : '#477f2f';
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     }
 
@@ -2554,6 +2820,20 @@ export class GameRenderer {
         engine.comedyEffects.some((fx) => (fx.kind as string) === 'killswitchGlitch'))
     ) {
       this.drawKillswitchActiveHudOverlay(engine.stageGadget, engine, ui);
+    } else if (
+      engine.stageGadget &&
+      (engine.stageGadget.kind as string) === 'slot' &&
+      (engine.stageGadget.activeTimer > 0 ||
+        engine.comedyEffects.some((fx) => (fx.kind as string) === 'slotJackpot'))
+    ) {
+      this.drawSlotActiveHudOverlay(engine.stageGadget, engine, ui);
+    } else if (
+      engine.stageGadget &&
+      (engine.stageGadget.kind as string) === 'zeus' &&
+      (engine.stageGadget.activeTimer > 0 ||
+        engine.comedyEffects.some((fx) => (fx.kind as string) === 'zeusBolt'))
+    ) {
+      this.drawZeusActiveHudOverlay(engine.stageGadget, engine, ui);
     }
     this.drawRendererSparks();
     if (
@@ -2578,6 +2858,10 @@ export class GameRenderer {
       this.drawMoonLaunchEmbers(engine);
     } else if (roadTheme === 'meta') {
       this.drawMetaPolyhedronMotes(engine);
+    } else if (roadTheme === 'casino') {
+      this.drawCasinoChandelierSparkles(engine);
+    } else if (roadTheme === 'olympus') {
+      this.drawOlympusCloudMotes(engine);
     }
     this.drawFloatingTexts(engine);
 
@@ -2837,6 +3121,8 @@ export class GameRenderer {
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
     const isMeta = theme === 'meta';
+    const isCasino = theme === 'casino';
+    const isOlympus = theme === 'olympus';
 
     // Opaque stage-matched base fill
     sctx.fillStyle = isFurnace
@@ -2851,14 +3137,52 @@ export class GameRenderer {
               ? '#0e172a'
               : isMeta
                 ? '#09071a'
-                : isBridge
-                  ? '#4a4e16'
-                  : '#477f2f';
+                : isCasino
+                  ? '#093224'
+                  : isOlympus
+                    ? '#dbeafe'
+                    : isBridge
+                      ? '#4a4e16'
+                      : '#477f2f';
     sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
     // 1. Hand-painted backdrop image (or crisp themed fallback gradient while loading)
     if (bg) {
       sctx.drawImage(bg, 0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isCasino) {
+      // Fallback Las Vegas Emerald-Velvet & Gold Casino Floor while map-casino.webp finishes loading
+      const casGrad = sctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+      casGrad.addColorStop(0, '#140c0a');
+      casGrad.addColorStop(0.15, '#073b29');
+      casGrad.addColorStop(0.5, '#0b5139');
+      casGrad.addColorStop(0.85, '#073b29');
+      casGrad.addColorStop(1, '#140c0a');
+      sctx.fillStyle = casGrad;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      const casWash = sctx.createRadialGradient(565, 355, 42, 565, 355, 760);
+      casWash.addColorStop(0, 'rgba(250, 204, 21, 0.20)');
+      casWash.addColorStop(0.45, 'rgba(16, 185, 129, 0.12)');
+      casWash.addColorStop(1, 'rgba(15, 7, 10, 0.36)');
+      sctx.fillStyle = casWash;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isOlympus) {
+      // Fallback Golden-Cloud Celestial Tech-Olympus Temple while map-olympus.webp finishes loading
+      const olyGrad = sctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+      olyGrad.addColorStop(0, '#93c5fd');
+      olyGrad.addColorStop(0.14, '#e0f2fe');
+      olyGrad.addColorStop(0.5, '#fefce8');
+      olyGrad.addColorStop(0.86, '#e0f2fe');
+      olyGrad.addColorStop(1, '#93c5fd');
+      sctx.fillStyle = olyGrad;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      const olyWash = sctx.createRadialGradient(260, 82, 48, 565, 355, 820);
+      olyWash.addColorStop(0, 'rgba(254, 240, 138, 0.34)');
+      olyWash.addColorStop(0.45, 'rgba(56, 189, 248, 0.12)');
+      olyWash.addColorStop(1, 'rgba(30, 58, 138, 0.14)');
+      sctx.fillStyle = olyWash;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     } else if (isMeta) {
       // Fallback Neon Cyber-Grid VR Metaverse Sanctuary while map-meta.webp finishes loading
       const metaGrad = sctx.createLinearGradient(0, 0, 0, LOGICAL_H);
@@ -3028,6 +3352,22 @@ export class GameRenderer {
       metaVignette.addColorStop(1, 'rgba(5, 2, 18, 0.38)');
       sctx.fillStyle = metaVignette;
       sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isCasino) {
+      const casinoVignette = sctx.createRadialGradient(565, 355, 86, 640, 360, 900);
+      casinoVignette.addColorStop(0, 'rgba(254, 240, 138, 0.12)');
+      casinoVignette.addColorStop(0.46, 'rgba(245, 158, 11, 0.05)');
+      casinoVignette.addColorStop(0.82, 'rgba(6, 78, 59, 0.12)');
+      casinoVignette.addColorStop(1, 'rgba(15, 6, 8, 0.36)');
+      sctx.fillStyle = casinoVignette;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isOlympus) {
+      const olyVignette = sctx.createRadialGradient(220, 74, 52, 640, 360, 900);
+      olyVignette.addColorStop(0, 'rgba(255, 251, 214, 0.24)');
+      olyVignette.addColorStop(0.44, 'rgba(186, 230, 253, 0.08)');
+      olyVignette.addColorStop(0.82, 'rgba(56, 189, 248, 0.06)');
+      olyVignette.addColorStop(1, 'rgba(30, 58, 138, 0.16)');
+      sctx.fillStyle = olyVignette;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     } else if (isBridge) {
       const goldenHour = sctx.createRadialGradient(210, 95, 50, 640, 360, 860);
       goldenHour.addColorStop(0, 'rgba(255, 210, 128, 0.17)');
@@ -3059,7 +3399,119 @@ export class GameRenderer {
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
     const isMeta = theme === 'meta';
+    const isCasino = theme === 'casino';
+    const isOlympus = theme === 'olympus';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
+
+    if (isCasino) {
+      // Day 9 (Vegas IPO Casino): Warm amber-emerald margin glows & gentle pulsing chandelier light pools tucked strictly in top/bottom casino alcoves!
+      ctx.save();
+      const topGlow = ctx.createLinearGradient(0, 0, 0, 114);
+      const topPulse = 0.8 + 0.2 * Math.sin(animT * 2.1);
+      topGlow.addColorStop(0, `rgba(251, 191, 36, ${0.18 * topPulse})`);
+      topGlow.addColorStop(0.55, `rgba(16, 185, 129, ${0.10 * topPulse})`);
+      topGlow.addColorStop(1, 'rgba(6, 78, 59, 0)');
+      ctx.fillStyle = topGlow;
+      ctx.fillRect(0, 0, LOGICAL_W, 114);
+
+      const botGlow = ctx.createLinearGradient(0, LOGICAL_H, 0, LOGICAL_H - 114);
+      const botPulse = 0.8 + 0.2 * Math.sin(animT * 2.1 + 1.8);
+      botGlow.addColorStop(0, `rgba(245, 158, 11, ${0.18 * botPulse})`);
+      botGlow.addColorStop(0.55, `rgba(16, 185, 129, ${0.10 * botPulse})`);
+      botGlow.addColorStop(1, 'rgba(6, 78, 59, 0)');
+      ctx.fillStyle = botGlow;
+      ctx.fillRect(0, LOGICAL_H - 114, LOGICAL_W, 114);
+
+      // Soft pulsing golden chandelier bokeh orbs along top & bottom luxury casino lounges
+      const chandelierPool = this.getGlowSprite('casino-chandelier-pool', 96, [
+        [0, 'rgba(254, 249, 195, 0.38)'],
+        [0.45, 'rgba(250, 204, 21, 0.18)'],
+        [1, 'rgba(217, 119, 6, 0)'],
+      ]);
+      const loungePools: ReadonlyArray<{ x: number; y: number; r: number; phase: number }> = [
+        { x: 210, y: 46, r: 58, phase: 0.4 },
+        { x: 640, y: 40, r: 66, phase: 1.9 },
+        { x: 1050, y: 48, r: 58, phase: 3.1 },
+        { x: 220, y: 676, r: 58, phase: 4.4 },
+        { x: 640, y: 682, r: 66, phase: 5.5 },
+        { x: 1040, y: 674, r: 58, phase: 1.1 },
+      ];
+      for (const lp of loungePools) {
+        const p = 0.72 + 0.28 * Math.sin(animT * 2.6 + lp.phase);
+        if (chandelierPool) {
+          ctx.globalAlpha = 0.72 * p;
+          ctx.drawImage(chandelierPool, lp.x - lp.r, lp.y - lp.r * 0.62, lp.r * 2, lp.r * 1.24);
+        }
+        ctx.globalAlpha = 0.65 * p;
+        this.drawFourPointStar(
+          lp.x + Math.sin(animT * 1.4 + lp.phase) * 14,
+          lp.y,
+          4.2 * p + 1.4,
+          '#fef9c3'
+        );
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (isOlympus) {
+      // Day 10 (Cloud Olympus): Soft drifting diagonal sunbeam rays & gentle ethereal blue-gold cloud mist along margins!
+      ctx.save();
+
+      // Ethereal blue-gold cloud mist drifting smoothly along top (y <= 108) & bottom (y >= 612) margins
+      const mistCloud = this.getGlowSprite('olympus-cloud-mist', 128, [
+        [0, 'rgba(255, 254, 245, 0.36)'],
+        [0.45, 'rgba(186, 230, 253, 0.22)'],
+        [0.78, 'rgba(254, 240, 138, 0.12)'],
+        [1, 'rgba(56, 189, 248, 0)'],
+      ]);
+      if (mistCloud) {
+        for (let i = 0; i < 8; i++) {
+          const isTop = i < 4;
+          const idx = i % 4;
+          const speed = (isTop ? 14 : -12) + idx * 2.5;
+          const span = LOGICAL_W + 280;
+          const rawX = (((idx * 340 + animT * speed) % span) + span) % span;
+          const mx = rawX - 140;
+          const my = isTop
+            ? 34 + Math.sin(animT * 0.9 + i * 1.7) * 12
+            : LOGICAL_H - 34 + Math.cos(animT * 0.85 + i * 1.5) * 12;
+          const mw = 210 + (idx % 2) * 70;
+          const mh = 76 + (idx % 3) * 14;
+          ctx.globalAlpha = 0.64;
+          ctx.drawImage(mistCloud, mx - mw * 0.5, my - mh * 0.5, mw, mh);
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      // Soft drifting celestial sunbeam shafts slanting gracefully from upper-left sky!
+      const rays: ReadonlyArray<{ x: number; w: number; drift: number; alpha: number; phase: number }> = [
+        { x: 185, w: 96, drift: 26, alpha: 0.085, phase: 0.2 },
+        { x: 465, w: 120, drift: 34, alpha: 0.095, phase: 1.7 },
+        { x: 790, w: 104, drift: 28, alpha: 0.08, phase: 3.2 },
+        { x: 1065, w: 92, drift: 22, alpha: 0.075, phase: 4.8 },
+      ];
+      for (const ray of rays) {
+        const sway = Math.sin(animT * 0.48 + ray.phase) * ray.drift;
+        const pulse = 0.72 + 0.28 * Math.sin(animT * 1.15 + ray.phase);
+        const rx = ray.x + sway;
+        const rayGrad = ctx.createLinearGradient(rx, 0, rx + 185, LOGICAL_H * 0.72);
+        rayGrad.addColorStop(0, `rgba(255, 253, 224, ${ray.alpha * 1.5 * pulse})`);
+        rayGrad.addColorStop(0.45, `rgba(254, 240, 138, ${ray.alpha * pulse})`);
+        rayGrad.addColorStop(0.8, `rgba(186, 230, 253, ${ray.alpha * 0.55 * pulse})`);
+        rayGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = rayGrad;
+        ctx.beginPath();
+        ctx.moveTo(rx - ray.w * 0.42, 0);
+        ctx.lineTo(rx + ray.w * 0.42, 0);
+        ctx.lineTo(rx + 210 + ray.w * 0.68, LOGICAL_H * 0.78);
+        ctx.lineTo(rx + 210 - ray.w * 0.68, LOGICAL_H * 0.78);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
 
     if (isMeta) {
       // Day 8 (Neon Cyber-Grid VR Metaverse Sanctuary): Glowing holographic horizon scanlines along top/bottom margins + floating prism glints!
@@ -4131,6 +4583,93 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  private drawCasinoChandelierSparkles(engine: GameEngine): void {
+    const ctx = this.ctx;
+    const t = engine.time > 0 ? engine.time : this.uiAnimTime;
+    const goldGlow = this.getGlowSprite('casino-sparkle-gold', 48, [
+      [0, 'rgba(255, 253, 232, 0.90)'],
+      [0.42, 'rgba(250, 204, 21, 0.42)'],
+      [1, 'rgba(217, 119, 6, 0)'],
+    ]);
+    const emeraldGlow = this.getGlowSprite('casino-sparkle-emerald', 48, [
+      [0, 'rgba(209, 250, 229, 0.85)'],
+      [0.42, 'rgba(16, 185, 129, 0.36)'],
+      [1, 'rgba(6, 95, 70, 0)'],
+    ]);
+
+    ctx.save();
+    for (const sp of CASINO_CHANDELIER_SPARKLES) {
+      const x = sp.baseX + Math.sin(t * sp.speedX + sp.phase) * sp.ampX;
+      const y = sp.baseY + Math.cos(t * sp.speedY + sp.phase * 1.2) * sp.ampY;
+      const pulse = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * sp.pulseSpeed + sp.phase));
+      const haloR = sp.radius * (2.6 + pulse * 1.4);
+
+      const spr = sp.tone === 'emerald' ? emeraldGlow : goldGlow;
+      if (spr) {
+        ctx.globalAlpha = pulse * 0.65;
+        ctx.drawImage(spr, x - haloR, y - haloR, haloR * 2, haloR * 2);
+      }
+
+      ctx.globalAlpha = 0.45 + 0.52 * pulse;
+      const col =
+        sp.tone === 'gold' ? '#fde047' : sp.tone === 'champagne' ? '#fef9c3' : '#6ee7b7';
+      if (pulse > 0.52) {
+        this.drawFourPointStar(x, y, sp.radius * (1.25 + pulse * 0.9), col);
+      } else {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(x, y, sp.radius * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  private drawOlympusCloudMotes(engine: GameEngine): void {
+    const ctx = this.ctx;
+    const t = engine.time > 0 ? engine.time : this.uiAnimTime;
+    const goldHalo = this.getGlowSprite('olympus-mote-gold', 48, [
+      [0, 'rgba(255, 253, 224, 0.92)'],
+      [0.45, 'rgba(250, 204, 21, 0.40)'],
+      [1, 'rgba(234, 179, 8, 0)'],
+    ]);
+    const azureHalo = this.getGlowSprite('olympus-mote-azure', 48, [
+      [0, 'rgba(224, 242, 254, 0.90)'],
+      [0.45, 'rgba(56, 189, 248, 0.36)'],
+      [1, 'rgba(2, 132, 199, 0)'],
+    ]);
+
+    ctx.save();
+    const wrapW = LOGICAL_W + 72;
+    const wrapH = LOGICAL_H - 72;
+    for (const m of OLYMPUS_CLOUD_MOTES) {
+      const rawX = (((m.baseX + t * m.driftX) % wrapW) + wrapW) % wrapW;
+      const x = rawX - 36 + Math.sin(t * m.swaySpeed + m.phase) * m.swayAmp;
+      const rawY = (((m.baseY - t * m.riseSpeed) % wrapH) + wrapH) % wrapH;
+      const y = 36 + rawY;
+      const pulse = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(t * m.pulseSpeed + m.phase));
+      const haloR = m.radius * (2.5 + pulse * 1.3);
+
+      const spr = m.tone === 'azure' ? azureHalo : goldHalo;
+      if (spr) {
+        ctx.globalAlpha = pulse * 0.58;
+        ctx.drawImage(spr, x - haloR, y - haloR, haloR * 2, haloR * 2);
+      }
+
+      ctx.globalAlpha = 0.42 + 0.52 * pulse;
+      const col = m.tone === 'gold' ? '#fde047' : m.tone === 'azure' ? '#7dd3fc' : '#ffffff';
+      if (pulse > 0.56) {
+        this.drawFourPointStar(x, y, m.radius * (1.2 + pulse * 0.85), col);
+      } else {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(x, y, m.radius * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   private drawBrookHighlights(engine: GameEngine): void {
     const ctx = this.ctx;
     const t = engine.time;
@@ -4221,6 +4760,8 @@ export class GameRenderer {
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
     const isMeta = theme === 'meta';
+    const isCasino = theme === 'casino';
+    const isOlympus = theme === 'olympus';
 
     const strokeStaticPaths = (
       width: number,
@@ -4266,6 +4807,342 @@ export class GameRenderer {
       sctx.fill();
       sctx.restore();
     };
+
+    if (isCasino) {
+      // Stage 9 (Vegas IPO High-Roller Casino): Plush crimson-velvet & brushed-gold casino promenade framed by dark walnut-and-gold poker-chip borders, brass floor inlays & central Roulette Jackpot Medallion (565, 355)!
+      strokeStaticPaths(74, 'rgba(6, 12, 10, 0.58)', undefined, 2.4);
+      strokeStaticPaths(64, '#2c140a', undefined, 1.1); // Dark polished walnut casino border rail
+      strokeStaticPaths(56, '#854d0e', undefined, 0.35); // Recessed brushed-gold molding
+      strokeStaticPaths(48, '#7f1d1d', undefined, 0.1); // Deep plush crimson-velvet runner base
+      strokeStaticPaths(40, '#991b1b', undefined, -0.35); // Rich crimson-velvet top carpet pile
+      strokeStaticPaths(22, 'rgba(248, 113, 113, 0.16)', undefined, -0.7); // Subtle velvet sheen highlight
+      strokeStaticPaths(1.8, 'rgba(250, 204, 21, 0.42)', [10, 12], 0); // Center brushed-gold filigree thread
+
+      // Brushed-gold diamond & chevron brass floor inlays baked along the velvet promenade
+      sctx.save();
+      for (const inlay of scenery.casinoBrassInlays) {
+        sctx.save();
+        sctx.translate(inlay.x, inlay.y);
+        sctx.rotate(inlay.ang);
+
+        if (inlay.diamond) {
+          // Ornate brass casino diamond medallion inlay
+          sctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
+          sctx.strokeStyle = 'rgba(253, 224, 71, 0.56)';
+          sctx.lineWidth = 1.3;
+          sctx.beginPath();
+          sctx.moveTo(-10, 0);
+          sctx.lineTo(0, -13);
+          sctx.lineTo(10, 0);
+          sctx.lineTo(0, 13);
+          sctx.closePath();
+          sctx.fill();
+          sctx.stroke();
+
+          sctx.fillStyle = 'rgba(254, 240, 138, 0.52)';
+          sctx.beginPath();
+          sctx.arc(0, 0, 2.1, 0, Math.PI * 2);
+          sctx.fill();
+        } else {
+          // Transverse brass promenade carpet trim bar
+          sctx.strokeStyle = 'rgba(234, 179, 8, 0.44)';
+          sctx.lineWidth = 1.5;
+          sctx.beginPath();
+          sctx.moveTo(0, -18.5);
+          sctx.lineTo(0, 18.5);
+          sctx.stroke();
+
+          for (const py of [-14, 14]) {
+            sctx.fillStyle = 'rgba(254, 240, 138, 0.56)';
+            sctx.beginPath();
+            sctx.arc(0, py, 1.8, 0, Math.PI * 2);
+            sctx.fill();
+          }
+        }
+        sctx.restore();
+      }
+      sctx.restore();
+
+      // Dark walnut-and-gold poker-chip borders along both promenade edges
+      sctx.save();
+      sctx.lineCap = 'round';
+      sctx.lineJoin = 'round';
+      const strokeCasinoEdge = (strip: FiberEdgeStrip) => {
+        if (strip.path2d) {
+          sctx.stroke(strip.path2d);
+        } else {
+          sctx.beginPath();
+          strip.points.forEach((p, idx) => {
+            if (idx === 0) sctx.moveTo(p.x, p.y);
+            else sctx.lineTo(p.x, p.y);
+          });
+          sctx.stroke();
+        }
+      };
+      for (const strip of scenery.fiberEdgeStrips) {
+        // Dark walnut bevel track
+        sctx.strokeStyle = '#3b180c';
+        sctx.lineWidth = 6.2;
+        strokeCasinoEdge(strip);
+        // Brushed-gold outer trim rail
+        sctx.strokeStyle = '#ca8a04';
+        sctx.lineWidth = 3.0;
+        strokeCasinoEdge(strip);
+        // Alternating ivory-gold poker-chip border dashes
+        sctx.strokeStyle = '#fef08a';
+        sctx.lineWidth = 1.7;
+        sctx.setLineDash([5, 9]);
+        strokeCasinoEdge(strip);
+        sctx.setLineDash([]);
+      }
+      sctx.restore();
+
+      // Static brass marquee bulb sockets along promenade borders (animated chase glow in drawDynamicRoadOverlays)
+      sctx.save();
+      for (const b of scenery.casinoMarqueeBulbs) {
+        sctx.fillStyle = '#2c140a';
+        sctx.strokeStyle = '#ca8a04';
+        sctx.lineWidth = 1.25;
+        sctx.beginPath();
+        sctx.arc(b.x, b.y, 3.6, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.stroke();
+      }
+      sctx.restore();
+
+      // Central Roulette Jackpot Medallion (565, 355) beneath the 7-7-7 Slot Machine Lever Console!
+      if (scenery.casinoRouletteCenter) {
+        const rx = scenery.casinoRouletteCenter.x;
+        const ry = scenery.casinoRouletteCenter.y;
+        sctx.save();
+        sctx.translate(rx, ry);
+
+        // Warm golden chandelier reflection aura around Roulette Medallion
+        const rAura = sctx.createRadialGradient(0, 0, 28, 0, 0, 72);
+        rAura.addColorStop(0, 'rgba(250, 204, 21, 0.30)');
+        rAura.addColorStop(0.6, 'rgba(185, 28, 28, 0.16)');
+        rAura.addColorStop(1, 'rgba(6, 78, 59, 0)');
+        sctx.fillStyle = rAura;
+        sctx.beginPath();
+        sctx.arc(0, 0, 72, 0, Math.PI * 2);
+        sctx.fill();
+
+        // Outer polished mahogany & brushed-gold roulette bowl
+        sctx.fillStyle = '#3b180c';
+        sctx.strokeStyle = '#eab308';
+        sctx.lineWidth = 3.0;
+        sctx.beginPath();
+        sctx.arc(0, 0, 56, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.stroke();
+
+        // 16 alternating crimson, obsidian & lucky-emerald roulette pockets!
+        const pockets = 16;
+        for (let i = 0; i < pockets; i++) {
+          const a0 = (i / pockets) * Math.PI * 2;
+          const a1 = ((i + 1) / pockets) * Math.PI * 2;
+          sctx.fillStyle =
+            i === 0 || i === 8 ? '#047857' : i % 2 === 0 ? '#991b1b' : '#111827';
+          sctx.beginPath();
+          sctx.moveTo(0, 0);
+          sctx.arc(0, 0, 48, a0, a1);
+          sctx.closePath();
+          sctx.fill();
+
+          // Gleaming brass pocket fret divider
+          sctx.strokeStyle = 'rgba(254, 240, 138, 0.62)';
+          sctx.lineWidth = 1.1;
+          sctx.beginPath();
+          sctx.moveTo(Math.cos(a0) * 28, Math.sin(a0) * 28);
+          sctx.lineTo(Math.cos(a0) * 48, Math.sin(a0) * 48);
+          sctx.stroke();
+        }
+
+        // Brushed-gold inner roulette wheel rim & poker-chip accent studs
+        sctx.strokeStyle = '#fde047';
+        sctx.lineWidth = 2.2;
+        sctx.beginPath();
+        sctx.arc(0, 0, 48, 0, Math.PI * 2);
+        sctx.stroke();
+
+        const hubGrad = sctx.createRadialGradient(-4, -4, 4, 0, 0, 32);
+        hubGrad.addColorStop(0, '#451a03');
+        hubGrad.addColorStop(0.65, '#1c0f0a');
+        hubGrad.addColorStop(1, '#0c0807');
+        sctx.fillStyle = hubGrad;
+        sctx.strokeStyle = '#facc15';
+        sctx.lineWidth = 2.0;
+        sctx.beginPath();
+        sctx.arc(0, 0, 32, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.stroke();
+
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          sctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#ef4444';
+          sctx.beginPath();
+          sctx.arc(Math.cos(a) * 52, Math.sin(a) * 52, 2.3, 0, Math.PI * 2);
+          sctx.fill();
+        }
+        sctx.restore();
+      }
+      return;
+    }
+
+    if (isOlympus) {
+      // Stage 10 (Cloud Olympus Grand Finale): Luminous sunlit ivory-marble & gilded-azure cloud highway with gleaming gold Greek-key border trim, subtle alabaster tile seams & Central Celestial Zeus Lightning Altar (565, 355)!
+      strokeStaticPaths(76, 'rgba(14, 116, 144, 0.22)', undefined, 2.6);
+      strokeStaticPaths(64, '#0284c7', undefined, 1.1); // Celestial gilded-azure outer cloud curb
+      strokeStaticPaths(57, '#eab308', undefined, 0.35); // Imperial brushed-gold highway trim
+      strokeStaticPaths(50, '#f1f5f9', undefined, 0.1); // Alabaster marble road foundation
+      strokeStaticPaths(44, '#fffef7', undefined, -0.35); // Luminous sunlit ivory-marble deck
+      strokeStaticPaths(24, 'rgba(255, 255, 255, 0.56)', undefined, -0.75); // Bright sunlit marble center sheen
+      strokeStaticPaths(1.8, 'rgba(56, 189, 248, 0.34)', [14, 12], 0); // Celestial azure centerline inlay
+
+      // Subtle alabaster marble tile seams & gilded temple inlays baked cleanly across road
+      sctx.save();
+      for (const seam of scenery.olympusMarbleSeams) {
+        sctx.save();
+        sctx.translate(seam.x, seam.y);
+        sctx.rotate(seam.ang);
+
+        // Crisp alabaster stone slab joint line
+        sctx.strokeStyle = seam.gilded
+          ? 'rgba(234, 179, 8, 0.44)'
+          : 'rgba(148, 163, 184, 0.28)';
+        sctx.lineWidth = seam.gilded ? 1.5 : 1.05;
+        sctx.beginPath();
+        sctx.moveTo(0, -seam.width * 0.46);
+        sctx.lineTo(0, seam.width * 0.46);
+        sctx.stroke();
+
+        // Subtle sunlit specular highlight beside tile joint
+        sctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        sctx.lineWidth = 0.85;
+        sctx.beginPath();
+        sctx.moveTo(1.3, -seam.width * 0.44);
+        sctx.lineTo(1.3, seam.width * 0.44);
+        sctx.stroke();
+
+        if (seam.gilded) {
+          // Tiny gilded celestial diamond & azure mosaic center pip
+          sctx.fillStyle = 'rgba(56, 189, 248, 0.36)';
+          sctx.strokeStyle = 'rgba(234, 179, 8, 0.66)';
+          sctx.lineWidth = 1.1;
+          sctx.beginPath();
+          sctx.moveTo(-5.2, 0);
+          sctx.lineTo(0, -5.2);
+          sctx.lineTo(5.2, 0);
+          sctx.lineTo(0, 5.2);
+          sctx.closePath();
+          sctx.fill();
+          sctx.stroke();
+        }
+        sctx.restore();
+      }
+      sctx.restore();
+
+      // Gleaming gold Greek-key border trim hugging both edges of the cloud highway!
+      sctx.save();
+      sctx.lineCap = 'square';
+      sctx.lineJoin = 'miter';
+      const strokeOlympusEdge = (strip: FiberEdgeStrip) => {
+        if (strip.path2d) {
+          sctx.stroke(strip.path2d);
+        } else {
+          sctx.beginPath();
+          strip.points.forEach((p, idx) => {
+            if (idx === 0) sctx.moveTo(p.x, p.y);
+            else sctx.lineTo(p.x, p.y);
+          });
+          sctx.stroke();
+        }
+      };
+      for (const strip of scenery.fiberEdgeStrips) {
+        // Gilded-azure celestial edge channel
+        sctx.strokeStyle = '#0284c7';
+        sctx.lineWidth = 6.2;
+        strokeOlympusEdge(strip);
+        // Imperial gold trim base
+        sctx.strokeStyle = '#eab308';
+        sctx.lineWidth = 3.4;
+        strokeOlympusEdge(strip);
+        // Greek-key meander rhythmic stepped gold-and-azure pattern dashes
+        sctx.strokeStyle = '#fef9c3';
+        sctx.lineWidth = 1.65;
+        sctx.setLineDash([7, 4, 2.5, 4]);
+        strokeOlympusEdge(strip);
+        sctx.setLineDash([]);
+      }
+      sctx.restore();
+
+      // Central Celestial Zeus Lightning Altar (565, 355) beneath the Zeus Lightning Orb Console!
+      if (scenery.olympusAltarCenter) {
+        const ax = scenery.olympusAltarCenter.x;
+        const ay = scenery.olympusAltarCenter.y;
+        sctx.save();
+        sctx.translate(ax, ay);
+
+        // Radiant celestial blue-gold temple halo
+        const aHalo = sctx.createRadialGradient(0, 0, 26, 0, 0, 74);
+        aHalo.addColorStop(0, 'rgba(254, 240, 138, 0.36)');
+        aHalo.addColorStop(0.55, 'rgba(56, 189, 248, 0.22)');
+        aHalo.addColorStop(1, 'rgba(14, 165, 233, 0)');
+        sctx.fillStyle = aHalo;
+        sctx.beginPath();
+        sctx.arc(0, 0, 74, 0, Math.PI * 2);
+        sctx.fill();
+
+        // Sunlit ivory-marble octagonal sanctuary dais with brushed-gold trim
+        sctx.fillStyle = '#fffef7';
+        sctx.strokeStyle = '#eab308';
+        sctx.lineWidth = 3.2;
+        sctx.beginPath();
+        sctx.arc(0, 0, 56, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.stroke();
+
+        // Greek-key gilded celestial border ring
+        sctx.strokeStyle = '#0284c7';
+        sctx.lineWidth = 2.0;
+        sctx.setLineDash([8, 4, 2.5, 4]);
+        sctx.beginPath();
+        sctx.arc(0, 0, 49.5, 0, Math.PI * 2);
+        sctx.stroke();
+        sctx.setLineDash([]);
+
+        // Royal celestial sapphire lightning mosaic core disc
+        const altarGrad = sctx.createRadialGradient(-4, -4, 4, 0, 0, 42);
+        altarGrad.addColorStop(0, '#38bdf8');
+        altarGrad.addColorStop(0.52, '#1d4ed8');
+        altarGrad.addColorStop(1, '#0c2754');
+        sctx.fillStyle = altarGrad;
+        sctx.strokeStyle = '#fde047';
+        sctx.lineWidth = 2.2;
+        sctx.beginPath();
+        sctx.arc(0, 0, 42, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.stroke();
+
+        // 8 inlaid imperial-gold celestial sun/lightning rays around the altar
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          sctx.strokeStyle = i % 2 === 0 ? 'rgba(254, 240, 138, 0.78)' : 'rgba(186, 230, 253, 0.65)';
+          sctx.lineWidth = i % 2 === 0 ? 2.0 : 1.4;
+          sctx.beginPath();
+          sctx.moveTo(Math.cos(a) * 26, Math.sin(a) * 26);
+          sctx.lineTo(Math.cos(a) * 41, Math.sin(a) * 41);
+          sctx.stroke();
+
+          sctx.fillStyle = '#fef08a';
+          sctx.beginPath();
+          sctx.arc(Math.cos(a) * 52.5, Math.sin(a) * 52.5, 2.1, 0, Math.PI * 2);
+          sctx.fill();
+        }
+        sctx.restore();
+      }
+      return;
+    }
 
     if (isMeta) {
       // Stage 8 (Neon Cyber-Grid VR Metaverse Sanctuary): Iridescent midnight-obsidian cyber-grid highway, dual neon cyan & magenta edge strips, glowing hexagonal grid seams & Central Glitch Nexus Ring (570, 355)!
@@ -5510,6 +6387,8 @@ export class GameRenderer {
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
     const isMeta = theme === 'meta';
+    const isCasino = theme === 'casino';
+    const isOlympus = theme === 'olympus';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
 
     const strokeDynamicPaths = (
@@ -5559,13 +6438,17 @@ export class GameRenderer {
           ? laneIdx === 0
             ? `rgba(103, 232, 249, ${Math.min(0.85, alpha * 1.25)})`
             : `rgba(240, 171, 252, ${Math.min(0.85, alpha * 1.25)})`
-          : isFurnace || isMoon
-            ? `rgba(103, 232, 249, ${alpha})`
-          : isCourt
-            ? `rgba(161, 98, 7, ${Math.min(0.82, alpha * 1.25)})`
-            : isYacht
-              ? `rgba(12, 35, 64, ${Math.min(0.84, alpha * 1.28)})`
-              : `rgba(254, 240, 138, ${alpha})`;
+          : isCasino
+            ? `rgba(254, 240, 138, ${Math.min(0.88, alpha * 1.32)})`
+            : isOlympus
+              ? `rgba(2, 132, 199, ${Math.min(0.84, alpha * 1.30)})`
+              : isFurnace || isMoon
+                ? `rgba(103, 232, 249, ${alpha})`
+                : isCourt
+                  ? `rgba(161, 98, 7, ${Math.min(0.82, alpha * 1.25)})`
+                  : isYacht
+                    ? `rgba(12, 35, 64, ${Math.min(0.84, alpha * 1.28)})`
+                    : `rgba(254, 240, 138, ${alpha})`;
         ctx.lineWidth = 2.6;
         for (let d = 55 + shift; d < path.totalLength - 75; d += spacing) {
           let i = 0;
@@ -5585,6 +6468,142 @@ export class GameRenderer {
         }
       }
       ctx.restore();
+    }
+
+    if (isCasino) {
+      // Warm Vegas marquee chase-bulb accents pulsing sequentially along the crimson-velvet promenade borders!
+      const bulbGlow = this.getGlowSprite('casino-marquee-bulb', 48, [
+        [0, 'rgba(255, 253, 232, 0.94)'],
+        [0.4, 'rgba(250, 204, 21, 0.56)'],
+        [1, 'rgba(217, 119, 6, 0)'],
+      ]);
+      ctx.save();
+      for (const b of scenery.casinoMarqueeBulbs) {
+        const chase = Math.sin(animT * 5.6 - b.order * 0.85 + b.laneIdx * 1.2);
+        const intensity = 0.24 + 0.76 * Math.pow(Math.max(0, 0.5 + 0.5 * chase), 2.1);
+        if (bulbGlow) {
+          ctx.globalAlpha = intensity * 0.82;
+          const gr = 7 + intensity * 5.5;
+          ctx.drawImage(bulbGlow, b.x - gr, b.y - gr, gr * 2, gr * 2);
+        }
+        ctx.globalAlpha = 0.48 + 0.52 * intensity;
+        ctx.fillStyle = intensity > 0.72 ? '#fffbeb' : '#facc15';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 1.8 + intensity * 1.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Dynamic Central Roulette Jackpot Medallion (565, 355): orbiting gleaming ivory-gold roulette ball & pulsing jackpot trim!
+      if (scenery.casinoRouletteCenter) {
+        const rx = scenery.casinoRouletteCenter.x;
+        const ry = scenery.casinoRouletteCenter.y;
+        const rp = 0.5 + 0.5 * Math.sin(animT * 4.4);
+        ctx.save();
+        ctx.translate(rx, ry);
+
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.46 + 0.36 * rp})`;
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([8, 8]);
+        ctx.lineDashOffset = -animT * 26;
+        ctx.beginPath();
+        ctx.arc(0, 0, 42, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Gleaming ivory roulette ball gliding smoothly around the track
+        const ballA = animT * 2.1;
+        const bx = Math.cos(ballA) * 44;
+        const by = Math.sin(ballA) * 44;
+        ctx.fillStyle = '#fffbeb';
+        ctx.strokeStyle = '#ca8a04';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(bx, by, 3.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        this.drawFourPointStar(bx, by, 4.4, 'rgba(254, 249, 195, 0.85)');
+        ctx.restore();
+      }
+
+      if (engine.waveIndex === 0) {
+        strokeDynamicPaths(3, 'rgba(254, 240, 138, 0.44)', [10, 18], -animT * 36);
+      }
+      return;
+    }
+
+    if (isOlympus) {
+      // Travelling golden-azure celestial shimmer glints along the Greek-key marble highway borders!
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.setLineDash([10, 42]);
+      for (const strip of scenery.fiberEdgeStrips) {
+        const isGoldPulse = (strip.laneIdx + (strip.side > 0 ? 1 : 0)) % 2 === 0;
+        ctx.strokeStyle = isGoldPulse
+          ? 'rgba(254, 249, 195, 0.82)'
+          : 'rgba(186, 230, 253, 0.78)';
+        ctx.lineWidth = 2.2;
+        ctx.lineDashOffset = -animT * (isGoldPulse ? 42 : 34);
+        if (strip.path2d) {
+          ctx.stroke(strip.path2d);
+        } else {
+          ctx.beginPath();
+          strip.points.forEach((p, idx) => {
+            if (idx === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          });
+          ctx.stroke();
+        }
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Dynamic Central Celestial Zeus Lightning Altar (565, 355): pulsing imperial-gold & sapphire lightning rings!
+      if (scenery.olympusAltarCenter) {
+        const ax = scenery.olympusAltarCenter.x;
+        const ay = scenery.olympusAltarCenter.y;
+        const ap = 0.5 + 0.5 * Math.sin(animT * 4.6);
+        ctx.save();
+        ctx.translate(ax, ay);
+
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.50 + 0.36 * ap})`;
+        ctx.lineWidth = 2.1;
+        ctx.setLineDash([12, 8]);
+        ctx.lineDashOffset = -animT * 22;
+        ctx.beginPath();
+        ctx.arc(0, 0, 44.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(125, 211, 252, ${0.46 + 0.38 * (1 - ap)})`;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([6, 8]);
+        ctx.lineDashOffset = animT * 24;
+        ctx.beginPath();
+        ctx.arc(0, 0, 35.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Twinkling celestial lightning-orb sparks orbiting altar perimeter
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + animT * 0.55;
+          const tw = 0.45 + 0.55 * Math.sin(animT * 5.2 + i * 1.4);
+          this.drawFourPointStar(
+            Math.cos(a) * 51,
+            Math.sin(a) * 51,
+            3.2 + tw * 2.2,
+            i % 2 === 0
+              ? `rgba(254, 240, 138, ${0.5 + 0.45 * tw})`
+              : `rgba(125, 211, 252, ${0.5 + 0.45 * tw})`
+          );
+        }
+        ctx.restore();
+      }
+
+      if (engine.waveIndex === 0) {
+        strokeDynamicPaths(3, 'rgba(56, 189, 248, 0.46)', [10, 18], -animT * 36);
+      }
+      return;
     }
 
     if (isMeta) {
@@ -6687,6 +7706,8 @@ export class GameRenderer {
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
     const isMeta = theme === 'meta';
+    const isCasino = theme === 'casino';
+    const isOlympus = theme === 'olympus';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
 
     // Crisp entry gate stone/wood/obsidian-portal bollards flanking the left road entrances
@@ -6906,6 +7927,81 @@ export class GameRenderer {
             ctx.arc(bx, by - 16, vipOnLane ? 5.8 : 4.6, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
+          } else if (isCasino) {
+            // Day 9 Casino velvet-gold gate post with warm marquee finial orb!
+            const lp = 0.74 + 0.26 * Math.sin(animT * 4.4 + dy);
+            if (active) {
+              const halo = ctx.createRadialGradient(bx, by - 15, 2, bx, by - 15, 26);
+              halo.addColorStop(0, `rgba(254, 240, 138, ${0.56 * lp})`);
+              halo.addColorStop(0.55, `rgba(220, 38, 38, ${0.22 * lp})`);
+              halo.addColorStop(1, 'rgba(15, 6, 8, 0)');
+              ctx.fillStyle = halo;
+              ctx.beginPath();
+              ctx.arc(bx, by - 15, 26, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = active ? '#7f1d1d' : '#3b180c';
+            ctx.strokeStyle = '#eab308';
+            ctx.lineWidth = 2.1;
+            ctx.beginPath();
+            ctx.roundRect(bx - 7.5, by - 15, 15, 19, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            // Brushed-gold casino collar band
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(bx - 6.5, by - 8, 13, 3.0);
+
+            // Gleaming golden jackpot crystal orb cap
+            ctx.fillStyle = vipOnLane ? '#fffbeb' : active ? '#facc15' : '#94a3b8';
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(bx, by - 16, vipOnLane ? 6.0 : 4.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else if (isOlympus) {
+            // Day 10 Olympus grand fluted ivory-marble & gilded-azure cloud gate pillar!
+            const lp = 0.76 + 0.24 * Math.sin(animT * 4.0 + dy);
+            if (active) {
+              const halo = ctx.createRadialGradient(bx, by - 16, 2, bx, by - 16, 26);
+              halo.addColorStop(0, `rgba(186, 230, 253, ${0.56 * lp})`);
+              halo.addColorStop(0.55, `rgba(250, 204, 21, ${0.24 * lp})`);
+              halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+              ctx.fillStyle = halo;
+              ctx.beginPath();
+              ctx.arc(bx, by - 16, 26, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = active ? '#fffef7' : '#e2e8f0';
+            ctx.strokeStyle = '#ca8a04';
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.roundRect(bx - 7.5, by - 16, 15, 20, 2.5);
+            ctx.fill();
+            ctx.stroke();
+
+            // Fluted Greek column vertical lines & gilded Corinthian capital
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+            ctx.lineWidth = 1.0;
+            ctx.beginPath();
+            ctx.moveTo(bx - 2.6, by - 12);
+            ctx.lineTo(bx - 2.6, by + 2);
+            ctx.moveTo(bx + 2.6, by - 12);
+            ctx.lineTo(bx + 2.6, by + 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(bx - 8.5, by - 17.5, 17, 3.2);
+
+            // Floating celestial azure-gold lightning finial orb
+            ctx.fillStyle = vipOnLane ? '#fef08a' : active ? '#38bdf8' : '#94a3b8';
+            ctx.strokeStyle = '#ca8a04';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(bx, by - 21, vipOnLane ? 5.8 : 4.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
           } else {
             ctx.fillStyle = active ? (isBridge ? '#6b7280' : '#78716c') : '#64748b';
             ctx.strokeStyle = '#1c1917';
@@ -7036,7 +8132,7 @@ export class GameRenderer {
       ctx.ellipse(2, 26, 12, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Wooden / Studio / Courthouse / Nautical Brass / Aerospace Titanium post & plaque
+      // Wooden / Studio / Courthouse / Nautical Brass / Aerospace Titanium / Casino / Olympus post & plaque
       ctx.fillStyle = isStudio
         ? '#27223a'
         : isCourt
@@ -7045,10 +8141,21 @@ export class GameRenderer {
             ? '#ca8a04'
             : isMoon
               ? '#475569'
-              : isBridge
-                ? '#573b24'
-                : '#6d4726';
-      ctx.strokeStyle = isStudio || isMoon ? '#0b1120' : isYacht ? '#0c2340' : '#26170b';
+              : isCasino
+                ? '#7f1d1d'
+                : isOlympus
+                  ? '#fffef7'
+                  : isBridge
+                    ? '#573b24'
+                    : '#6d4726';
+      ctx.strokeStyle =
+        isStudio || isMoon
+          ? '#0b1120'
+          : isYacht
+            ? '#0c2340'
+            : isCasino || isOlympus
+              ? '#ca8a04'
+              : '#26170b';
       ctx.lineWidth = 2;
       ctx.fillRect(-4, -2, 8, 28);
       ctx.strokeRect(-4, -2, 8, 28);
@@ -7069,14 +8176,18 @@ export class GameRenderer {
               ? '#0c2340'
               : isMoon
                 ? '#0f172a'
-                : isBridge
-                  ? '#fde68a'
-                  : '#fef3c7'
+                : isCasino
+                  ? '#1a0a0c'
+                  : isOlympus
+                    ? '#0c2754'
+                    : isBridge
+                      ? '#fde68a'
+                      : '#fef3c7'
         : '#cbd5e1';
       ctx.strokeStyle = active
         ? isStudio
           ? '#f59e0b'
-          : isCourt || isYacht
+          : isCourt || isYacht || isCasino || isOlympus
             ? '#eab308'
             : isMoon
               ? '#38bdf8'
@@ -7092,26 +8203,34 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Nail / Studio ON-AIR LED / Brass Courthouse or Yacht rivet / Aerospace cyan-orange beacon
+      // Nail / Studio ON-AIR LED / Brass Courthouse, Yacht, Casino or Olympus celestial gem pin
       ctx.fillStyle =
         isStudio && active
           ? '#fb7185'
-          : (isCourt || isYacht) && active
+          : (isCourt || isYacht || isCasino) && active
             ? '#fde047'
-            : isMoon && active
-              ? '#fb923c'
-              : '#475569';
+            : isOlympus && active
+              ? '#38bdf8'
+              : isMoon && active
+                ? '#fb923c'
+                : '#475569';
       ctx.beginPath();
-      ctx.arc(leftX + 7, -7.5, (isStudio || isYacht || isMoon) && active ? 2.4 : 1.8, 0, Math.PI * 2);
+      ctx.arc(
+        leftX + 7,
+        -7.5,
+        (isStudio || isYacht || isMoon || isCasino || isOlympus) && active ? 2.4 : 1.8,
+        0,
+        Math.PI * 2
+      );
       ctx.fill();
 
       const textLeft = leftX + 12;
       const maxTextW = Math.max(58, rightX - textLeft - 2);
       const textCx = (textLeft + rightX) / 2;
       ctx.fillStyle = active
-        ? isMoon
+        ? isMoon || isOlympus
           ? '#e0f2fe'
-          : isStudio || isCourt || isYacht
+          : isStudio || isCourt || isYacht || isCasino
             ? '#fef3c7'
             : '#1e293b'
         : '#475569';
@@ -8088,6 +9207,174 @@ export class GameRenderer {
         }
         ctx.restore();
       }
+    } else if ((g.kind as string) === 'slot') {
+      // Day 9 Jackpot Slot Machine: swirling golden casino confetti rings & pulsing spotlight beams across g.radius (230px)!
+      const jackPulse = 0.84 + 0.16 * Math.sin(t * 9.0);
+      const casGrad = ctx.createRadialGradient(0, 0, 14, 0, 0, g.radius);
+      casGrad.addColorStop(0, `rgba(255, 253, 232, ${0.42 * fade * jackPulse})`);
+      casGrad.addColorStop(0.38, `rgba(250, 204, 21, ${0.24 * fade})`);
+      casGrad.addColorStop(0.76, `rgba(220, 38, 38, ${0.15 * fade})`);
+      casGrad.addColorStop(0.94, `rgba(253, 224, 71, ${0.28 * fade * jackPulse})`);
+      casGrad.addColorStop(1, 'rgba(234, 179, 8, 0)');
+      ctx.fillStyle = casGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 4 pulsing rotating casino spotlight beams sweeping across the roulette floor!
+      const sweepA = t * 1.35;
+      for (let b = 0; b < 4; b++) {
+        const a0 = sweepA + (b * Math.PI) / 2;
+        const beamG = ctx.createRadialGradient(0, 0, 12, 0, 0, g.radius);
+        beamG.addColorStop(
+          0,
+          b % 2 === 0 ? `rgba(255, 253, 224, ${0.28 * fade})` : `rgba(254, 215, 170, ${0.20 * fade})`
+        );
+        beamG.addColorStop(0.75, `rgba(250, 204, 21, ${0.12 * fade})`);
+        beamG.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = beamG;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, g.radius, a0 - 0.24, a0 + 0.24);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Twin counter-swirling golden casino confetti rings
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.95 * fade})`;
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([14, 10]);
+      ctx.lineDashOffset = -t * 54;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.86 * fade})`;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([10, 10]);
+      ctx.lineDashOffset = t * 44;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Inner active jackpot duration arc
+      ctx.strokeStyle = `rgba(250, 204, 21, ${0.90 * fade})`;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius * 0.88, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * activeFrac);
+      ctx.stroke();
+
+      // 20 swirling metallic gold, emerald & crimson casino confetti flakes & jackpot stars
+      for (let i = 0; i < 20; i++) {
+        const ang = (i / 20) * Math.PI * 2 + t * (0.9 + (i % 3) * 0.24);
+        const rad = (0.24 + ((hash01(i * 31.7 + 1.9) + t * 0.16) % 0.72)) * g.radius;
+        const cx = Math.cos(ang) * rad;
+        const cy = Math.sin(ang) * rad;
+        if (i % 4 === 0) {
+          this.drawFivePointStar(cx, cy, 5.0 * fade + 1.2, '#fef08a', '#92400e');
+        } else {
+          ctx.save();
+          ctx.globalAlpha = fade * (0.72 + 0.25 * Math.sin(t * 7 + i));
+          ctx.translate(cx, cy);
+          ctx.rotate(t * 4.2 + i * 1.3);
+          ctx.fillStyle =
+            i % 3 === 0 ? '#fde047' : i % 3 === 1 ? '#ef4444' : '#10b981';
+          ctx.fillRect(-4.2, -2.3, 8.4, 4.6);
+          ctx.restore();
+        }
+      }
+    } else if ((g.kind as string) === 'zeus') {
+      // Day 10 Zeus Cloud Strike: crackling golden-blue thundercloud shock rings around the Celestial Altar across g.radius (240px)!
+      const stormPulse = 0.82 + 0.18 * Math.sin(t * 14);
+      const stormGrad = ctx.createRadialGradient(0, 0, 14, 0, 0, g.radius);
+      stormGrad.addColorStop(0, `rgba(255, 255, 255, ${0.58 * fade * stormPulse})`);
+      stormGrad.addColorStop(0.26, `rgba(254, 240, 138, ${0.34 * fade})`);
+      stormGrad.addColorStop(0.62, `rgba(56, 189, 248, ${0.24 * fade})`);
+      stormGrad.addColorStop(0.9, `rgba(29, 78, 216, ${0.26 * fade * stormPulse})`);
+      stormGrad.addColorStop(1, 'rgba(30, 58, 138, 0)');
+      ctx.fillStyle = stormGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3 expanding crackling golden-blue thundercloud shock rings!
+      for (let wIdx = 0; wIdx < 3; wIdx++) {
+        const wp = (t * 1.4 + wIdx * 0.333) % 1;
+        const wr = 26 + wp * (g.radius - 26);
+        const wFade = (1 - wp) * fade;
+        ctx.strokeStyle =
+          wIdx % 2 === 0
+            ? `rgba(254, 240, 138, ${0.95 * wFade})`
+            : `rgba(125, 211, 252, ${0.92 * wFade})`;
+        ctx.lineWidth = 4.0 - wp * 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, wr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Billowing backlit thundercloud puffs ringing the altar base
+      for (let c = 0; c < 12; c++) {
+        const ca = (c / 12) * Math.PI * 2 + t * 0.35;
+        const cr = 54 + (c % 2) * 14;
+        const cx = Math.cos(ca) * cr;
+        const cy = Math.sin(ca) * cr;
+        ctx.fillStyle =
+          c % 2 === 0
+            ? `rgba(224, 242, 254, ${0.32 * fade})`
+            : `rgba(56, 189, 248, ${0.26 * fade})`;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18 + (c % 3) * 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Outer celestial storm boundary + active countdown arc
+      ctx.strokeStyle = `rgba(125, 211, 252, ${0.92 * fade})`;
+      ctx.lineWidth = 3.0;
+      ctx.setLineDash([16, 10]);
+      ctx.lineDashOffset = -t * 58;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.90 * fade})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius * 0.89, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * activeFrac);
+      ctx.stroke();
+
+      // 8 crackling radial golden-blue lightning arcs dancing from the altar core!
+      const boltStep = Math.floor(t * 20);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + t * 0.65;
+        const rEnd = g.radius * (0.62 + hash01(boltStep * 13.7 + i * 7.1) * 0.34);
+        const nx = -Math.sin(ang);
+        const ny = Math.cos(ang);
+        const pts: Vec2[] = [];
+        const segs = 5;
+        for (let s = 0; s <= segs; s++) {
+          const u = s / segs;
+          const r = 24 + u * (rEnd - 24);
+          const jitter =
+            s > 0 && s < segs ? (hash01(boltStep * 17.3 + i * 29.1 + s * 11.7) - 0.5) * 22 : 0;
+          pts.push({ x: Math.cos(ang) * r + nx * jitter, y: Math.sin(ang) * r + ny * jitter });
+        }
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s].x, pts[s].y);
+        ctx.strokeStyle =
+          i % 2 === 0
+            ? `rgba(250, 204, 21, ${0.88 * fade})`
+            : `rgba(56, 189, 248, ${0.88 * fade})`;
+        ctx.lineWidth = 3.0;
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.92 * fade})`;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
     } else {
       // Day 3 Server Reboot: crisp icy-blue coolant field shimmer across g.radius!
       const shimmer = 0.8 + 0.2 * Math.sin(t * 7.5);
@@ -8658,6 +9945,210 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  private drawSlotActiveHudOverlay(
+    g: StageGadgetState,
+    engine: GameEngine,
+    ui: RenderUIState
+  ): void {
+    const ctx = this.ctx;
+    const isHover = Boolean(ui.hoveredGadget);
+    const canAfford = engine.gold >= g.cost;
+    const scale = isHover ? 1.07 : 1;
+    const r = 25;
+
+    ctx.save();
+    ctx.translate(g.x, g.y);
+
+    // Always-unoccluded Slot Machine label pill drawn ON TOP of active jackpot confetti & spotlight beams!
+    const shortLbl = translate(engine.lang, 'gadget.slot.short');
+    const nameLbl = translate(engine.lang, 'gadget.slot.name');
+    const labelText =
+      shortLbl !== 'gadget.slot.short'
+        ? shortLbl
+        : nameLbl !== 'gadget.slot.name'
+          ? nameLbl
+          : 'SLOT';
+    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    ctx.font = labelFont;
+    const pillW = Math.max(58, Math.min(134, Math.ceil(ctx.measureText(labelText).width) + 14));
+    const pillH = 16;
+    const pillY = -(r + 24) * scale;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2 + 1, pillY + 1.5, pillW, pillH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = '#450a0a';
+    ctx.strokeStyle = isHover ? '#ffffff' : '#fde047';
+    ctx.lineWidth = 1.75;
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2, pillY, pillW, pillH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labelText, 0, pillY + pillH / 2 + 0.5, pillW - 8);
+
+    // Bottom flanking pills: Cooldown (left) + Price $40 (right)
+    const badgeY = (r - 3) * scale;
+    const badgeH = 16;
+    ctx.font = '900 10px monospace';
+
+    if (g.cd > 0) {
+      const cdText = `${Math.ceil(g.cd)}s`;
+      const cdW = Math.max(34, Math.ceil(ctx.measureText(cdText).width) + 10);
+      const cdX = -20 * scale;
+
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+      ctx.beginPath();
+      ctx.roundRect(cdX - cdW / 2 + 1, badgeY - badgeH / 2 + 1.5, cdW, badgeH, 6);
+      ctx.fill();
+
+      ctx.fillStyle = '#2c140a';
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(cdX - cdW / 2, badgeY - badgeH / 2, cdW, badgeH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef9c3';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cdText, cdX, badgeY + 0.5);
+    }
+
+    const priceText = `$${g.cost}`;
+    const priceW = Math.max(34, Math.ceil(ctx.measureText(priceText).width) + 10);
+    const priceX = (g.cd > 0 ? 20 : 16) * scale;
+    const shortGold = !canAfford;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+    ctx.beginPath();
+    ctx.roundRect(priceX - priceW / 2 + 1, badgeY - badgeH / 2 + 1.5, priceW, badgeH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = g.cd > 0 ? '#1e293b' : shortGold ? '#450a0a' : '#451a03';
+    ctx.strokeStyle = g.cd > 0 ? '#64748b' : shortGold ? '#dc2626' : '#facc15';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(priceX - priceW / 2, badgeY - badgeH / 2, priceW, badgeH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = g.cd > 0 ? '#94a3b8' : shortGold ? '#fca5a5' : '#fde047';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(priceText, priceX, badgeY + 0.5);
+
+    ctx.restore();
+  }
+
+  private drawZeusActiveHudOverlay(
+    g: StageGadgetState,
+    engine: GameEngine,
+    ui: RenderUIState
+  ): void {
+    const ctx = this.ctx;
+    const isHover = Boolean(ui.hoveredGadget);
+    const canAfford = engine.gold >= g.cost;
+    const scale = isHover ? 1.07 : 1;
+    const r = 25;
+
+    ctx.save();
+    ctx.translate(g.x, g.y);
+
+    // Always-unoccluded Zeus Altar label pill drawn ON TOP of active thunderbolts!
+    const shortLbl = translate(engine.lang, 'gadget.zeus.short');
+    const nameLbl = translate(engine.lang, 'gadget.zeus.name');
+    const labelText =
+      shortLbl !== 'gadget.zeus.short'
+        ? shortLbl
+        : nameLbl !== 'gadget.zeus.name'
+          ? nameLbl
+          : 'ZEUS';
+    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    ctx.font = labelFont;
+    const pillW = Math.max(58, Math.min(134, Math.ceil(ctx.measureText(labelText).width) + 14));
+    const pillH = 16;
+    const pillY = -(r + 24) * scale;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2 + 1, pillY + 1.5, pillW, pillH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = '#0c2754';
+    ctx.strokeStyle = isHover ? '#ffffff' : '#fde047';
+    ctx.lineWidth = 1.75;
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2, pillY, pillW, pillH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#e0f2fe';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labelText, 0, pillY + pillH / 2 + 0.5, pillW - 8);
+
+    // Bottom flanking pills: Cooldown (left) + Price $60 (right)
+    const badgeY = (r - 3) * scale;
+    const badgeH = 16;
+    ctx.font = '900 10px monospace';
+
+    if (g.cd > 0) {
+      const cdText = `${Math.ceil(g.cd)}s`;
+      const cdW = Math.max(34, Math.ceil(ctx.measureText(cdText).width) + 10);
+      const cdX = -20 * scale;
+
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+      ctx.beginPath();
+      ctx.roundRect(cdX - cdW / 2 + 1, badgeY - badgeH / 2 + 1.5, cdW, badgeH, 6);
+      ctx.fill();
+
+      ctx.fillStyle = '#0c2754';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(cdX - cdW / 2, badgeY - badgeH / 2, cdW, badgeH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#e0f2fe';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cdText, cdX, badgeY + 0.5);
+    }
+
+    const priceText = `$${g.cost}`;
+    const priceW = Math.max(34, Math.ceil(ctx.measureText(priceText).width) + 10);
+    const priceX = (g.cd > 0 ? 20 : 16) * scale;
+    const shortGold = !canAfford;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+    ctx.beginPath();
+    ctx.roundRect(priceX - priceW / 2 + 1, badgeY - badgeH / 2 + 1.5, priceW, badgeH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = g.cd > 0 ? '#1e293b' : shortGold ? '#450a0a' : '#451a03';
+    ctx.strokeStyle = g.cd > 0 ? '#64748b' : shortGold ? '#dc2626' : '#facc15';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(priceX - priceW / 2, badgeY - badgeH / 2, priceW, badgeH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = g.cd > 0 ? '#94a3b8' : shortGold ? '#fca5a5' : '#fde047';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(priceText, priceX, badgeY + 0.5);
+
+    ctx.restore();
+  }
+
   private drawSpotlightAirOverlay(g: StageGadgetState, engine: GameEngine): void {
     const ctx = this.ctx;
     const t = engine.time > 0 ? engine.time : this.uiAnimTime;
@@ -8830,6 +10321,8 @@ export class GameRenderer {
     const isChampagne = (g.kind as string) === 'champagne';
     const isThruster = (g.kind as string) === 'thruster';
     const isKillswitch = (g.kind as string) === 'killswitch';
+    const isSlot = (g.kind as string) === 'slot';
+    const isZeus = (g.kind as string) === 'zeus';
     const isReady = g.cd <= 0 && g.activeTimer <= 0;
     const isActive = g.activeTimer > 0;
     const canAfford = engine.gold >= g.cost;
@@ -8869,6 +10362,14 @@ export class GameRenderer {
         halo.addColorStop(0, isActive ? 'rgba(103, 232, 249, 0.85)' : isHover ? 'rgba(254, 202, 202, 0.78)' : 'rgba(244, 63, 94, 0.52)');
         halo.addColorStop(0.55, isActive ? 'rgba(232, 121, 249, 0.46)' : isHover ? 'rgba(34, 211, 238, 0.34)' : 'rgba(34, 211, 238, 0.20)');
         halo.addColorStop(1, 'rgba(15, 7, 38, 0)');
+      } else if (isSlot) {
+        halo.addColorStop(0, isActive ? 'rgba(255, 253, 224, 0.88)' : isHover ? 'rgba(254, 240, 138, 0.78)' : 'rgba(250, 204, 21, 0.50)');
+        halo.addColorStop(0.55, isActive ? 'rgba(239, 68, 68, 0.42)' : isHover ? 'rgba(245, 158, 11, 0.34)' : 'rgba(220, 38, 38, 0.20)');
+        halo.addColorStop(1, 'rgba(6, 78, 59, 0)');
+      } else if (isZeus) {
+        halo.addColorStop(0, isActive ? 'rgba(255, 255, 255, 0.90)' : isHover ? 'rgba(224, 242, 254, 0.80)' : 'rgba(56, 189, 248, 0.52)');
+        halo.addColorStop(0.55, isActive ? 'rgba(250, 204, 21, 0.48)' : isHover ? 'rgba(250, 204, 21, 0.34)' : 'rgba(29, 78, 216, 0.22)');
+        halo.addColorStop(1, 'rgba(14, 165, 233, 0)');
       } else {
         halo.addColorStop(0, isHover ? 'rgba(103, 232, 249, 0.62)' : 'rgba(34, 211, 238, 0.38)');
         halo.addColorStop(0.6, isHover ? 'rgba(56, 189, 248, 0.28)' : 'rgba(14, 165, 233, 0.14)');
@@ -8895,7 +10396,11 @@ export class GameRenderer {
                 ? `rgba(251, 146, 60, ${(1 - ringF) * 0.90})`
                 : isKillswitch
                   ? `rgba(244, 63, 94, ${(1 - ringF) * 0.92})`
-                  : `rgba(103, 232, 249, ${(1 - ringF) * 0.78})`;
+                  : isSlot
+                    ? `rgba(253, 224, 71, ${(1 - ringF) * 0.92})`
+                    : isZeus
+                      ? `rgba(56, 189, 248, ${(1 - ringF) * 0.92})`
+                      : `rgba(103, 232, 249, ${(1 - ringF) * 0.78})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, r + 2 + ringF * 14, 0, Math.PI * 2);
@@ -9142,6 +10647,107 @@ export class GameRenderer {
       ctx.arc(0, 0, r + 0.3, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+    } else if (isSlot) {
+      // Day 9 Gleaming Chrome-and-Gold 7-7-7 Slot Machine Lever Console!
+      const pullOff = isActive ? Math.sin(t * 14) * 5 + 9 : isHover ? 3 : 0;
+      // Mechanical chrome pull-lever arm extending from right housing + ruby ball knob
+      ctx.fillStyle = '#64748b';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(r + 1, -4.5, 6.5, 9, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(r + 6, 0);
+      ctx.lineTo(r + 11.5, -14 + pullOff);
+      ctx.stroke();
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      // Glossy ruby-red slot lever ball knob
+      ctx.fillStyle = '#dc2626';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(r + 12, -16 + pullOff, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.beginPath();
+      ctx.arc(r + 10.6, -17.6 + pullOff, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brushed-gold & polished-chrome slot machine outer bezel
+      const slotBezel = ctx.createLinearGradient(-r, -r, r, r);
+      slotBezel.addColorStop(0, '#fef9c3');
+      slotBezel.addColorStop(0.28, '#eab308');
+      slotBezel.addColorStop(0.62, '#cbd5e1');
+      slotBezel.addColorStop(1, '#ca8a04');
+      ctx.fillStyle = slotBezel;
+      ctx.strokeStyle = isHover ? '#ffffff' : isActive ? '#fef08a' : '#450a0a';
+      ctx.lineWidth = isHover ? 3 : 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 8 blinking golden-white casino marquee bulbs around bezel
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const lit = Math.sin(t * (isActive ? 16 : 6) - i * 0.9) > 0;
+        ctx.fillStyle = lit ? '#fffbeb' : '#b45309';
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * (r + 1.0), Math.sin(a) * (r + 1.0), 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (isZeus) {
+      // Day 10 Radiant Sapphire-and-Gold Zeus Lightning Orb Altar Console!
+      // 4 gilded temple altar wing mounts radiating diagonally
+      for (let w = 0; w < 4; w++) {
+        const wa = (w * Math.PI) / 2 + Math.PI / 4;
+        ctx.save();
+        ctx.rotate(wa);
+        ctx.fillStyle = '#fffef7';
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(r - 1.5, -4.5, 9.5, 9, 2.2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isActive ? '#fef08a' : '#38bdf8';
+        ctx.fillRect(r + 2.0, -1.8, 3.6, 3.6);
+        ctx.restore();
+      }
+
+      // Imperial gold-and-ivory celestial altar rim
+      const zeusBezel = ctx.createLinearGradient(-r, -r, r, r);
+      zeusBezel.addColorStop(0, '#fef9c3');
+      zeusBezel.addColorStop(0.35, '#facc15');
+      zeusBezel.addColorStop(0.72, '#d97706');
+      zeusBezel.addColorStop(1, '#fef08a');
+      ctx.fillStyle = zeusBezel;
+      ctx.strokeStyle = isHover ? '#ffffff' : isActive ? '#7dd3fc' : '#0c4a6e';
+      ctx.lineWidth = isHover ? 3 : 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rotating celestial azure lightning rune ring
+      ctx.strokeStyle = isActive ? '#ffffff' : '#38bdf8';
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([6, 5]);
+      ctx.lineDashOffset = -t * (isActive ? 34 : 14);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
     } else {
       // Glowing cyan Server Reboot console bezel
       ctx.fillStyle = '#0c192c';
@@ -9247,6 +10853,34 @@ export class GameRenderer {
         dishGrad.addColorStop(0.75, '#b91c1c');
         dishGrad.addColorStop(1, '#450a0a');
       }
+    } else if (isSlot) {
+      if (isActive) {
+        dishGrad.addColorStop(0, '#fffbeb');
+        dishGrad.addColorStop(0.45, '#facc15');
+        dishGrad.addColorStop(1, '#991b1b');
+      } else if (g.cd > 0) {
+        dishGrad.addColorStop(0, '#334155');
+        dishGrad.addColorStop(1, '#0f172a');
+      } else {
+        dishGrad.addColorStop(0, '#991b1b');
+        dishGrad.addColorStop(0.65, '#450a0a');
+        dishGrad.addColorStop(1, '#1c0707');
+      }
+    } else if (isZeus) {
+      if (isActive) {
+        dishGrad.addColorStop(0, '#ffffff');
+        dishGrad.addColorStop(0.4, '#fef08a');
+        dishGrad.addColorStop(0.75, '#38bdf8');
+        dishGrad.addColorStop(1, '#1d4ed8');
+      } else if (g.cd > 0) {
+        dishGrad.addColorStop(0, '#1e3a5f');
+        dishGrad.addColorStop(1, '#0b1630');
+      } else {
+        dishGrad.addColorStop(0, '#7dd3fc');
+        dishGrad.addColorStop(0.38, '#0284c7');
+        dishGrad.addColorStop(0.78, '#1e3a8a');
+        dishGrad.addColorStop(1, '#0c1f4a');
+      }
     } else {
       if (isActive) {
         dishGrad.addColorStop(0, '#e0f2fe');
@@ -9278,7 +10912,13 @@ export class GameRenderer {
                 ? isActive
                   ? '#cffafe'
                   : '#fca5a5'
-                : '#38bdf8';
+                : isSlot
+                  ? '#fef08a'
+                  : isZeus
+                    ? isActive
+                      ? '#ffffff'
+                      : '#fde047'
+                    : '#38bdf8';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
@@ -9460,6 +11100,82 @@ export class GameRenderer {
         this.drawFourPointStar(0, -10.5, 4.2 * sp, isActive ? '#ffffff' : '#67e8f9');
       }
       ctx.restore();
+    } else if (isSlot) {
+      // Crisp 7-7-7 Triple-Reel Jackpot Window inside Slot Machine Console!
+      ctx.save();
+      const reelW = 30;
+      const reelH = 16;
+      // Ivory-chrome recessed triple-reel bar
+      ctx.fillStyle = g.cd > 0 ? '#1e293b' : '#fffbeb';
+      ctx.strokeStyle = g.cd > 0 ? '#64748b' : '#ca8a04';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-reelW / 2, -reelH / 2, reelW, reelH, 3.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Divider hairlines between the 3 reels
+      ctx.strokeStyle = g.cd > 0 ? '#475569' : '#cbd5e1';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(-reelW / 6, -reelH / 2 + 1);
+      ctx.lineTo(-reelW / 6, reelH / 2 - 1);
+      ctx.moveTo(reelW / 6, -reelH / 2 + 1);
+      ctx.lineTo(reelW / 6, reelH / 2 - 1);
+      ctx.stroke();
+
+      // Bold golden-red "7 7 7" digits (subtle slot jitter when active!)
+      ctx.font = '900 11.5px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = -1; i <= 1; i++) {
+        const jitterY = isActive ? Math.sin(t * 28 + i * 2.1) * 1.8 : 0;
+        ctx.fillStyle = g.cd > 0 ? '#64748b' : isActive ? '#dc2626' : '#b91c1c';
+        ctx.fillText('7', i * 10, 0.8 + jitterY);
+      }
+
+      if (isActive || (isReady && canAfford)) {
+        const sp = 0.65 + 0.35 * Math.sin(t * 9.5);
+        this.drawFourPointStar(0, -13, 4.4 * sp, '#fef08a');
+      }
+      ctx.restore();
+    } else if (isZeus) {
+      // Radiant Sapphire-and-Gold Zeus Lightning Orb Emblem + crackling golden bolt!
+      ctx.save();
+      const orbPulse = 0.78 + 0.22 * Math.sin(t * (isActive ? 18 : 6.5));
+      // Glossy sapphire orb specular highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.30)';
+      ctx.beginPath();
+      ctx.ellipse(-5.5, -7.5, 7.2, 3.6, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Blazing imperial-gold lightning bolt vector inside the sapphire orb
+      ctx.fillStyle = isActive
+        ? '#ffffff'
+        : g.cd > 0
+          ? '#64748b'
+          : canAfford
+            ? '#fef08a'
+            : '#fca5a5';
+      ctx.strokeStyle = isActive ? '#0284c7' : '#78350f';
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(2.5, -13);
+      ctx.lineTo(-7.5, 0.5);
+      ctx.lineTo(-0.5, 0.5);
+      ctx.lineTo(-3.5, 13);
+      ctx.lineTo(7.5, -1.5);
+      ctx.lineTo(0.8, -1.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      if (isActive || (isReady && canAfford)) {
+        this.drawFourPointStar(7, -9, 4.2 * orbPulse, '#ffffff');
+        this.drawFourPointStar(-8, 8, 3.2 * orbPulse, '#7dd3fc');
+      }
+      ctx.restore();
     } else {
       // Glowing cyan cooling fan + power ring emblem
       const fanSpeed = isActive ? 14 : g.cd > 0 ? 0.4 : 2.8;
@@ -9497,9 +11213,9 @@ export class GameRenderer {
     // Active duration glowing progress arc
     if (isActive) {
       const aFrac = Math.max(0, Math.min(1, g.activeTimer / Math.max(0.1, g.maxActive)));
-      ctx.strokeStyle = isRoadblock
+      ctx.strokeStyle = isRoadblock || isSlot
         ? '#fef08a'
-        : isSpotlight || isChampagne || isThruster
+        : isSpotlight || isChampagne || isThruster || isZeus
           ? '#ffffff'
           : isKillswitch
             ? '#67e8f9'
@@ -9529,7 +11245,7 @@ export class GameRenderer {
       ctx.restore();
 
       ctx.strokeStyle =
-        isRoadblock || isSpotlight || isFilibuster || isChampagne
+        isRoadblock || isSpotlight || isFilibuster || isChampagne || isSlot
           ? 'rgba(250, 204, 21, 0.85)'
           : isThruster
             ? 'rgba(251, 146, 60, 0.90)'
@@ -9549,7 +11265,7 @@ export class GameRenderer {
       ctx.lineWidth = 3.5;
       ctx.strokeText(secLabel, 0, 1);
       ctx.fillStyle =
-        isRoadblock || isSpotlight || isFilibuster || isChampagne || isThruster
+        isRoadblock || isSpotlight || isFilibuster || isChampagne || isThruster || isSlot
           ? '#fef08a'
           : isKillswitch
             ? '#67e8f9'
@@ -9559,7 +11275,7 @@ export class GameRenderer {
 
     ctx.restore(); // end scale
 
-    // When Day 5 Filibuster paper mountain, Day 6 Champagne foam, Day 7 Thruster plasma, or Day 8 Kill-Switch glitch grid is active, draw label/cooldown/cost pills ON TOP so they are NEVER occluded!
+    // When active gadget VFX could cover the console, draw label/cooldown/cost pills ON TOP after drawComedyEffects so they are NEVER occluded!
     if (
       (isFilibuster && isActive) ||
       (isChampagne &&
@@ -9567,7 +11283,11 @@ export class GameRenderer {
       (isThruster &&
         (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'thrusterBlast'))) ||
       (isKillswitch &&
-        (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'killswitchGlitch')))
+        (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'killswitchGlitch'))) ||
+      (isSlot &&
+        (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'slotJackpot'))) ||
+      (isZeus &&
+        (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'zeusBolt')))
     ) {
       ctx.restore();
       return;
@@ -9606,6 +11326,18 @@ export class GameRenderer {
         const n = translate(engine.lang, 'gadget.killswitch.name');
         return n !== 'gadget.killswitch.name' ? n : 'KILL-SWITCH';
       }
+      if (isSlot) {
+        const s = translate(engine.lang, 'gadget.slot.short');
+        if (s !== 'gadget.slot.short') return s;
+        const n = translate(engine.lang, 'gadget.slot.name');
+        return n !== 'gadget.slot.name' ? n : 'SLOT';
+      }
+      if (isZeus) {
+        const s = translate(engine.lang, 'gadget.zeus.short');
+        if (s !== 'gadget.zeus.short') return s;
+        const n = translate(engine.lang, 'gadget.zeus.name');
+        return n !== 'gadget.zeus.name' ? n : 'ZEUS';
+      }
       return translate(engine.lang, 'canvas.reboot');
     };
     const labelText = resolveGadgetLabel();
@@ -9632,12 +11364,16 @@ export class GameRenderer {
               ? '#0f172a'
               : isKillswitch
                 ? '#1e0b2e'
-                : '#082f49';
+                : isSlot
+                  ? '#450a0a'
+                  : isZeus
+                    ? '#0c2754'
+                    : '#082f49';
     ctx.strokeStyle = isHover
       ? '#ffffff'
-      : isRoadblock
+      : isRoadblock || isSlot
         ? '#facc15'
-        : isSpotlight || isChampagne
+        : isSpotlight || isChampagne || isZeus
           ? '#fef08a'
           : isFilibuster
             ? '#eab308'
@@ -9653,7 +11389,7 @@ export class GameRenderer {
     ctx.stroke();
 
     ctx.fillStyle =
-      isRoadblock || isSpotlight || isFilibuster || isChampagne || isThruster
+      isRoadblock || isSpotlight || isFilibuster || isChampagne || isThruster || isSlot
         ? '#fef08a'
         : isKillswitch
           ? '#67e8f9'
@@ -9763,6 +11499,8 @@ export class GameRenderer {
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
     const isMeta = theme === 'meta';
+    const isCasino = theme === 'casino';
+    const isOlympus = theme === 'olympus';
     const pulse = 0.5 + 0.5 * Math.sin((engine.time > 0 ? engine.time : this.uiAnimTime) * 4.2);
 
     for (const pad of stage.pads) {
@@ -9775,8 +11513,8 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(pad.x, pad.y);
 
-      // Stage 3/4/7/8: Subtle outer rim light around dark build pedestals so they pop cleanly
-      if (isFurnace || isStudio || isMoon || isMeta) {
+      // Stage 3/4/7/8/9: Subtle outer rim light around dark build pedestals so they pop cleanly
+      if (isFurnace || isStudio || isMoon || isMeta || isCasino) {
         const padRim = isFurnace
           ? this.getGlowSprite(
               'pad-rim-furnace',
@@ -9788,38 +11526,49 @@ export class GameRenderer {
               ],
               0.35
             )
-          : isMeta
+          : isCasino
             ? this.getGlowSprite(
-                'pad-rim-meta',
+                'pad-rim-casino',
                 64,
                 [
-                  [0, 'rgba(232, 121, 249, 0.30)'],
-                  [0.58, 'rgba(34, 211, 238, 0.20)'],
-                  [1, 'rgba(9, 7, 26, 0)'],
+                  [0, 'rgba(250, 204, 21, 0.30)'],
+                  [0.62, 'rgba(245, 158, 11, 0.16)'],
+                  [1, 'rgba(6, 78, 59, 0)'],
                 ],
                 0.35
               )
-            : isMoon
+            : isMeta
               ? this.getGlowSprite(
-                  'pad-rim-moon',
+                  'pad-rim-meta',
                   64,
                   [
-                    [0, 'rgba(56, 189, 248, 0.28)'],
-                    [0.62, 'rgba(245, 158, 11, 0.14)'],
-                    [1, 'rgba(14, 23, 42, 0)'],
+                    [0, 'rgba(232, 121, 249, 0.30)'],
+                    [0.58, 'rgba(34, 211, 238, 0.20)'],
+                    [1, 'rgba(9, 7, 26, 0)'],
                   ],
                   0.35
                 )
-              : this.getGlowSprite(
-                  'pad-rim-studio',
-                  64,
-                  [
-                    [0, 'rgba(251, 191, 36, 0.24)'],
-                    [0.65, 'rgba(244, 63, 94, 0.14)'],
-                    [1, 'rgba(25, 23, 41, 0)'],
-                  ],
-                  0.35
-                );
+              : isMoon
+                ? this.getGlowSprite(
+                    'pad-rim-moon',
+                    64,
+                    [
+                      [0, 'rgba(56, 189, 248, 0.28)'],
+                      [0.62, 'rgba(245, 158, 11, 0.14)'],
+                      [1, 'rgba(14, 23, 42, 0)'],
+                    ],
+                    0.35
+                  )
+                : this.getGlowSprite(
+                    'pad-rim-studio',
+                    64,
+                    [
+                      [0, 'rgba(251, 191, 36, 0.24)'],
+                      [0.65, 'rgba(244, 63, 94, 0.14)'],
+                      [1, 'rgba(25, 23, 41, 0)'],
+                    ],
+                    0.35
+                  );
         if (padRim) {
           ctx.globalAlpha = 0.7 + pulse * 0.3;
           ctx.drawImage(padRim, -46, -24, 92, 52);
@@ -9827,16 +11576,18 @@ export class GameRenderer {
         }
       }
 
-      // Soft ground shadow under stone/aerospace/neon-crystal foundation
-      ctx.fillStyle = isFurnace || isStudio || isMoon || isMeta
-        ? 'rgba(4, 8, 18, 0.62)'
-        : isYacht
-          ? 'rgba(6, 26, 46, 0.42)'
-          : isCourt
-            ? 'rgba(42, 32, 20, 0.36)'
-            : isBridge
-              ? 'rgba(20, 22, 14, 0.48)'
-              : 'rgba(18, 32, 12, 0.42)';
+      // Soft ground shadow under stone/aerospace/neon-crystal/casino/olympus foundation
+      ctx.fillStyle = isFurnace || isStudio || isMoon || isMeta || isCasino
+        ? 'rgba(4, 8, 18, 0.60)'
+        : isOlympus
+          ? 'rgba(14, 116, 144, 0.26)'
+          : isYacht
+            ? 'rgba(6, 26, 46, 0.42)'
+            : isCourt
+              ? 'rgba(42, 32, 20, 0.36)'
+              : isBridge
+                ? 'rgba(20, 22, 14, 0.48)'
+                : 'rgba(18, 32, 12, 0.42)';
       ctx.beginPath();
       ctx.ellipse(0, 7, 37, 20, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -9847,31 +11598,35 @@ export class GameRenderer {
           ? `rgba(250, 204, 21, ${0.7 + pulse * 0.3})`
           : isMeta
             ? 'rgba(240, 171, 252, 0.92)'
-            : isFurnace || isMoon
+            : isFurnace || isMoon || isOlympus
               ? 'rgba(103, 232, 249, 0.88)'
-              : 'rgba(254, 240, 138, 0.75)';
+              : 'rgba(254, 240, 138, 0.78)';
         ctx.lineWidth = isSelected ? 3.5 : 2.5;
         ctx.beginPath();
         ctx.ellipse(0, 0, 39, 21, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // Beveled stone / obsidian / studio / marble / yacht / aerospace titanium / neon crystal pad rim
+      // Beveled pad rim (walnut-gold casino poker rim / imperial marble-gold temple rim / etc.)
       ctx.fillStyle = isFurnace
         ? '#1e293b'
         : isMoon
           ? '#1e293b'
           : isMeta
             ? '#130c2e'
-            : isStudio
-              ? '#2c223c'
-              : isYacht
-                ? '#0c2340'
-                : isCourt
-                  ? '#7c5d36'
-                  : isBridge
-                    ? '#576071'
-                    : '#64748b';
+            : isCasino
+              ? '#3b180c'
+              : isOlympus
+                ? '#eab308'
+                : isStudio
+                  ? '#2c223c'
+                  : isYacht
+                    ? '#0c2340'
+                    : isCourt
+                      ? '#7c5d36'
+                      : isBridge
+                        ? '#576071'
+                        : '#64748b';
       ctx.strokeStyle =
         isFurnace || isStudio
           ? '#070b14'
@@ -9879,11 +11634,15 @@ export class GameRenderer {
             ? '#22d3ee'
             : isMoon
               ? '#f59e0b'
-              : isYacht
-                ? '#ca8a04'
-                : isCourt
-                  ? '#3b2e20'
-                  : '#1e293b';
+              : isCasino
+                ? '#eab308'
+                : isOlympus
+                  ? '#0284c7'
+                  : isYacht
+                    ? '#ca8a04'
+                    : isCourt
+                      ? '#3b2e20'
+                      : '#1e293b';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.ellipse(0, 3, 35, 18.5, 0, 0, Math.PI * 2);
@@ -9900,6 +11659,14 @@ export class GameRenderer {
           grad.addColorStop(0, '#fae8ff');
           grad.addColorStop(0.55, '#a855f7');
           grad.addColorStop(1, '#0891b2');
+        } else if (isCasino) {
+          grad.addColorStop(0, '#fef9c3');
+          grad.addColorStop(0.5, '#10b981');
+          grad.addColorStop(1, '#065f46');
+        } else if (isOlympus) {
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.55, '#bae6fd');
+          grad.addColorStop(1, '#fde047');
         } else if (isFurnace || isMoon) {
           grad.addColorStop(0, '#bae6fd');
           grad.addColorStop(1, '#0284c7');
@@ -9913,6 +11680,16 @@ export class GameRenderer {
           grad.addColorStop(0, '#fffdf7');
           grad.addColorStop(1, '#e2d7be');
         }
+      } else if (isCasino) {
+        // Plush deep-emerald velvet casino felt deck!
+        grad.addColorStop(0, '#059669');
+        grad.addColorStop(0.55, '#047857');
+        grad.addColorStop(1, '#064e3b');
+      } else if (isOlympus) {
+        // Sunlit ivory-marble & celestial alabaster temple deck!
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.6, '#fefce8');
+        grad.addColorStop(1, '#dbeafe');
       } else if (isMeta) {
         grad.addColorStop(0, '#3b1d6a');
         grad.addColorStop(0.52, '#22154d');
@@ -9948,44 +11725,56 @@ export class GameRenderer {
           ? isHover
             ? '#ffffff'
             : 'rgba(232, 121, 249, 0.84)'
-          : isFurnace || isMoon
+          : isCasino
             ? isHover
-              ? '#e0f2fe'
-              : isMoon
-                ? 'rgba(56, 189, 248, 0.78)'
-                : 'rgba(56, 189, 248, 0.65)'
-            : isStudio
+              ? '#fffbeb'
+              : '#fde047'
+            : isOlympus
               ? isHover
-                ? '#fef9c3'
-                : 'rgba(250, 204, 21, 0.68)'
-              : isYacht
+                ? '#0284c7'
+                : '#eab308'
+              : isFurnace || isMoon
                 ? isHover
-                  ? '#0c2340'
-                  : '#ca8a04'
-                : isCourt
-                  ? '#6b4e2b'
-                  : '#334155';
+                  ? '#e0f2fe'
+                  : isMoon
+                    ? 'rgba(56, 189, 248, 0.78)'
+                    : 'rgba(56, 189, 248, 0.65)'
+                : isStudio
+                  ? isHover
+                    ? '#fef9c3'
+                    : 'rgba(250, 204, 21, 0.68)'
+                  : isYacht
+                    ? isHover
+                      ? '#0c2340'
+                      : '#ca8a04'
+                    : isCourt
+                      ? '#6b4e2b'
+                      : '#334155';
       ctx.lineWidth = isSelected ? 2.8 : 2.2;
       ctx.beginPath();
       ctx.ellipse(0, 0, 34, 17.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Carved stone / brass / aerospace / neon-crystal facet notches around edge
+      // Carved stone / brass / aerospace / neon-crystal / casino poker-chip / temple marble facet notches around edge
       ctx.strokeStyle = isMeta
         ? 'rgba(103, 232, 249, 0.52)'
-        : isFurnace
-          ? 'rgba(125, 211, 252, 0.34)'
-          : isMoon
-            ? 'rgba(251, 146, 60, 0.56)'
-            : isStudio
-              ? 'rgba(253, 224, 71, 0.34)'
-              : isYacht
-                ? 'rgba(180, 124, 22, 0.45)'
-                : isCourt
-                  ? 'rgba(120, 88, 46, 0.34)'
-                  : 'rgba(51, 65, 85, 0.35)';
-      ctx.lineWidth = 1.4;
+        : isCasino
+          ? 'rgba(254, 240, 138, 0.68)'
+          : isOlympus
+            ? 'rgba(202, 138, 4, 0.52)'
+            : isFurnace
+              ? 'rgba(125, 211, 252, 0.34)'
+              : isMoon
+                ? 'rgba(251, 146, 60, 0.56)'
+                : isStudio
+                  ? 'rgba(253, 224, 71, 0.34)'
+                  : isYacht
+                    ? 'rgba(180, 124, 22, 0.45)'
+                    : isCourt
+                      ? 'rgba(120, 88, 46, 0.34)'
+                      : 'rgba(51, 65, 85, 0.35)';
+      ctx.lineWidth = isCasino ? 2.1 : 1.4;
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
         ctx.beginPath();
@@ -9994,22 +11783,26 @@ export class GameRenderer {
         ctx.stroke();
       }
 
-      // Inner carved / aerospace / holographic docking ring
+      // Inner carved / aerospace / holographic / casino / temple docking ring
       ctx.strokeStyle = isSelected
         ? 'rgba(133, 77, 14, 0.55)'
         : isMeta
           ? 'rgba(34, 211, 238, 0.72)'
-          : isFurnace
-            ? 'rgba(192, 132, 252, 0.48)'
-            : isMoon
-              ? 'rgba(103, 232, 249, 0.65)'
-              : isStudio
-                ? 'rgba(251, 113, 133, 0.50)'
-                : isYacht
-                  ? 'rgba(12, 35, 64, 0.55)'
-                  : isCourt
-                    ? 'rgba(161, 98, 7, 0.48)'
-                    : 'rgba(71, 85, 105, 0.48)';
+          : isCasino
+            ? 'rgba(254, 240, 138, 0.78)'
+            : isOlympus
+              ? 'rgba(2, 132, 199, 0.62)'
+              : isFurnace
+                ? 'rgba(192, 132, 252, 0.48)'
+                : isMoon
+                  ? 'rgba(103, 232, 249, 0.65)'
+                  : isStudio
+                    ? 'rgba(251, 113, 133, 0.50)'
+                    : isYacht
+                      ? 'rgba(12, 35, 64, 0.55)'
+                      : isCourt
+                        ? 'rgba(161, 98, 7, 0.48)'
+                        : 'rgba(71, 85, 105, 0.48)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.ellipse(0, 0, 23, 11.5, 0, 0, Math.PI * 2);
@@ -10022,25 +11815,33 @@ export class GameRenderer {
           ? isHover
             ? '#ffffff'
             : '#f0abfc'
-          : isFurnace || isMoon
+          : isCasino
             ? isHover
               ? '#ffffff'
-              : '#67e8f9'
-            : isStudio
+              : '#fef08a'
+            : isOlympus
               ? isHover
-                ? '#451a03'
-                : '#fde047'
-              : isYacht
+                ? '#0284c7'
+                : '#b45309'
+              : isFurnace || isMoon
                 ? isHover
-                  ? '#ca8a04'
-                  : '#0c2340'
-                : isCourt
+                  ? '#ffffff'
+                  : '#67e8f9'
+                : isStudio
                   ? isHover
                     ? '#451a03'
-                    : '#6b4e2b'
-                  : isHover
-                    ? '#0f172a'
-                    : '#475569';
+                    : '#fde047'
+                  : isYacht
+                    ? isHover
+                      ? '#ca8a04'
+                      : '#0c2340'
+                    : isCourt
+                      ? isHover
+                        ? '#451a03'
+                        : '#6b4e2b'
+                      : isHover
+                        ? '#0f172a'
+                        : '#475569';
       ctx.font = '900 18px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -10381,23 +12182,29 @@ export class GameRenderer {
         ctx.stroke();
       }
       ctx.restore();
-    } else if (heroId === 'pr_queen' && h.stance === 'vip') {
-      // Wide glamorous golden VIP charm aura ring (120px) when PR Queen is escorting a VIP!
-      const charmR = 120;
+    } else if ((heroId === 'pr_queen' || heroId === 'vc_whale') && h.stance === 'vip') {
+      // Wide glamorous golden VIP charm aura ring when PR Queen or VC Whale (2.5x VIP!) is escorting a VIP!
+      const isWhale = heroId === 'vc_whale';
+      const charmR = isWhale ? 104 : 120;
       const pulse = 0.82 + 0.18 * Math.sin(t * 4.8);
       ctx.save();
       const charmGrad = ctx.createRadialGradient(h.x, h.y, 20, h.x, h.y, charmR);
-      charmGrad.addColorStop(0, 'rgba(254, 249, 195, 0.08)');
-      charmGrad.addColorStop(0.72, `rgba(250, 204, 21, ${0.09 * pulse})`);
-      charmGrad.addColorStop(0.95, `rgba(34, 211, 238, ${0.14 * pulse})`);
+      charmGrad.addColorStop(0, 'rgba(254, 249, 195, 0.09)');
+      charmGrad.addColorStop(0.72, `rgba(250, 204, 21, ${0.10 * pulse})`);
+      charmGrad.addColorStop(
+        0.95,
+        isWhale ? `rgba(16, 185, 129, ${0.16 * pulse})` : `rgba(34, 211, 238, ${0.14 * pulse})`
+      );
       charmGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
       ctx.fillStyle = charmGrad;
       ctx.beginPath();
       ctx.arc(h.x, h.y, charmR, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = `rgba(253, 224, 71, ${0.52 * pulse})`;
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = isWhale
+        ? `rgba(250, 204, 21, ${0.62 * pulse})`
+        : `rgba(253, 224, 71, ${0.52 * pulse})`;
+      ctx.lineWidth = isWhale ? 2.0 : 1.8;
       ctx.setLineDash([8, 8]);
       ctx.lineDashOffset = -t * 22;
       ctx.beginPath();
@@ -10419,6 +12226,8 @@ export class GameRenderer {
     const isYacht = theme === 'yacht';
     const isMoon = theme === 'moon';
     const isMeta = theme === 'meta';
+    const isCasino = theme === 'casino';
+    const isOlympus = theme === 'olympus';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
     const img = assets.get('castle-t3');
     const maxLives = Math.max(1, engine.maxLives);
@@ -10495,6 +12304,51 @@ export class GameRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
+    } else if (isCasino) {
+      // Stage 9 (Vegas IPO Casino): Warm high-roller champagne-gold & emerald penthouse halo beneath castle!
+      const pulse = 0.82 + 0.18 * Math.sin(animT * 2.5);
+      const casHalo = ctx.createRadialGradient(2, 54, 18, 2, 54, 144);
+      casHalo.addColorStop(0, `rgba(254, 240, 138, ${0.34 * pulse})`);
+      casHalo.addColorStop(0.5, `rgba(220, 38, 38, ${0.18 * pulse})`);
+      casHalo.addColorStop(0.82, `rgba(16, 185, 129, ${0.14 * pulse})`);
+      casHalo.addColorStop(1, 'rgba(6, 78, 59, 0)');
+      ctx.fillStyle = casHalo;
+      ctx.beginPath();
+      ctx.ellipse(2, 54, 144, 54, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(250, 204, 21, ${0.52 * pulse})`;
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([10, 8]);
+      ctx.lineDashOffset = -animT * 20;
+      ctx.beginPath();
+      ctx.ellipse(4, 55, 114, 42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    } else if (isOlympus) {
+      // Stage 10 (Cloud Olympus): Radiant celestial golden-azure cloud temple halo beneath castle!
+      const pulse = 0.84 + 0.16 * Math.sin(animT * 2.3);
+      const olyHalo = ctx.createRadialGradient(2, 54, 18, 2, 54, 148);
+      olyHalo.addColorStop(0, `rgba(255, 253, 224, ${0.40 * pulse})`);
+      olyHalo.addColorStop(0.52, `rgba(125, 211, 252, ${0.22 * pulse})`);
+      olyHalo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = olyHalo;
+      ctx.beginPath();
+      ctx.ellipse(2, 54, 148, 56, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(250, 204, 21, ${0.54 * pulse})`;
+      ctx.lineWidth = 1.9;
+      ctx.setLineDash([12, 8]);
+      ctx.lineDashOffset = -animT * 18;
+      ctx.beginPath();
+      ctx.ellipse(4, 55, 116, 44, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     // Stage 3 (4 AM Server Furnace): Extra cool cyan/violet server-glow reflection halo on the ground beneath the castle!
@@ -10535,15 +12389,17 @@ export class GameRenderer {
     }
 
     // Ground shadow
-    ctx.fillStyle = isFurnace || isStudio || isMoon || isMeta
-      ? 'rgba(4, 8, 20, 0.62)'
-      : isYacht
-        ? 'rgba(8, 28, 52, 0.40)'
-        : isCourt
-          ? 'rgba(42, 32, 18, 0.34)'
-          : isBridge
-            ? 'rgba(12, 16, 28, 0.48)'
-            : 'rgba(15, 23, 42, 0.38)';
+    ctx.fillStyle = isFurnace || isStudio || isMoon || isMeta || isCasino
+      ? 'rgba(4, 8, 20, 0.60)'
+      : isOlympus
+        ? 'rgba(14, 116, 144, 0.24)'
+        : isYacht
+          ? 'rgba(8, 28, 52, 0.40)'
+          : isCourt
+            ? 'rgba(42, 32, 18, 0.34)'
+            : isBridge
+              ? 'rgba(12, 16, 28, 0.48)'
+              : 'rgba(15, 23, 42, 0.38)';
     ctx.beginPath();
     ctx.ellipse(6, 56, 102, 37, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -10560,8 +12416,8 @@ export class GameRenderer {
       ctx.strokeRect(-70, -90, 140, 145);
     }
 
-    // Stage 2 (EU Audit Canyon) & Stage 4 (Studio): Warm amber/stage window glow!
-    if (isBridge || isStudio) {
+    // Stage 2 (EU Audit Canyon), Stage 4 (Studio), & Stage 9 (Casino): Warm amber/stage window glow!
+    if (isBridge || isStudio || isCasino) {
       this.drawCastleTwilightWindowGlow(engine, isCritical);
     } else if (isFurnace || isMoon) {
       // Stage 3 & Stage 7: Electric cyan & neon midnight telemetry glow!
@@ -11418,10 +13274,12 @@ export class GameRenderer {
   private drawTower(tw: Tower, engine: GameEngine, isSelected = false): void {
     const ctx = this.ctx;
     const roadTheme = getRoadTheme(engine.getStage());
-    const isFurnace = roadTheme === 'furnace' || roadTheme === 'meta';
+    const isFurnace = roadTheme === 'furnace' || roadTheme === 'meta' || roadTheme === 'casino';
     const isBeacon = (tw.type as string) === 'beacon';
     const isOverclocked = isTowerOverclocked(tw);
     const isBeaconBuffed = !isBeacon && getTowerBeaconSpeedMult(tw) < 0.99;
+    const slotFeverLeft = getTowerSlotFeverTimer(tw);
+    const diceDebuffLeft = getTowerDiceDebuffTimer(tw);
     const key = `tower-${tw.type}` as AssetKey;
     const img = assets.get(key);
     const { w, h } = this.getTowerSpriteSize(tw, img);
@@ -11455,9 +13313,66 @@ export class GameRenderer {
       ctx.fillRect(-26 * sizeScale, -110, 52 * sizeScale, 122);
     }
 
-    // Stage 3/8: Subtle rim light behind tower silhouette & base
+    // Stage 3/8/9: Subtle rim light behind tower silhouette & base
     if (isFurnace) {
-      this.drawFurnaceUnitRim(36 * sizeScale, 40 * sizeScale, -22 * sizeScale, isOverclocked ? 'gold' : 'blue');
+      this.drawFurnaceUnitRim(
+        36 * sizeScale,
+        40 * sizeScale,
+        -22 * sizeScale,
+        isOverclocked || roadTheme === 'casino' || slotFeverLeft > 0 ? 'gold' : 'blue'
+      );
+    }
+
+    // 0a. Day 9 Slot Machine Fever Buff: sparkling golden casino-fever ring beneath tower base!
+    if (slotFeverLeft > 0) {
+      const fFade = Math.min(1, slotFeverLeft * 2.2);
+      const fPulse = 0.8 + 0.2 * Math.sin(t * 9.2 + tw.id);
+      ctx.save();
+      ctx.globalAlpha = fFade;
+      const feverGlow = this.getGlowSprite('tower-slot-fever-gold', 96, [
+        [0, 'rgba(255, 253, 224, 0.48)'],
+        [0.52, 'rgba(250, 204, 21, 0.28)'],
+        [1, 'rgba(217, 119, 6, 0)'],
+      ]);
+      if (feverGlow) {
+        ctx.drawImage(feverGlow, -54 * sizeScale, 8 - 28 * sizeScale, 108 * sizeScale, 56 * sizeScale);
+      }
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.95 * fPulse})`;
+      ctx.fillStyle = `rgba(250, 204, 21, ${0.18 * fPulse})`;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 43 * sizeScale, 21 * sizeScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(251, 191, 36, ${0.9 * fPulse})`;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -t * 42;
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 49 * sizeScale, 24 * sizeScale, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // 0b. Day 9 Boss Loaded Dice Debuff: subtle crimson cursed dice aura ring beneath tower base!
+    if (diceDebuffLeft > 0) {
+      const dFade = Math.min(1, diceDebuffLeft * 2.2);
+      const dPulse = 0.8 + 0.2 * Math.sin(t * 7.8 + tw.id);
+      ctx.save();
+      ctx.globalAlpha = dFade;
+      ctx.fillStyle = `rgba(153, 27, 27, ${0.22 * dPulse})`;
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.90 * dPulse})`;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([7, 5]);
+      ctx.lineDashOffset = t * 28;
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 42 * sizeScale, 20.5 * sizeScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     // 0. Lv.4 Overclock Radiant Rotating Golden-Lightning Star Halo beneath tower base!
@@ -11960,12 +13875,171 @@ export class GameRenderer {
       this.drawTowerJammedOverlay(tw, engine, w, h, sizeScale);
     }
 
-    // 8. Day 7 Boss Orbital Regulator Frozen Tower Overlay (translucent crystalline cyan-blue orbital stasis cage + lock reticle)
+    // 8. Day 7 Boss Orbital Regulator / Day 10 Titan Frozen Tower Overlay (translucent crystalline cyan-blue orbital stasis cage + lock reticle)
     const frozenLeft = getTowerFrozenTimer(tw);
     if (frozenLeft > 0) {
       this.drawTowerFrozenOverlay(tw, engine, w, h, sizeScale, frozenLeft);
     }
 
+    // 9. Day 9 Slot Machine Fever Overlay: rising sparkling golden 777 casino sparks around buffed tower!
+    if (slotFeverLeft > 0) {
+      this.drawTowerSlotFeverOverlay(tw, engine, w, h, sizeScale, slotFeverLeft);
+    }
+
+    // 10. Day 9 Boss Dealer Loaded Dice Debuff Overlay: floating tilted crimson-ivory die pip & cursed shimmer!
+    if (diceDebuffLeft > 0) {
+      this.drawTowerDiceDebuffOverlay(tw, engine, w, h, sizeScale, diceDebuffLeft, frozenLeft > 0);
+    }
+
+    ctx.restore();
+  }
+
+  private drawTowerSlotFeverOverlay(
+    tw: Tower,
+    engine: GameEngine,
+    _w: number,
+    h: number,
+    sizeScale: number,
+    feverLeft: number
+  ): void {
+    const ctx = this.ctx;
+    const t = engine.time > 0 ? engine.time : this.uiAnimTime;
+    const alpha = Math.min(1, feverLeft * 2.2);
+    const topLocalY = (16 - h) * sizeScale;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // 6 sparkling golden casino stars & tiny "777" glow sparks rising around the buffed tower!
+    for (let s = 0; s < 6; s++) {
+      const sf = (t * (1.35 + (s % 3) * 0.25) + s * 0.17 + tw.id * 0.41) % 1;
+      const sx = Math.sin(t * 4.8 + s * 2.3 + tw.id) * (26 * sizeScale);
+      const sy = 6 - sf * (h * sizeScale * 0.96);
+      const sa = Math.sin(sf * Math.PI);
+      if (s % 2 === 0) {
+        this.drawFourPointStar(sx, sy, (3.4 + (s % 3) * 0.8) * sa, `rgba(254, 240, 138, ${0.95 * sa})`);
+      } else {
+        ctx.fillStyle = `rgba(250, 204, 21, ${0.92 * sa})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.0 * sa, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Compact gleaming "777" fever micro-spark badge hovering cleanly at upper-left flank
+    const bob = Math.sin(t * 7.2 + tw.id * 1.4) * 2.2;
+    const fx = -26 * sizeScale;
+    const fy = (16 - h * 0.72) * sizeScale + bob;
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.fillStyle = 'rgba(69, 10, 10, 0.92)';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-15, -7.5, 30, 15, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.font = '900 8.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('777', 0, 0.6);
+    this.drawFourPointStar(13.5, -6.2, 3.4, '#ffffff');
+    ctx.restore();
+
+    // Subtle upward golden fever shimmer crown at tower top
+    const crownPulse = 0.55 + 0.45 * Math.sin(t * 8.5 + tw.id);
+    this.drawFourPointStar(0, topLocalY - 3, 5.4 * crownPulse, 'rgba(255, 253, 224, 0.92)');
+    ctx.restore();
+  }
+
+  private drawTowerDiceDebuffOverlay(
+    tw: Tower,
+    engine: GameEngine,
+    _w: number,
+    h: number,
+    sizeScale: number,
+    diceLeft: number,
+    hasFrozen: boolean
+  ): void {
+    const ctx = this.ctx;
+    const t = engine.time > 0 ? engine.time : this.uiAnimTime;
+    const alpha = Math.min(1, diceLeft * 2.4);
+    const pulse = 0.8 + 0.2 * Math.sin(t * 8.4 + tw.id);
+    const topLocalY = (16 - h) * sizeScale;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Subtle crimson cursed halo over tower body
+    const curseGrad = ctx.createRadialGradient(0, topLocalY * 0.45, 4, 0, topLocalY * 0.45, 34 * sizeScale);
+    curseGrad.addColorStop(0, `rgba(220, 38, 38, ${0.24 * pulse})`);
+    curseGrad.addColorStop(0.68, `rgba(153, 27, 27, ${0.14 * pulse})`);
+    curseGrad.addColorStop(1, 'rgba(127, 29, 29, 0)');
+    ctx.fillStyle = curseGrad;
+    ctx.beginPath();
+    ctx.arc(0, topLocalY * 0.45, 34 * sizeScale, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Floating tilted crimson-and-ivory Loaded Die icon + countdown bar above tower!
+    const extraOffset = ((tw.jamTimer ?? 0) > 0 ? 20 : 0) + (hasFrozen ? 21 : 0);
+    const baseY = (tw.level === 3 ? topLocalY - 42 : topLocalY - 22) - extraOffset;
+    const dy = Math.max(-tw.y + 14, baseY) + Math.sin(t * 6.0 + tw.id) * 2.0;
+
+    // Sleek crimson debuff pill housing a crisp mini 3D crimson die pip + timer
+    const pillW = 54;
+    const pillH = 19;
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2 + 1, dy - pillH / 2 + 1.5, pillW, pillH, 6.5);
+    ctx.fill();
+
+    ctx.fillStyle = '#450a0a';
+    ctx.strokeStyle = '#f87171';
+    ctx.lineWidth = 1.65;
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2, dy - pillH / 2, pillW, pillH, 6.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Mini tilted crimson-gold loaded die with crisp ivory pips on left side of pill
+    ctx.save();
+    ctx.translate(-14.5, dy - 0.5);
+    ctx.rotate(Math.sin(t * 4.5 + tw.id) * 0.22 - 0.12);
+    ctx.fillStyle = '#dc2626';
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.roundRect(-5.6, -5.6, 11.2, 11.2, 2.2);
+    ctx.fill();
+    ctx.stroke();
+    // 5-pip casino die face dots
+    ctx.fillStyle = '#fffbeb';
+    for (const [px, py] of [
+      [-2.6, -2.6],
+      [2.6, -2.6],
+      [0, 0],
+      [-2.6, 2.6],
+      [2.6, 2.6],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(px, py, 1.05, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Debuff countdown text
+    ctx.fillStyle = '#fecaca';
+    ctx.font = '900 9.5px monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${diceLeft.toFixed(1)}s`, -4, dy - 0.5);
+
+    // Thin decaying crimson debuff bar along bottom of pill
+    const dRatio = Math.max(0, Math.min(1, diceLeft / 4.0));
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-pillW / 2 + 5, dy + pillH / 2 - 2.6, (pillW - 10) * dRatio, 1.8);
     ctx.restore();
   }
 
@@ -13326,9 +15400,11 @@ export class GameRenderer {
           ? ('hero-intern' as AssetKey)
           : heroId === 'ai_bot'
             ? ('hero-bot' as AssetKey)
-            : h.stance === 'vip'
-              ? 'hero-vip'
-              : 'hero-rage';
+            : heroId === 'vc_whale'
+              ? ('hero-whale' as AssetKey)
+              : h.stance === 'vip'
+                ? 'hero-vip'
+                : 'hero-rage';
     const heroWalkKey: AssetKey =
       heroId === 'pr_queen'
         ? ('hero-queen-walk' as AssetKey)
@@ -13336,11 +15412,14 @@ export class GameRenderer {
           ? ('hero-intern-walk' as AssetKey)
           : heroId === 'ai_bot'
             ? ('hero-bot-walk' as AssetKey)
-            : h.stance === 'vip'
-              ? 'hero-vip-walk'
-              : 'hero-rage-walk';
+            : heroId === 'vc_whale'
+              ? ('hero-whale-walk' as AssetKey)
+              : h.stance === 'vip'
+                ? 'hero-vip-walk'
+                : 'hero-rage-walk';
     const img = assets.get(heroKey);
     const isAiBot = heroId === 'ai_bot';
+    const isVcWhale = heroId === 'vc_whale';
 
     ctx.save();
     ctx.translate(h.x, h.y);
@@ -13419,8 +15498,13 @@ export class GameRenderer {
 
     // Stance floor ring (Gold when escorting VIP, Red when raging, Hero-themed idle)
     const heroRoadTheme = getRoadTheme(engine.getStage());
-    if (heroRoadTheme === 'furnace' || heroRoadTheme === 'meta') {
-      this.drawFurnaceUnitRim(24, 28, -22, h.stance === 'vip' ? 'gold' : 'blue');
+    if (heroRoadTheme === 'furnace' || heroRoadTheme === 'meta' || heroRoadTheme === 'casino') {
+      this.drawFurnaceUnitRim(
+        24,
+        28,
+        -22,
+        h.stance === 'vip' || isVcWhale || heroRoadTheme === 'casino' ? 'gold' : 'blue'
+      );
     }
     const ringPulse = 1 + Math.sin(engine.time * 5.5) * 0.05;
     ctx.strokeStyle =
@@ -13431,14 +15515,18 @@ export class GameRenderer {
           : h.stance === 'rage'
             ? heroId === 'pr_queen' || isAiBot
               ? '#22d3ee'
-              : '#ef4444'
+              : isVcWhale
+                ? '#facc15'
+                : '#ef4444'
             : heroId === 'pr_queen'
               ? '#fb7185'
               : heroId === 'intern'
                 ? '#f59e0b'
                 : isAiBot
                   ? '#22d3ee'
-                  : '#38bdf8';
+                  : isVcWhale
+                    ? '#10b981'
+                    : '#38bdf8';
     ctx.fillStyle =
       invulnTimer > 0
         ? 'rgba(250, 204, 21, 0.34)'
@@ -13447,14 +15535,18 @@ export class GameRenderer {
           : h.stance === 'rage'
             ? heroId === 'pr_queen' || isAiBot
               ? 'rgba(34, 211, 238, 0.24)'
-              : 'rgba(239, 68, 68, 0.22)'
+              : isVcWhale
+                ? 'rgba(250, 204, 21, 0.26)'
+                : 'rgba(239, 68, 68, 0.22)'
             : heroId === 'pr_queen'
               ? 'rgba(244, 63, 94, 0.20)'
               : heroId === 'intern'
                 ? 'rgba(245, 158, 11, 0.22)'
                 : isAiBot
                   ? 'rgba(34, 211, 238, 0.24)'
-                  : 'rgba(56, 189, 248, 0.22)';
+                  : isVcWhale
+                    ? 'rgba(16, 185, 129, 0.24)'
+                    : 'rgba(56, 189, 248, 0.22)';
     ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.ellipse(0, 4, 25 * ringPulse, 11.5 * ringPulse, 0, 0, Math.PI * 2);
@@ -13551,12 +15643,12 @@ export class GameRenderer {
 
     ctx.save();
     ctx.translate(
-      h.facing * lunge * (heroId === 'pr_queen' || isAiBot ? 5 : 11),
+      h.facing * lunge * (heroId === 'pr_queen' || isAiBot || isVcWhale ? 5 : 11),
       -hop - lunge * 2.5
     );
-    ctx.rotate(walkLean + h.facing * lunge * (heroId === 'pr_queen' || isAiBot ? 0.06 : 0.14));
+    ctx.rotate(walkLean + h.facing * lunge * (heroId === 'pr_queen' || isAiBot || isVcWhale ? 0.06 : 0.14));
     ctx.scale(runSquashX * (1 + lunge * 0.08), runSquashY * (1 - lunge * 0.04));
-    // Flip direction cleanly (hero-rage faces left by default; hero-vip, hero-queen, hero-intern & hero-bot face right by default)
+    // Flip direction cleanly (hero-rage faces left by default; hero-vip, hero-queen, hero-intern, hero-bot & hero-whale face right by default)
     const naturalDir = heroId === 'theo' ? (h.stance === 'vip' ? 1 : -1) : 1;
     if (h.facing !== naturalDir) ctx.scale(-1, 1);
 
@@ -13613,6 +15705,24 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.ellipse(0, -48, 12, 3.6, 0, 0, Math.PI * 2);
       ctx.stroke();
+    } else if (isVcWhale) {
+      // Stylish chibi tech-billionaire VC Whale fallback silhouette (navy fleece vest + gold watch + cash stack!)
+      ctx.fillStyle = h.hitFlash > 0.2 ? '#ffffff' : '#1e3a8a';
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(-15, -38, 30, 34, 10);
+      ctx.fill();
+      ctx.stroke();
+      // Crisp white collared shirt stripe
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-4, -36, 8, 18);
+      // Green-gold cash stack held in hand
+      ctx.fillStyle = '#22c55e';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(10, -24, 13, 8);
+      ctx.strokeRect(10, -24, 13, 8);
     } else {
       ctx.fillStyle =
         h.hitFlash > 0.2
@@ -13631,22 +15741,22 @@ export class GameRenderer {
     }
     ctx.restore();
 
-    // Melee slash arc (Theo / Intern) OR cyan cast/plasma flash (PR Queen / AI Bot)
-    if (heroId === 'pr_queen' || isAiBot) {
+    // Melee slash arc (Theo / Intern) OR cyan cast/plasma flash (PR Queen / AI Bot) OR golden cash toss flash (VC Whale)
+    if (heroId === 'pr_queen' || isAiBot || isVcWhale) {
       if (heroLungeTimer > 0.08) {
         const flashA = Math.min(1, heroLungeTimer * 3.5);
         this.drawFourPointStar(
           h.facing * 20,
           -28 - hop,
           10 * flashA + 3,
-          `rgba(103, 232, 249, ${flashA})`
+          isVcWhale ? `rgba(250, 204, 21, ${flashA})` : `rgba(103, 232, 249, ${flashA})`
         );
-        if (isAiBot) {
+        if (isAiBot || isVcWhale) {
           this.drawFourPointStar(
             h.facing * 20,
             -28 - hop,
             6 * flashA + 1.5,
-            `rgba(255, 255, 255, ${flashA})`
+            isVcWhale ? `rgba(74, 222, 128, ${flashA})` : `rgba(255, 255, 255, ${flashA})`
           );
         }
       }
@@ -13738,7 +15848,9 @@ export class GameRenderer {
             ? 'Intern'
             : heroId === 'ai_bot'
               ? 'AI Bot'
-              : 'Theo';
+              : isVcWhale
+                ? 'VC Whale'
+                : 'Theo';
     const plateLabel = `${displayName} Lv${h.level}`;
     const plateFont = '800 9px system-ui, -apple-system, sans-serif';
     ctx.font = plateFont;
@@ -13759,19 +15871,27 @@ export class GameRenderer {
       bGrad.addColorStop(1, '#0f172a');
       ctx.fillStyle = bGrad;
       ctx.strokeStyle = h.stance === 'vip' ? '#facc15' : '#38bdf8';
+    } else if (isVcWhale) {
+      // Gleaming golden-emerald billionaire nameplate!
+      const wGrad = ctx.createLinearGradient(-plateW / 2, 11, plateW / 2, 26);
+      wGrad.addColorStop(0, '#064e3b');
+      wGrad.addColorStop(0.55, '#78350f');
+      wGrad.addColorStop(1, '#451a03');
+      ctx.fillStyle = wGrad;
+      ctx.strokeStyle = '#fde047';
     } else {
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = h.stance === 'vip' ? '#facc15' : '#475569';
     }
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = isVcWhale ? 1.7 : 1.5;
     ctx.beginPath();
     ctx.roundRect(-plateW / 2, 11, plateW, 15, 5);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle =
-      h.stance === 'vip' || invulnTimer > 0
-        ? '#fde047'
+      h.stance === 'vip' || invulnTimer > 0 || isVcWhale
+        ? '#fef08a'
         : heroId === 'pr_queen'
           ? '#cffafe'
           : heroId === 'intern'
@@ -13949,8 +16069,8 @@ export class GameRenderer {
 
     // Ground shadow
     const guardRoadTheme = getRoadTheme(engine.getStage());
-    if (guardRoadTheme === 'furnace' || guardRoadTheme === 'meta') {
-      this.drawFurnaceUnitRim(15, 18, -14, 'blue');
+    if (guardRoadTheme === 'furnace' || guardRoadTheme === 'meta' || guardRoadTheme === 'casino') {
+      this.drawFurnaceUnitRim(15, 18, -14, guardRoadTheme === 'casino' ? 'gold' : 'blue');
     }
     ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
     ctx.beginPath();
@@ -14095,7 +16215,11 @@ export class GameRenderer {
     ctx.translate(v.x, v.y);
 
     const vipRoadTheme = getRoadTheme(engine.getStage());
-    const isFurnace = vipRoadTheme === 'furnace' || vipRoadTheme === 'studio' || vipRoadTheme === 'meta';
+    const isFurnace =
+      vipRoadTheme === 'furnace' ||
+      vipRoadTheme === 'studio' ||
+      vipRoadTheme === 'meta' ||
+      vipRoadTheme === 'casino';
 
     // Stage 3: Warm golden midnight rim bounce so Golden VIP & red carpet pop vividly on dark obsidian
     if (isFurnace && !v.fleeing) {
@@ -14319,6 +16443,8 @@ export class GameRenderer {
     const isFlying = isEnemyFlying(e);
     const isOrbital = (e.kind as string) === 'orbital';
     const isAlgo = (e.kind as string) === 'algo';
+    const isDealer = isEnemyDealer(e);
+    const isTitan = isEnemyTitan(e);
     const isStealth = isEnemyStealth(e);
     const isTanker = isEnemyTanker(e);
     const isCamouflaged = isEnemyCamouflaged(e);
@@ -14328,11 +16454,13 @@ export class GameRenderer {
     const glitchedTimer = getEnemyGlitchedTimer(e);
     const flyLift = isFlying
       ? -26 + Math.sin(t * 7 + e.id) * 4
-      : isAlgo
-        ? -9 + Math.sin(t * 4.5 + e.id) * 4.2
-        : isOrbital
-          ? -6 + Math.sin(t * 4.2 + e.id) * 3.5
-          : 0;
+      : isTitan
+        ? -10 + Math.sin(t * 4.0 + e.id) * 4.5
+        : isAlgo
+          ? -9 + Math.sin(t * 4.5 + e.id) * 4.2
+          : isOrbital
+            ? -6 + Math.sin(t * 4.2 + e.id) * 3.5
+            : 0;
 
     ctx.save();
     ctx.translate(e.x, e.y);
@@ -14342,20 +16470,21 @@ export class GameRenderer {
       this.drawSelectionHalo(e.radius, t, false);
     }
 
-    // Stage 3/4/7/8: Subtle rim light behind every chibi enemy so outlines pop crisply on dark roads
+    // Stage 3/4/7/8/9: Subtle rim light behind every chibi enemy so outlines pop crisply on dark roads
     const curRoadTheme = getRoadTheme(engine.getStage());
     if (
       !isCamouflaged &&
       (curRoadTheme === 'furnace' ||
         curRoadTheme === 'studio' ||
         curRoadTheme === 'moon' ||
-        curRoadTheme === 'meta')
+        curRoadTheme === 'meta' ||
+        curRoadTheme === 'casino')
     ) {
       this.drawFurnaceUnitRim(
         e.radius * (e.isBoss ? 1.15 : isTanker ? 1.25 : 1.05),
         e.radius * (e.isBoss ? 1.35 : isTanker ? 1.22 : 1.18),
         (e.isBoss ? -34 : isTanker ? -26 : -18) + flyLift,
-        curRoadTheme === 'studio' ? 'gold' : 'blue'
+        curRoadTheme === 'studio' || curRoadTheme === 'casino' ? 'gold' : 'blue'
       );
     }
 
@@ -14975,6 +17104,160 @@ export class GameRenderer {
             this.drawFourPointStar(sx, sy, 5.0, i % 3 === 0 ? '#67e8f9' : '#f0abfc');
           }
         }
+      } else if (isDealer) {
+        // Day 9 Boss (The House Boss): Crimson-gold roulette aura + orbiting golden casino chips & diamond stars!
+        const pulse = 0.84 + 0.16 * Math.sin(t * 6.8 + e.id);
+        const dealerGlow = this.getGlowSprite(
+          'dealer-roulette-aura',
+          128,
+          [
+            [0, 'rgba(250, 204, 21, 0.42)'],
+            [0.48, 'rgba(220, 38, 38, 0.26)'],
+            [1, 'rgba(15, 6, 8, 0)'],
+          ],
+          0.08
+        );
+        if (dealerGlow) {
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.drawImage(
+            dealerGlow,
+            -e.radius * 1.9,
+            4 - e.radius * 0.98,
+            e.radius * 3.8,
+            e.radius * 1.96
+          );
+          ctx.restore();
+        }
+
+        // Crimson-velvet & gold roulette floor wheel
+        ctx.fillStyle = `rgba(127, 29, 29, ${0.34 * pulse})`;
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3.1;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, e.radius * 1.38, e.radius * 0.68, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Spinning alternating crimson/gold roulette pocket dash ring
+        ctx.save();
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.92)';
+        ctx.lineWidth = 2.1;
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = -t * 42;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, e.radius * 1.18, e.radius * 0.59, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 6 orbiting golden poker chips & ruby casino diamonds
+        for (let i = 0; i < 6; i++) {
+          const a = t * 1.5 + (i * Math.PI * 2) / 6;
+          const sx = Math.cos(a) * e.radius * 1.38;
+          const sy = 4 + Math.sin(a) * e.radius * 0.68;
+          if (i % 2 === 0) {
+            ctx.fillStyle = '#dc2626';
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 4.0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(sx, sy, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            this.drawFourPointStar(sx, sy, 4.8, '#fde047');
+          }
+        }
+      } else if (isTitan) {
+        // Day 10 Grand Final Boss (Cloud Titan): Hovering celestial thundercloud aura & crackling golden lightning halo!
+        const pulse = 0.85 + 0.15 * Math.sin(t * 5.6 + e.id);
+        const titanGlow = this.getGlowSprite(
+          'titan-thunder-aura',
+          128,
+          [
+            [0, 'rgba(255, 253, 224, 0.46)'],
+            [0.44, 'rgba(56, 189, 248, 0.30)'],
+            [0.78, 'rgba(29, 78, 216, 0.18)'],
+            [1, 'rgba(12, 39, 84, 0)'],
+          ],
+          0.08
+        );
+        if (titanGlow) {
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.drawImage(
+            titanGlow,
+            -e.radius * 2.1,
+            4 - e.radius * 1.08,
+            e.radius * 4.2,
+            e.radius * 2.16
+          );
+          ctx.restore();
+        }
+
+        // Swirling celestial thundercloud base cushion directly beneath the hovering Titan
+        for (let c = 0; c < 7; c++) {
+          const ca = (c / 7) * Math.PI * 2 + t * 0.8;
+          const cx = Math.cos(ca) * e.radius * 1.05;
+          const cy = 2 + Math.sin(ca) * e.radius * 0.48;
+          const cr = 11.5 + (c % 2) * 3.5;
+          ctx.fillStyle =
+            c % 2 === 0
+              ? `rgba(224, 242, 254, ${0.42 * pulse})`
+              : `rgba(56, 189, 248, ${0.34 * pulse})`;
+          ctx.beginPath();
+          ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Royal celestial sapphire-and-gold storm ring at feet
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.9;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, e.radius * 1.44, e.radius * 0.72, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Radiant crackling golden lightning halo floating behind/around the Titan's crown!
+        ctx.save();
+        ctx.translate(0, -34 + flyLift * 0.65);
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.94)';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([12, 6]);
+        ctx.lineDashOffset = -t * 36;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, e.radius * 1.56, e.radius * 0.56, -0.18, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.90)';
+        ctx.lineWidth = 1.9;
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = t * 30;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, e.radius * 1.40, e.radius * 0.48, 0.22, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // 6 orbiting celestial golden lightning stars & azure storm orbs
+        for (let i = 0; i < 6; i++) {
+          const a = t * 1.55 + (i * Math.PI * 2) / 6;
+          const sx = Math.cos(a) * e.radius * 1.44;
+          const sy = 4 + Math.sin(a) * e.radius * 0.72;
+          if (i % 2 === 0) {
+            this.drawFourPointStar(sx, sy, 5.6, '#fef08a');
+          } else {
+            ctx.fillStyle = '#7dd3fc';
+            ctx.strokeStyle = '#1d4ed8';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
       } else {
         // Gold-crimson judicial ring for GDPR Enforcer
         ctx.fillStyle = 'rgba(153, 27, 27, 0.28)';
@@ -15162,7 +17445,7 @@ export class GameRenderer {
     const attackCd = e.engagedByHero ? 1.0 : 1.05;
     const lunge = this.computeMeleeLunge(getLungeTimer(e), isMelee && e.stunTimer <= 0, e.attackTimer, attackCd);
     const unitFacing = isMelee ? meleeDir : (e.facing ?? 1);
-    if (isMoving && !engine.paused && !isFlying && !isOrbital && !isAlgo && !isCamouflaged) {
+    if (isMoving && !engine.paused && !isFlying && !isOrbital && !isAlgo && !isTitan && !isCamouflaged) {
       this.emitFootDust(
         `e-${e.id}`,
         e.x,
@@ -15174,7 +17457,8 @@ export class GameRenderer {
       );
     }
     const walkKey = `enemy-${e.kind}-walk` as AssetKey;
-    const walkFrame = isMoving || isFlying || isAlgo ? this.getWalkStripFrame(walkKey, e.walkPhase) : null;
+    const walkFrame =
+      isMoving || isFlying || isAlgo || isTitan ? this.getWalkStripFrame(walkKey, e.walkPhase) : null;
     const stridePulse = isMoving ? Math.abs(Math.sin(e.walkPhase)) : 0;
     const idleBreath = isMoving ? 0 : Math.sin(t * 3.4 + e.id) * 0.018;
     const baseForwardLean = isFlying
@@ -15195,7 +17479,7 @@ export class GameRenderer {
       baseForwardLean +
       (isMoving && !isFlying ? Math.sin(e.walkPhase) * (isTanker ? 0.014 : e.isBoss ? 0.025 : 0.035) : 0);
     const truckRumble = isTanker && !engine.paused ? Math.sin(t * 24 + e.id) * 0.75 : 0;
-    const hop = isFlying || isOrbital || isAlgo
+    const hop = isFlying || isOrbital || isAlgo || isTitan
       ? 0
       : isTanker
         ? (isMoving ? stridePulse * 1.15 : 0) + truckRumble
@@ -15240,13 +17524,15 @@ export class GameRenderer {
     if (unitFacing < 0) ctx.scale(-1, 1);
 
     const spriteW = e.isBoss
-      ? isAlgo
-        ? 100
-        : isOrbital
-          ? 98
-          : e.kind === 'judge' || (e.kind as string) === 'shark'
-            ? 96
-            : 92
+      ? isTitan
+        ? 104
+        : isAlgo
+          ? 100
+          : isOrbital || isDealer
+            ? 98
+            : e.kind === 'judge' || (e.kind as string) === 'shark'
+              ? 96
+              : 92
       : isTanker
         ? 78
         : isFlying
@@ -15387,6 +17673,62 @@ export class GameRenderer {
         ctx.beginPath();
         ctx.arc(8, -14, 5.2, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+      } else if (isDealer) {
+        // Day 9 Boss The House Boss fallback silhouette (crimson-gold tuxedo + tall black top hat with glowing diamond!)
+        ctx.fillStyle = flash ? '#ffffff' : '#991b1b';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(0, -36, e.radius * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Tall Vegas black top hat + crimson band + gold diamond emblem
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.ellipse(0, -58, 22, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.roundRect(-14, -84, 28, 26, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-14, -64, 28, 5);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(0, -78);
+        ctx.lineTo(5, -72);
+        ctx.lineTo(0, -66);
+        ctx.lineTo(-5, -72);
+        ctx.closePath();
+        ctx.fill();
+      } else if (isTitan) {
+        // Day 10 Grand Final Boss Cloud Titan fallback silhouette (marble-gold thunder god atop sapphire storm cloud + golden trident!)
+        ctx.fillStyle = flash ? '#ffffff' : '#e0f2fe';
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, -42, e.radius * 0.94, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Golden celestial laurel halo above brow
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(0, -76, 22, 6.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // Blazing golden lightning trident silhouette
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(22, -16);
+        ctx.lineTo(22, -74);
+        ctx.moveTo(14, -62);
+        ctx.lineTo(14, -74);
+        ctx.moveTo(30, -62);
+        ctx.lineTo(30, -74);
+        ctx.moveTo(14, -62);
+        ctx.lineTo(30, -62);
         ctx.stroke();
       } else if (isAlgo) {
         // Day 8 Ultimate Boss The Algorithm fallback silhouette (iridescent obsidian-gold pyramid + blazing magenta eye!)
@@ -15574,6 +17916,58 @@ export class GameRenderer {
       }
       if (glint > 0.72) {
         this.drawFourPointStar(bx, by, 4.4 * glint, '#fef08a');
+      }
+    } else if (isDealer) {
+      // Day 9 Boss Dealer signature playing-card shimmer: 3 orbiting gleaming red-white-gold playing cards!
+      for (let c = 0; c < 3; c++) {
+        const a = t * 2.1 + (c * Math.PI * 2) / 3;
+        const cx = Math.cos(a) * (e.radius * 1.15);
+        const cy = -36 + Math.sin(a) * 14 - hop * 0.4;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(Math.sin(t * 4 + c * 1.7) * 0.35);
+        ctx.fillStyle = '#fffbeb';
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.roundRect(-5.2, -7.2, 10.4, 14.4, 2);
+        ctx.fill();
+        ctx.stroke();
+        // Crisp red diamond / black spade center pip
+        ctx.fillStyle = c % 2 === 0 ? '#dc2626' : '#0f172a';
+        ctx.beginPath();
+        ctx.moveTo(0, -3.4);
+        ctx.lineTo(2.8, 0);
+        ctx.lineTo(0, 3.4);
+        ctx.lineTo(-2.8, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (isTitan) {
+      // Day 10 Grand Final Boss Cloud Titan crackling miniature golden-blue lightning arcs around shoulders!
+      const lStep = Math.floor(t * 16) + e.id * 9;
+      if (lStep % 2 === 0) {
+        const side = lStep % 4 === 0 ? 1 : -1;
+        const sx = side * 26;
+        const sy = -54 + flyLift;
+        const ex = side * 42;
+        const ey = -28 + flyLift;
+        const mx = (sx + ex) * 0.5 + (hash01(lStep * 13.7) - 0.5) * 14;
+        const my = (sy + ey) * 0.5 + (hash01(lStep * 7.9) - 0.5) * 14;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.90)';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(mx, my);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
@@ -15801,6 +18195,126 @@ export class GameRenderer {
       ctx.restore();
     }
 
+    // Day 9 Boss Dealer: Phase 2 Golden Casino Chip Shield Dome when bossShieldTimer > 0!
+    if (isDealer && (e.bossShieldTimer ?? 0) > 0) {
+      const shieldFade = Math.min(1, (e.bossShieldTimer ?? 0) * 2.2);
+      const shieldPulse = 0.85 + 0.15 * Math.sin(t * 9.5);
+      const scy = -40;
+      const sr = e.radius * 1.54;
+      ctx.save();
+      ctx.globalAlpha = shieldFade;
+      ctx.translate(0, scy);
+
+      const domeGrad = ctx.createRadialGradient(-6, -8, 8, 0, 0, sr);
+      domeGrad.addColorStop(0, `rgba(255, 253, 224, ${0.18 * shieldPulse})`);
+      domeGrad.addColorStop(0.58, `rgba(250, 204, 21, ${0.28 * shieldPulse})`);
+      domeGrad.addColorStop(0.9, `rgba(220, 38, 38, ${0.34 * shieldPulse})`);
+      domeGrad.addColorStop(1, 'rgba(127, 29, 29, 0.04)');
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, sr, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating poker-chip notched golden shield perimeter + 4 orbiting golden casino chips!
+      ctx.save();
+      ctx.rotate(t * 1.45);
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.96 * shieldPulse})`;
+      ctx.lineWidth = 3.4;
+      ctx.setLineDash([14, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, sr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        const nx = Math.cos(a) * sr;
+        const ny = Math.sin(a) * sr;
+        ctx.fillStyle = i % 2 === 0 ? '#b91c1c' : '#065f46';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(nx, ny, 7.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(nx, ny, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate(-t * 2.0);
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.86)';
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, sr * 0.84, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+    }
+
+    // Day 10 Grand Final Boss Cloud Titan: Phase 2 Divine Sapphire Shield Dome when bossShieldTimer > 0!
+    if (isTitan && (e.bossShieldTimer ?? 0) > 0) {
+      const shieldFade = Math.min(1, (e.bossShieldTimer ?? 0) * 2.2);
+      const shieldPulse = 0.85 + 0.15 * Math.sin(t * 10.2);
+      const scy = -46 + flyLift;
+      const sr = e.radius * 1.58;
+      ctx.save();
+      ctx.globalAlpha = shieldFade;
+      ctx.translate(0, scy);
+
+      const domeGrad = ctx.createRadialGradient(-8, -10, 8, 0, 0, sr);
+      domeGrad.addColorStop(0, `rgba(255, 255, 255, ${0.20 * shieldPulse})`);
+      domeGrad.addColorStop(0.5, `rgba(56, 189, 248, ${0.32 * shieldPulse})`);
+      domeGrad.addColorStop(0.84, `rgba(29, 78, 216, ${0.40 * shieldPulse})`);
+      domeGrad.addColorStop(0.96, `rgba(250, 204, 21, ${0.36 * shieldPulse})`);
+      domeGrad.addColorStop(1, 'rgba(12, 39, 84, 0.04)');
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, sr, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating imperial-gold & divine sapphire lightning barrier rim + 6 lightning nodes
+      ctx.save();
+      ctx.rotate(t * 1.4);
+      ctx.strokeStyle = `rgba(186, 230, 253, ${0.96 * shieldPulse})`;
+      ctx.lineWidth = 3.4;
+      ctx.setLineDash([16, 7]);
+      ctx.beginPath();
+      ctx.arc(0, 0, sr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const nx = Math.cos(a) * sr;
+        const ny = Math.sin(a) * sr;
+        ctx.fillStyle = '#1d4ed8';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.arc(nx, ny, 6.0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        this.drawFourPointStar(nx, ny, 4.4, '#fef9c3');
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate(-t * 2.15);
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.92)';
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, sr * 0.85, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+    }
+
     // Glitched status (e.glitchedTimer > 0): brief cyan-magenta horizontal RGB scanline flicker shimmer over enemy!
     if (glitchedTimer > 0) {
       const gFade = Math.min(1, glitchedTimer * 2.4);
@@ -15928,13 +18442,15 @@ export class GameRenderer {
     // Clean HP bar + crisp vector Air / Armor / MR / Elite / Camo / Rage / LIVE / Spotlight / Marked status readability
     const barY =
       (e.isBoss
-        ? isAlgo
-          ? -110
-          : isOrbital
-            ? -106
-            : e.kind === 'judge' || (e.kind as string) === 'shark'
-              ? -102
-              : -98
+        ? isTitan
+          ? -114
+          : isAlgo
+            ? -110
+            : isOrbital || isDealer
+              ? -106
+              : e.kind === 'judge' || (e.kind as string) === 'shark'
+                ? -102
+                : -98
         : isTanker
           ? -76
           : -58) + flyLift;
@@ -15950,11 +18466,13 @@ export class GameRenderer {
               ? '#eab308'
               : (e.kind as string) === 'shark'
                 ? '#ef4444'
-                : isOrbital
+                : isOrbital || isTitan
                   ? '#38bdf8'
                   : isAlgo
                     ? '#e879f9'
-                    : '#dc2626'
+                    : isDealer
+                      ? '#f59e0b'
+                      : '#dc2626'
       : e.enraged
         ? '#f97316'
         : isFlying
@@ -16187,6 +18705,49 @@ export class GameRenderer {
       ctx.fillStyle = '#67e8f9';
       ctx.fillRect(-15, ay - 1, 4.5, 2);
       ctx.fillRect(10.5, ay - 1, 4.5, 2);
+      ctx.restore();
+    } else if (isDealer) {
+      // Day 9 Boss Dealer: crimson-gold "♦ 777 ♦" Vegas High-Roller crest above HP bar!
+      const dy = barY - 12;
+      ctx.save();
+      ctx.fillStyle = '#450a0a';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-24, dy - 6.5, 48, 13, 6.5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ef4444';
+      for (const sx of [-16, 16]) {
+        ctx.beginPath();
+        ctx.moveTo(sx, dy - 3.6);
+        ctx.lineTo(sx + 3.0, dy);
+        ctx.lineTo(sx, dy + 3.6);
+        ctx.lineTo(sx - 3.0, dy);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '900 8.5px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('777', 0, dy + 0.5);
+      ctx.restore();
+    } else if (isTitan) {
+      // Day 10 Grand Final Boss Cloud Titan: celestial sapphire-gold thunderbolt & laurel crest!
+      const ty = barY - 12;
+      ctx.save();
+      ctx.fillStyle = '#0c2754';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-24, ty - 6.5, 48, 13, 6.5);
+      ctx.fill();
+      ctx.stroke();
+      drawCanvasIcon(ctx, 'zap', 0, ty, 10.5, '#fef08a', 2.4, '#38bdf8');
+      this.drawFourPointStar(-14.5, ty, 3.4, '#7dd3fc');
+      this.drawFourPointStar(14.5, ty, 3.4, '#7dd3fc');
       ctx.restore();
     }
 
@@ -16508,12 +19069,93 @@ export class GameRenderer {
     };
   }
 
+  private drawWhaleCashProjectile(p: Projectile, tCur: number, isLv5: boolean): void {
+    const ctx = this.ctx;
+    const prevPt = this.evalProjectilePos(p, Math.max(0, tCur - 0.16));
+    const ang = Math.atan2(p.y - prevPt.y, p.x - prevPt.x);
+
+    // Shimmering emerald-and-gold billionaire cash trail ribbon
+    const trailGrad = ctx.createLinearGradient(prevPt.x, prevPt.y, p.x, p.y);
+    trailGrad.addColorStop(0, 'rgba(34, 197, 94, 0)');
+    trailGrad.addColorStop(0.52, 'rgba(250, 204, 21, 0.72)');
+    trailGrad.addColorStop(1, 'rgba(254, 249, 195, 0.96)');
+    ctx.strokeStyle = trailGrad;
+    ctx.lineWidth = isLv5 ? 5.2 : 4.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(prevPt.x, prevPt.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+
+    // Trailing golden coin & dollar sparks
+    for (let k = 1; k <= (isLv5 ? 3 : 2); k++) {
+      const sp = this.evalProjectilePos(p, Math.max(0, tCur - k * 0.068));
+      ctx.fillStyle = k % 2 === 1 ? '#fef08a' : '#4ade80';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.arc(sp.x + (k % 2 === 0 ? 2.6 : -2.6), sp.y - 1.5, isLv5 ? 2.5 : 1.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Crisp flying golden-trimmed emerald dollar bill stack!
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(ang);
+    const flutter = 0.72 + 0.28 * Math.abs(Math.cos(tCur * Math.PI * 5 + p.id));
+    ctx.scale(1, flutter);
+
+    if (isLv5) {
+      // Lv.5 Golden Coin Splash aura halo around cash projectile!
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const billGrad = ctx.createLinearGradient(-10, -5.5, 10, 5.5);
+    billGrad.addColorStop(0, '#dcfce7');
+    billGrad.addColorStop(0.42, '#4ade80');
+    billGrad.addColorStop(0.75, '#16a34a');
+    billGrad.addColorStop(1, '#facc15');
+    ctx.fillStyle = billGrad;
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-10, -5.5, 20, 11, 2.2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Gold currency strap band around center of bill stack
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-3.2, -5.2, 6.4, 10.4);
+
+    // Crisp dark-emerald "$" emblem
+    ctx.fillStyle = '#064e3b';
+    ctx.font = '900 8.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('$', 0, 0.4);
+    ctx.restore();
+
+    this.drawFourPointStar(p.x, p.y, isLv5 ? 6.6 : 5.0, '#fef08a');
+  }
+
   private drawProjectiles(engine: GameEngine): void {
     const ctx = this.ctx;
+    const curHeroId = getHeroId(engine.hero);
+    const whaleLv5 = curHeroId === 'vc_whale' && engine.hero.level >= 5;
     for (const p of engine.projectiles) {
       if (p.progress < 0) continue;
       const tCur = Math.min(1, p.progress);
       ctx.save();
+
+      if (p.sourceTowerId === undefined && curHeroId === 'vc_whale' && (p.kind === 'arrow' || p.kind === 'magic')) {
+        this.drawWhaleCashProjectile(p, tCur, whaleLv5 || p.splashRadius > 0);
+        ctx.restore();
+        continue;
+      }
 
       if (p.kind === 'mortar' || p.kind === 'yolo') {
         // Dynamic ground shadow under parabolic shell (scales with height)
@@ -19010,6 +21652,394 @@ export class GameRenderer {
           }
         }
         ctx.restore();
+      } else if ((fx.kind as string) === 'slotJackpot') {
+        // Day 9 Slot Machine Jackpot: bursting golden 777 star rings & falling metallic coins!
+        const fade = Math.max(0, 1 - prog);
+        const easeOut = 1 - Math.pow(1 - prog, 2.4);
+        const maxR = fx.radius ?? 190;
+        const ringR = 20 + easeOut * maxR;
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        // Radiant golden-crimson jackpot flash aura
+        if (prog < 0.48) {
+          const flashA = 1 - prog / 0.48;
+          const g = ctx.createRadialGradient(0, 0, 6, 0, 0, ringR * 0.72);
+          g.addColorStop(0, `rgba(255, 253, 224, ${0.82 * flashA})`);
+          g.addColorStop(0.5, `rgba(250, 204, 21, ${0.44 * flashA})`);
+          g.addColorStop(1, 'rgba(220, 38, 38, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, ringR * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Expanding golden & ruby star rings
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.96 * fade})`;
+        ctx.lineWidth = 4.4 * fade + 1.0;
+        ctx.beginPath();
+        ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(239, 68, 68, ${0.88 * fade})`;
+        ctx.lineWidth = 2.6 * fade + 0.8;
+        ctx.setLineDash([12, 8]);
+        ctx.lineDashOffset = -prog * 72;
+        ctx.beginPath();
+        ctx.arc(0, 0, ringR * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 10 orbiting jackpot five-point stars expanding on the ring
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2 + prog * 1.6;
+          this.drawFivePointStar(
+            Math.cos(a) * ringR,
+            Math.sin(a) * ringR,
+            6.5 * fade + 1.8,
+            i % 2 === 0 ? '#fef08a' : '#facc15',
+            '#991b1b'
+          );
+        }
+
+        // 14 tumbling sparkling golden casino coins bursting out and falling with gravity!
+        for (let c = 0; c < 14; c++) {
+          const seed = fx.x * 0.09 + c * 23.7;
+          const vx = (hash01(seed + 1.3) - 0.5) * 230;
+          const vy = -95 - hash01(seed + 2.9) * 115;
+          const cx = vx * prog;
+          const cy = vy * prog + 190 * prog * prog;
+          const spinX = 0.35 + 0.65 * Math.abs(Math.cos(prog * 14 + c * 1.1));
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, fade * 1.25);
+          ctx.translate(cx, cy);
+          ctx.scale(spinX, 1);
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#92400e';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fef9c3';
+          ctx.beginPath();
+          ctx.arc(-1.6, -1.6, 2.0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Rising glowing golden "777" jackpot crest!
+        const popScale = prog < 0.2 ? 0.5 + (prog / 0.2) * 0.72 : 1.22 - (prog - 0.2) * 0.22;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, fade * 1.35);
+        ctx.translate(0, -34 - easeOut * 34);
+        ctx.scale(popScale, popScale);
+        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeStyle = '#7f1d1d';
+        ctx.lineWidth = 4.5;
+        ctx.lineJoin = 'round';
+        ctx.strokeText('7 7 7', 0, 0);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('7 7 7', 0, 0);
+        ctx.restore();
+        ctx.restore();
+      } else if ((fx.kind as string) === 'zeusBolt') {
+        // Day 10 Zeus Cloud Strike / Cloud Titan: jagged blazing sky-to-target golden-blue lightning bolt + ground scorch flash!
+        const tx = fx.toX ?? fx.x;
+        const ty = fx.toY ?? fx.y;
+        const fade = Math.max(0, 1 - prog);
+        const easeOut = 1 - Math.pow(1 - prog, 2.6);
+        const skyX = tx + (hash01(tx * 0.13 + ty * 0.07) - 0.5) * 46;
+        const skyY = Math.min(-24, ty - 380);
+        const dx = tx - skyX;
+        const dy = ty - skyY;
+        const segs = 12;
+        const jitterSeed = Math.floor(t * 26) + Math.round(tx);
+
+        const mainPts: Vec2[] = [];
+        for (let i = 0; i <= segs; i++) {
+          const u = i / segs;
+          const off =
+            i > 0 && i < segs
+              ? (hash01(jitterSeed * 17.3 + i * 19.7 + ty) - 0.5) * 38 * Math.sin(u * Math.PI)
+              : 0;
+          mainPts.push({ x: skyX + dx * u + off, y: skyY + dy * u });
+        }
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Ground scorch crater glow & blinding impact flash
+        const scorchR = (fx.radius ?? 62) * (0.55 + 0.55 * easeOut);
+        const scorchGrad = ctx.createRadialGradient(tx, ty, 4, tx, ty, scorchR);
+        scorchGrad.addColorStop(0, `rgba(255, 255, 255, ${0.95 * fade})`);
+        scorchGrad.addColorStop(0.28, `rgba(254, 240, 138, ${0.72 * fade})`);
+        scorchGrad.addColorStop(0.62, `rgba(56, 189, 248, ${0.42 * fade})`);
+        scorchGrad.addColorStop(1, 'rgba(29, 78, 216, 0)');
+        ctx.fillStyle = scorchGrad;
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, scorchR, scorchR * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Expanding golden-blue electric impact shock ring on the ground
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.95 * fade})`;
+        ctx.lineWidth = 3.8 * fade + 1.0;
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, 14 + easeOut * scorchR, (14 + easeOut * scorchR) * 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(125, 211, 252, ${0.90 * fade})`;
+        ctx.lineWidth = 2.2 * fade + 0.7;
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, 10 + easeOut * scorchR * 1.24, (10 + easeOut * scorchR * 1.24) * 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Colossal jagged sky-to-target lightning bolt (sapphire outer glow + imperial gold arc + incandescent white core!)
+        const traceBolt = () => {
+          ctx.beginPath();
+          ctx.moveTo(mainPts[0].x, mainPts[0].y);
+          for (let i = 1; i < mainPts.length; i++) ctx.lineTo(mainPts[i].x, mainPts[i].y);
+        };
+
+        traceBolt();
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.52 * fade})`;
+        ctx.lineWidth = 18 * fade + 3.5;
+        ctx.stroke();
+
+        traceBolt();
+        ctx.strokeStyle = `rgba(250, 204, 21, ${0.96 * fade})`;
+        ctx.lineWidth = 7.2 * fade + 1.8;
+        ctx.stroke();
+
+        traceBolt();
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.98 * fade})`;
+        ctx.lineWidth = 2.8 * fade + 0.9;
+        ctx.stroke();
+
+        // 2 jagged secondary fork branches peeling off mid-bolt
+        for (const bIdx of [4, 7]) {
+          const origin = mainPts[bIdx];
+          const dir = bIdx === 4 ? -1 : 1;
+          const midX = origin.x + dir * (24 + hash01(jitterSeed + bIdx * 9.1) * 18);
+          const midY = origin.y + 34;
+          const endX = midX + dir * (16 + hash01(jitterSeed + bIdx * 15.3) * 20);
+          const endY = midY + 42;
+          ctx.strokeStyle = `rgba(125, 211, 252, ${0.88 * fade})`;
+          ctx.lineWidth = 3.2 * fade + 0.8;
+          ctx.beginPath();
+          ctx.moveTo(origin.x, origin.y);
+          ctx.lineTo(midX, midY);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(255, 255, 255, ${0.92 * fade})`;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+
+        // Blazing starburst flash right at ground scorch impact point
+        this.drawFourPointStar(tx, ty - 6, 18 * fade + 4, `rgba(255, 255, 255, ${fade})`);
+        this.drawFourPointStar(tx, ty - 6, 12 * fade + 3, `rgba(254, 240, 138, ${fade})`);
+        ctx.restore();
+      } else if ((fx.kind as string) === 'buyoutRain') {
+        // VC Whale [4] Hostile Buyout: cascading green-gold dollar bills & expanding golden shock ring!
+        const fade = Math.max(0, 1 - prog);
+        const easeOut = 1 - Math.pow(1 - prog, 2.3);
+        const maxR = fx.radius ?? 210;
+        const curR = 20 + easeOut * maxR;
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        // Golden buyout wave glow wash
+        const waveGrad = ctx.createRadialGradient(0, 0, curR * 0.52, 0, 0, curR);
+        waveGrad.addColorStop(0, 'rgba(250, 204, 21, 0)');
+        waveGrad.addColorStop(0.74, `rgba(34, 197, 94, ${0.22 * fade})`);
+        waveGrad.addColorStop(0.94, `rgba(250, 204, 21, ${0.34 * fade})`);
+        waveGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = waveGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Twin golden & emerald buyout shockwave rings
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.96 * fade})`;
+        ctx.lineWidth = 4.5 * fade + 1.0;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(74, 222, 128, ${0.90 * fade})`;
+        ctx.lineWidth = 2.4 * fade + 0.8;
+        ctx.setLineDash([12, 8]);
+        ctx.lineDashOffset = -prog * 64;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR * 0.78, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 18 cascading crisp green-gold dollar bills raining down across the buyout zone!
+        for (let i = 0; i < 18; i++) {
+          const seed = fx.x * 0.07 + fx.y * 0.11 + i * 29.3;
+          const ang = (i / 18) * Math.PI * 2 + (hash01(seed + 1.1) - 0.5) * 0.35;
+          const dist = (0.18 + hash01(seed + 2.3) * 0.82) * curR;
+          const sway = Math.sin(prog * 9 + i * 1.7) * 14;
+          const bx = Math.cos(ang) * dist + sway;
+          const by = Math.sin(ang) * dist * 0.65 - (1 - prog) * (58 + (i % 4) * 20) + prog * 28;
+          const rot = prog * (i % 2 === 0 ? 1 : -1) * 5.2 + i;
+          const flutter = 0.45 + 0.55 * Math.abs(Math.cos(rot * 1.7));
+
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, fade * 1.3);
+          ctx.translate(bx, by);
+          ctx.rotate(rot);
+          ctx.scale(1, flutter);
+
+          ctx.fillStyle = i % 3 === 0 ? '#fde047' : '#4ade80';
+          ctx.strokeStyle = '#14532d';
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.roundRect(-8.5, -4.6, 17, 9.2, 1.8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 0.9;
+          ctx.strokeRect(-6.4, -2.9, 12.8, 5.8);
+
+          ctx.fillStyle = '#064e3b';
+          ctx.font = '900 7.5px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('$', 0, 0.4);
+          ctx.restore();
+        }
+
+        for (let s = 0; s < 8; s++) {
+          const a = (s / 8) * Math.PI * 2 + prog * 1.2;
+          this.drawFourPointStar(
+            Math.cos(a) * curR,
+            Math.sin(a) * curR,
+            5.6 * fade + 1.4,
+            s % 2 === 0 ? `rgba(254, 240, 138, ${fade})` : `rgba(134, 239, 172, ${fade})`
+          );
+        }
+        ctx.restore();
+      } else if ((fx.kind as string) === 'dealerDice') {
+        // Day 9 Boss Dealer Loaded Dice: tumbling golden-red dice arc & crimson-gold impact sparks!
+        const x1 = fx.x;
+        const y1 = fx.y;
+        const hasTarget = fx.toX !== undefined && fx.toY !== undefined;
+        const x2 = fx.toX ?? fx.x;
+        const y2 = fx.toY ?? fx.y;
+        const flightT = Math.min(1, prog / 0.72);
+
+        ctx.save();
+        // Parabolic dotted gold-red toss arc preview
+        if (hasTarget && prog < 0.8) {
+          ctx.strokeStyle = `rgba(250, 204, 21, ${0.42 * (1 - prog / 0.8)})`;
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([5, 6]);
+          ctx.beginPath();
+          for (let s = 0; s <= 12; s++) {
+            const u = s / 12;
+            const px = x1 + (x2 - x1) * u;
+            const py = y1 + (y2 - y1) * u - Math.sin(u * Math.PI) * 74;
+            if (s === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Twin chunky tumbling golden-red casino dice arcing to target!
+        if (prog < 0.88) {
+          const diceAlpha = Math.min(1, (0.88 - prog) * 3.5);
+          for (const dIdx of [-1, 1]) {
+            const u = Math.max(0, Math.min(1, flightT - (dIdx > 0 ? 0.06 : 0)));
+            const arcH = hasTarget ? 74 + dIdx * 10 : 54 + dIdx * 8;
+            const dx = x1 + (x2 - x1) * u + dIdx * (hasTarget ? 11 * (1 - u * 0.3) : 14 * u);
+            const dy = y1 + (y2 - y1) * u - Math.sin(u * Math.PI) * arcH + (hasTarget ? 0 : -14 * (1 - u));
+            const rot = prog * (dIdx > 0 ? 11 : -13) + dIdx;
+
+            ctx.save();
+            ctx.globalAlpha = diceAlpha;
+            ctx.translate(dx, dy);
+            ctx.rotate(rot);
+
+            // Die body (glossy ruby red with brushed gold chamfer)
+            ctx.fillStyle = dIdx > 0 ? '#dc2626' : '#991b1b';
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.roundRect(-8, -8, 16, 16, 3.2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Crisp ivory-gold dice pips
+            ctx.fillStyle = '#fffbeb';
+            const pips: ReadonlyArray<[number, number]> =
+              dIdx > 0
+                ? [
+                    [-3.6, -3.6],
+                    [3.6, -3.6],
+                    [0, 0],
+                    [-3.6, 3.6],
+                    [3.6, 3.6],
+                  ]
+                : [
+                    [-3.6, -3.6],
+                    [3.6, -3.6],
+                    [-3.6, 0],
+                    [3.6, 0],
+                    [-3.6, 3.6],
+                    [3.6, 3.6],
+                  ];
+            for (const [px, py] of pips) {
+              ctx.beginPath();
+              ctx.arc(px, py, 1.35, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+        }
+
+        // Impact crimson-gold burst ring & dice sparks at destination (x2, y2)
+        if (prog >= 0.45) {
+          const impU = Math.min(1, (prog - 0.45) / 0.55);
+          const impFade = Math.max(0, 1 - impU);
+          const impR = 12 + (1 - Math.pow(1 - impU, 2.2)) * (fx.radius ?? 56);
+
+          ctx.translate(x2, y2);
+          ctx.strokeStyle = `rgba(239, 68, 68, ${0.95 * impFade})`;
+          ctx.lineWidth = 3.6 * impFade + 0.8;
+          ctx.beginPath();
+          ctx.ellipse(0, 4, impR, impR * 0.52, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = `rgba(254, 240, 138, ${0.90 * impFade})`;
+          ctx.lineWidth = 2.0 * impFade + 0.6;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.ellipse(0, 4, impR * 0.78, impR * 0.4, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          for (let s = 0; s < 8; s++) {
+            const a = (s / 8) * Math.PI * 2 + impU * 1.4;
+            const sd = 10 + impU * impR * 0.95;
+            this.drawFourPointStar(
+              Math.cos(a) * sd,
+              Math.sin(a) * sd * 0.65 - impU * 14,
+              5.0 * impFade + 1.2,
+              s % 2 === 0 ? `rgba(254, 240, 138, ${impFade})` : `rgba(248, 113, 113, ${impFade})`
+            );
+          }
+        }
+        ctx.restore();
       }
     }
   }
@@ -19474,7 +22504,9 @@ export class GameRenderer {
               ? '#fef3c7'
               : heroId === 'ai_bot'
                 ? '#e0f2fe'
-                : '#fee2e2';
+                : heroId === 'vc_whale'
+                  ? '#fef9c3'
+                  : '#fee2e2';
       const hBorder =
         h.stance === 'vip'
           ? '#a16207'
@@ -19484,7 +22516,9 @@ export class GameRenderer {
               ? '#b45309'
               : heroId === 'ai_bot'
                 ? '#0284c7'
-                : '#0f172a';
+                : heroId === 'vc_whale'
+                  ? '#047857'
+                  : '#0f172a';
       this.drawSpeechBubble(h.x, h.y - (heroId === 'ai_bot' ? 92 : 86), h.bubbleText, hBg, placedBoxes, hBorder);
     }
 
@@ -19498,13 +22532,17 @@ export class GameRenderer {
       if (!e.isBoss || !e.bubbleText) continue;
       const isOrbital = (e.kind as string) === 'orbital';
       const isAlgo = (e.kind as string) === 'algo';
-      const barY = isAlgo
-        ? -112
-        : isOrbital
-          ? -108
-          : e.kind === 'judge' || (e.kind as string) === 'shark'
-            ? -102
-            : -98;
+      const isDealer = isEnemyDealer(e);
+      const isTitan = isEnemyTitan(e);
+      const barY = isTitan
+        ? -116
+        : isAlgo
+          ? -112
+          : isOrbital || isDealer
+            ? -108
+            : e.kind === 'judge' || (e.kind as string) === 'shark'
+              ? -102
+              : -98;
       const bubbleOffset = e.enraged || e.stunTimer > 0 || getEnemyConfusedTimer(e) > 0 ? 28 : 18;
       const bBg =
         e.kind === 'blogger'
@@ -19513,11 +22551,11 @@ export class GameRenderer {
             ? '#cffafe'
             : e.kind === 'streamer'
               ? '#fce7f3'
-              : e.kind === 'judge'
+              : e.kind === 'judge' || isDealer
                 ? '#fef3c7'
                 : (e.kind as string) === 'shark'
                   ? '#fee2e2'
-                  : isOrbital
+                  : isOrbital || isTitan
                     ? '#e0f2fe'
                     : isAlgo
                       ? '#fae8ff'
@@ -19531,9 +22569,9 @@ export class GameRenderer {
               ? '#be185d'
               : e.kind === 'judge'
                 ? '#92400e'
-                : (e.kind as string) === 'shark'
+                : (e.kind as string) === 'shark' || isDealer
                   ? '#991b1b'
-                  : isOrbital
+                  : isOrbital || isTitan
                     ? '#1d4ed8'
                     : isAlgo
                       ? '#a21caf'
@@ -19612,8 +22650,11 @@ export class GameRenderer {
     const isSharkBoss = (boss.kind as string) === 'shark';
     const isOrbitalBoss = (boss.kind as string) === 'orbital';
     const isAlgoBoss = (boss.kind as string) === 'algo';
+    const isDealerBoss = isEnemyDealer(boss);
+    const isTitanBoss = isEnemyTitan(boss);
     const isJudgeShielded =
-      (isJudgeBoss || isSharkBoss || isOrbitalBoss || isAlgoBoss) && (boss.bossShieldTimer ?? 0) > 0;
+      (isJudgeBoss || isSharkBoss || isOrbitalBoss || isAlgoBoss || isDealerBoss || isTitanBoss) &&
+      (boss.bossShieldTimer ?? 0) > 0;
 
     // Soft ambient glow behind banner (themed per Boss!)
     const glow = ctx.createRadialGradient(
@@ -19629,11 +22670,13 @@ export class GameRenderer {
       isJudgeShielded
         ? isSharkBoss
           ? 'rgba(239, 68, 68, 0.50)'
-          : isOrbitalBoss
-            ? 'rgba(56, 189, 248, 0.54)'
+          : isOrbitalBoss || isTitanBoss
+            ? 'rgba(56, 189, 248, 0.56)'
             : isAlgoBoss
               ? 'rgba(232, 121, 249, 0.58)'
-              : 'rgba(250, 204, 21, 0.45)'
+              : isDealerBoss
+                ? 'rgba(250, 204, 21, 0.56)'
+                : 'rgba(250, 204, 21, 0.45)'
         : phase2
           ? 'rgba(239, 68, 68, 0.34)'
           : isBloggerBoss
@@ -19650,7 +22693,11 @@ export class GameRenderer {
                       ? 'rgba(37, 99, 235, 0.46)'
                       : isAlgoBoss
                         ? 'rgba(217, 70, 239, 0.50)'
-                        : 'rgba(220, 38, 38, 0.34)'
+                        : isDealerBoss
+                          ? 'rgba(245, 158, 11, 0.48)'
+                          : isTitanBoss
+                            ? 'rgba(56, 189, 248, 0.52)'
+                            : 'rgba(220, 38, 38, 0.34)'
     );
     glow.addColorStop(1, 'rgba(15, 23, 42, 0)');
     ctx.fillStyle = glow;
@@ -19695,6 +22742,16 @@ export class GameRenderer {
       bgGrad.addColorStop(0, phase2 ? '#4a044e' : '#2e1065');
       bgGrad.addColorStop(0.52, '#18082e');
       bgGrad.addColorStop(1, '#070312');
+    } else if (isDealerBoss) {
+      // Vegas High-Roller crimson-velvet & deep-obsidian casino plaque!
+      bgGrad.addColorStop(0, phase2 ? '#7f1d1d' : '#6b0f1a');
+      bgGrad.addColorStop(0.52, '#3b0712');
+      bgGrad.addColorStop(1, '#120408');
+    } else if (isTitanBoss) {
+      // Celestial Mythic Tech-Olympus royal sapphire & imperial gold temple plaque!
+      bgGrad.addColorStop(0, phase2 ? '#1e3a8a' : '#16357a');
+      bgGrad.addColorStop(0.52, '#0c1f4a');
+      bgGrad.addColorStop(1, '#050c24');
     } else {
       bgGrad.addColorStop(0, phase2 ? '#450a0a' : '#7f1d1d');
       bgGrad.addColorStop(0.55, '#3b0712');
@@ -19708,7 +22765,7 @@ export class GameRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Subtle Wall-Street pinstripe + live scrolling crimson crash sparkline inside Shark plaque, cosmic starfield inside Orbital plaque, OR Cyber-Matrix scanline grid inside Algo plaque!
+    // Subtle thematic plaque interior watermarks
     if (isSharkBoss) {
       ctx.save();
       ctx.beginPath();
@@ -19782,6 +22839,59 @@ export class GameRenderer {
         ctx.fillRect(mx, my, 8, 1.8);
       }
       ctx.restore();
+    } else if (isDealerBoss) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(left + 2, top + 2, bannerW - 4, bannerH - 4, 10);
+      ctx.clip();
+      // Subtle Vegas diamond filigree & chasing golden marquee rim dots
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.14)';
+      ctx.lineWidth = 1;
+      for (let dx = left + 52; dx < left + bannerW - 10; dx += 26) {
+        const dy = top + bannerH * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(dx, dy - 14);
+        ctx.lineTo(dx + 11, dy);
+        ctx.lineTo(dx, dy + 14);
+        ctx.lineTo(dx - 11, dy);
+        ctx.closePath();
+        ctx.stroke();
+      }
+      for (let b = 0; b < 14; b++) {
+        const bx = left + 52 + b * ((bannerW - 64) / 13);
+        const lit = Math.sin(t * 7.5 - b * 0.85) > 0;
+        ctx.fillStyle = lit ? 'rgba(254, 249, 195, 0.72)' : 'rgba(202, 138, 4, 0.25)';
+        ctx.beginPath();
+        ctx.arc(bx, top + 4.5, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (isTitanBoss) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(left + 2, top + 2, bannerW - 4, bannerH - 4, 10);
+      ctx.clip();
+      // Subtle Celestial Olympus golden Greek-key trim + twinkling divine storm glints
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.24)';
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([7, 4, 2.5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(left + 46, top + 4.5);
+      ctx.lineTo(left + bannerW - 10, top + 4.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (let st = 0; st < 10; st++) {
+        const sx = left + 52 + hash01(st * 37.1 + 4.2) * (bannerW - 64);
+        const sy = top + 7 + hash01(st * 21.3 + 1.9) * (bannerH - 14);
+        const tw = 0.35 + 0.65 * Math.sin(t * 5.2 + st * 1.9);
+        this.drawFourPointStar(
+          sx,
+          sy,
+          2.6 * tw + 0.8,
+          st % 2 === 0 ? `rgba(254, 240, 138, ${0.46 * tw})` : `rgba(125, 211, 252, ${0.48 * tw})`
+        );
+      }
+      ctx.restore();
     }
 
     // Gleaming metallic outer border
@@ -19811,6 +22921,16 @@ export class GameRenderer {
       goldGrad.addColorStop(0.32, '#e879f9');
       goldGrad.addColorStop(0.68, '#fde047');
       goldGrad.addColorStop(1, '#a21caf');
+    } else if (isDealerBoss) {
+      goldGrad.addColorStop(0, '#fef9c3');
+      goldGrad.addColorStop(0.32, '#facc15');
+      goldGrad.addColorStop(0.65, '#ef4444');
+      goldGrad.addColorStop(1, '#eab308');
+    } else if (isTitanBoss) {
+      goldGrad.addColorStop(0, '#ffffff');
+      goldGrad.addColorStop(0.28, '#fde047');
+      goldGrad.addColorStop(0.62, '#38bdf8');
+      goldGrad.addColorStop(1, '#facc15');
     } else {
       goldGrad.addColorStop(0, '#fef08a');
       goldGrad.addColorStop(0.35, '#eab308');
@@ -19823,7 +22943,7 @@ export class GameRenderer {
     ctx.roundRect(left + 0.8, top + 0.8, bannerW - 1.6, bannerH - 1.6, 11.5);
     ctx.stroke();
 
-    // Left Boss Medallion (Blogger, Sniffer, GDPR, Streamer, Judge, Shark, Orbital, Algo)
+    // Left Boss Medallion (Blogger, Sniffer, GDPR, Streamer, Judge, Shark, Orbital, Algo, Dealer, Titan)
     const medX = left + 25;
     const medY = top + bannerH / 2;
     const medGrad = ctx.createRadialGradient(medX - 4, medY - 4, 2, medX, medY, 17);
@@ -19851,6 +22971,14 @@ export class GameRenderer {
       medGrad.addColorStop(0, '#e879f9');
       medGrad.addColorStop(0.52, '#6b21a8');
       medGrad.addColorStop(1, '#09061d');
+    } else if (isDealerBoss) {
+      medGrad.addColorStop(0, '#dc2626');
+      medGrad.addColorStop(0.58, '#7f1d1d');
+      medGrad.addColorStop(1, '#180507');
+    } else if (isTitanBoss) {
+      medGrad.addColorStop(0, '#7dd3fc');
+      medGrad.addColorStop(0.52, '#1d4ed8');
+      medGrad.addColorStop(1, '#0c1f4a');
     } else {
       medGrad.addColorStop(0, '#dc2626');
       medGrad.addColorStop(1, '#7f1d1d');
@@ -19985,6 +23113,53 @@ export class GameRenderer {
       ctx.arc(medX, medY + 1.2, 1.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    } else if (isDealerBoss) {
+      // Vegas High-Roller rotating roulette ring + ruby casino diamond emblem!
+      ctx.save();
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.88)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.lineDashOffset = -t * 20;
+      ctx.beginPath();
+      ctx.arc(medX, medY, 12.6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#7f1d1d';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(medX, medY - 8.5);
+      ctx.lineTo(medX + 7.2, medY);
+      ctx.lineTo(medX, medY + 8.5);
+      ctx.lineTo(medX - 7.2, medY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.moveTo(medX, medY - 4.2);
+      ctx.lineTo(medX + 3.4, medY);
+      ctx.lineTo(medX, medY + 4.2);
+      ctx.lineTo(medX - 3.4, medY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    } else if (isTitanBoss) {
+      // Celestial Mythic Olympus golden laurel ring + blazing lightning bolt emblem!
+      ctx.save();
+      for (let i = 0; i < 8; i++) {
+        const a = t * 0.9 + (i * Math.PI * 2) / 8;
+        this.drawFourPointStar(
+          medX + Math.cos(a) * 12.6,
+          medY + Math.sin(a) * 12.6,
+          i % 2 === 0 ? 2.8 : 2.1,
+          i % 2 === 0 ? '#fef08a' : '#7dd3fc'
+        );
+      }
+      ctx.restore();
+      drawCanvasIcon(ctx, 'zap', medX, medY, 16, '#fef9c3', 2.4, '#facc15');
     } else {
       for (let i = 0; i < 8; i++) {
         const a = t * 0.65 + (i * Math.PI * 2) / 8;
@@ -20096,6 +23271,16 @@ export class GameRenderer {
         fillGrad.addColorStop(0.42, '#c026d3');
         fillGrad.addColorStop(0.76, '#22d3ee');
         fillGrad.addColorStop(1, '#fef08a');
+      } else if (isDealerBoss) {
+        fillGrad.addColorStop(0, '#991b1b');
+        fillGrad.addColorStop(0.46, '#dc2626');
+        fillGrad.addColorStop(0.78, '#eab308');
+        fillGrad.addColorStop(1, '#fef08a');
+      } else if (isTitanBoss) {
+        fillGrad.addColorStop(0, '#1d4ed8');
+        fillGrad.addColorStop(0.42, '#0284c7');
+        fillGrad.addColorStop(0.74, '#facc15');
+        fillGrad.addColorStop(1, '#fffef7');
       } else {
         fillGrad.addColorStop(0, '#991b1b');
         fillGrad.addColorStop(0.55, '#dc2626');

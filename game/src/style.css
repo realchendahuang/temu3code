@@ -491,6 +491,29 @@ body {
   box-shadow: 0 0 16px rgba(249, 115, 22, 0.88), inset 0 1px 0 rgba(254, 215, 170, 0.55);
 }
 
+.ctrl-btn.ctrl-auto-wave:hover {
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+.ctrl-btn.ctrl-auto-wave.is-on {
+  background: linear-gradient(180deg, #0891b2 0%, #164e63 100%);
+  border-color: #fde047;
+  color: #fef9c3;
+  box-shadow:
+    0 0 12px rgba(56, 189, 248, 0.62),
+    0 0 6px rgba(250, 204, 21, 0.36),
+    inset 0 1px 0 rgba(254, 249, 195, 0.42);
+}
+
+.ctrl-btn.ctrl-auto-wave.is-on:hover {
+  border-color: #fef08a;
+  box-shadow:
+    0 0 16px rgba(56, 189, 248, 0.82),
+    0 0 8px rgba(250, 204, 21, 0.48),
+    inset 0 1px 0 rgba(254, 249, 195, 0.52);
+}
+
 .ctrl-btn.is-muted {
   border-color: rgba(248, 113, 113, 0.7);
   background: rgba(69, 10, 10, 0.78);
@@ -1410,6 +1433,7 @@ body {
 .skill-btn.skill-hero[data-hero="pr_queen"] { border-color: #e879f9; }
 .skill-btn.skill-hero[data-hero="intern"] { border-color: #34d399; }
 .skill-btn.skill-hero[data-hero="ai_bot"] { border-color: #22d3ee; }
+.skill-btn.skill-hero[data-hero="vc_whale"] { border-color: #facc15; }
 
 .skill-btn.active {
   box-shadow: 0 0 0 3px #fef08a, 0 0 20px rgba(250, 204, 21, 0.8);
@@ -2673,10 +2697,36 @@ body {
   color: #fae8ff;
 }
 
-/* ---- 2-Act Segmented Series Switcher ---- */
+.stage-teaser[data-stage="casino"] {
+  border-color: rgba(250, 204, 21, 0.72);
+  background:
+    radial-gradient(circle at 0% 50%, rgba(16, 185, 129, 0.24) 0%, transparent 54%),
+    radial-gradient(circle at 100% 50%, rgba(250, 204, 21, 0.22) 0%, transparent 56%),
+    linear-gradient(180deg, rgba(16, 40, 32, 0.95) 0%, rgba(13, 18, 28, 0.98) 100%);
+}
+
+.stage-teaser[data-stage="casino"] .stage-teaser-tag {
+  border-color: rgba(253, 224, 71, 0.8);
+  color: #fef08a;
+}
+
+.stage-teaser[data-stage="olympus"] {
+  border-color: rgba(103, 232, 249, 0.78);
+  background:
+    radial-gradient(circle at 0% 50%, rgba(56, 189, 248, 0.24) 0%, transparent 54%),
+    radial-gradient(circle at 100% 50%, rgba(253, 224, 71, 0.24) 0%, transparent 56%),
+    linear-gradient(180deg, rgba(18, 34, 62, 0.95) 0%, rgba(12, 18, 34, 0.98) 100%);
+}
+
+.stage-teaser[data-stage="olympus"] .stage-teaser-tag {
+  border-color: rgba(125, 211, 252, 0.86);
+  color: #fef9c3;
+}
+
+/* ---- 3-Act Segmented Series Switcher ---- */
 .act-switcher {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 2px;
   margin-bottom: 6px;
@@ -2691,16 +2741,16 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   height: 24px;
-  padding: 0 8px;
+  padding: 0 6px;
   min-width: 0;
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
   color: #94a3b8;
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: 10.6px;
   font-weight: 800;
   cursor: pointer;
   overflow: hidden;
@@ -2734,6 +2784,13 @@ body {
   border-color: rgba(232, 121, 249, 0.78);
   color: #fae8ff;
   box-shadow: 0 2px 12px rgba(217, 70, 239, 0.26);
+}
+
+.act-tab.active[data-act="3"] {
+  background: linear-gradient(90deg, rgba(5, 150, 105, 0.52) 0%, rgba(202, 138, 4, 0.62) 52%, rgba(14, 165, 233, 0.54) 100%);
+  border-color: rgba(253, 224, 71, 0.88);
+  color: #fef9c3;
+  box-shadow: 0 2px 14px rgba(250, 204, 21, 0.32), 0 0 10px rgba(56, 189, 248, 0.22);
 }
 
 .act-tab-label {
@@ -2771,6 +2828,11 @@ body {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 7px;
+}
+
+.stage-grid.is-act-3 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .stage-card {
@@ -2918,6 +2980,50 @@ body {
   background: linear-gradient(90deg, #9333ea, #f0abfc, #22d3ee, #f0abfc, #9333ea);
 }
 
+.stage-card[data-stage="casino"] {
+  border-color: rgba(52, 211, 153, 0.42);
+  background:
+    radial-gradient(circle at 8% 20%, rgba(16, 185, 129, 0.18) 0%, transparent 55%),
+    radial-gradient(circle at 92% 85%, rgba(250, 204, 21, 0.14) 0%, transparent 55%),
+    linear-gradient(165deg, rgba(14, 42, 34, 0.9) 0%, rgba(13, 18, 28, 0.97) 100%);
+}
+
+.stage-card[data-stage="casino"].active {
+  border-color: #facc15;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(16, 185, 129, 0.32) 0%, transparent 56%),
+    radial-gradient(circle at 88% 84%, rgba(250, 204, 21, 0.28) 0%, transparent 58%),
+    linear-gradient(165deg, rgba(16, 58, 42, 0.96) 0%, rgba(16, 20, 28, 0.99) 100%);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6), 0 0 22px rgba(250, 204, 21, 0.34), 0 0 14px rgba(16, 185, 129, 0.3);
+}
+
+.stage-card[data-stage="casino"].active::before {
+  opacity: 1;
+  background: linear-gradient(90deg, #059669, #34d399, #fde047, #f59e0b, #059669);
+}
+
+.stage-card[data-stage="olympus"] {
+  border-color: rgba(56, 189, 248, 0.48);
+  background:
+    radial-gradient(circle at 8% 20%, rgba(56, 189, 248, 0.18) 0%, transparent 55%),
+    radial-gradient(circle at 92% 85%, rgba(253, 224, 71, 0.16) 0%, transparent 55%),
+    linear-gradient(165deg, rgba(18, 34, 62, 0.92) 0%, rgba(11, 16, 30, 0.98) 100%);
+}
+
+.stage-card[data-stage="olympus"].active {
+  border-color: #7dd3fc;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.32) 0%, transparent 56%),
+    radial-gradient(circle at 88% 84%, rgba(253, 224, 71, 0.3) 0%, transparent 58%),
+    linear-gradient(165deg, rgba(22, 46, 82, 0.97) 0%, rgba(12, 18, 36, 0.99) 100%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.62), 0 0 24px rgba(56, 189, 248, 0.4), 0 0 16px rgba(253, 224, 71, 0.3);
+}
+
+.stage-card[data-stage="olympus"].active::before {
+  opacity: 1;
+  background: linear-gradient(90deg, #0284c7, #38bdf8, #fef9c3, #facc15, #0284c7);
+}
+
 .stage-card.is-iron-cleared {
   box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.35);
 }
@@ -3017,6 +3123,16 @@ body {
 .stage-card[data-stage="meta"].active .stage-num-pill {
   border-color: rgba(240, 171, 252, 0.92);
   color: #fae8ff;
+}
+
+.stage-card[data-stage="casino"].active .stage-num-pill {
+  border-color: rgba(253, 224, 71, 0.92);
+  color: #fef08a;
+}
+
+.stage-card[data-stage="olympus"].active .stage-num-pill {
+  border-color: rgba(125, 211, 252, 0.94);
+  color: #fef9c3;
 }
 
 .stage-record {
@@ -3130,10 +3246,10 @@ body {
   color: #e9d5ff;
 }
 
-/* ---- Compact Side-by-Side Loadout Row (4-Hero Picker + Difficulty, Iron & Boss Rush) ---- */
+/* ---- Compact Side-by-Side Loadout Row (5-Hero Picker + Difficulty, Iron & Boss Rush) ---- */
 .title-loadout-row {
   display: grid;
-  grid-template-columns: 1.08fr 1.12fr;
+  grid-template-columns: 1.24fr 0.96fr;
   gap: 8px;
   margin-bottom: 10px;
   align-items: stretch;
@@ -3175,8 +3291,8 @@ body {
 
 .hero-pills {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3.5px;
   margin-bottom: 5px;
 }
 
@@ -3184,16 +3300,16 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
   height: 30px;
-  padding: 2px 4px;
+  padding: 2px 3px;
   border-radius: 9px;
   border: 1.5px solid rgba(148, 163, 184, 0.35);
   background: rgba(30, 41, 59, 0.72);
   color: #cbd5e1;
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: 10.4px;
   font-weight: 800;
   cursor: pointer;
   overflow: hidden;
@@ -3207,8 +3323,8 @@ body {
 }
 
 .hero-pick-avatar {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   object-fit: cover;
   object-position: center top;
@@ -3250,6 +3366,13 @@ body {
   border-color: #22d3ee;
   color: #cffafe;
   box-shadow: 0 0 14px rgba(34, 211, 238, 0.36);
+}
+
+.hero-pick-btn.active[data-hero="vc_whale"] {
+  background: linear-gradient(180deg, rgba(16, 130, 92, 0.78) 0%, rgba(28, 28, 22, 0.96) 100%);
+  border-color: #fde047;
+  color: #fef9c3;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.36), 0 0 8px rgba(16, 185, 129, 0.24);
 }
 
 .hero-foot-row {
@@ -3389,6 +3512,12 @@ body {
   background: rgba(6, 182, 212, 0.2);
   border-color: rgba(34, 211, 238, 0.62);
   color: #cffafe;
+}
+
+.hero-pick-tip[data-hero="vc_whale"] .hero-tip-role {
+  background: rgba(250, 204, 21, 0.2);
+  border-color: rgba(253, 224, 71, 0.65);
+  color: #fef08a;
 }
 
 .hero-tip-passive {
@@ -3973,6 +4102,78 @@ body {
   border-color: rgba(100, 116, 139, 0.25);
 }
 
+/* ---- Act III Wide Cinematic Grand Finale Cards (Exact same height as Act I/II) ---- */
+.stage-card-minimal.is-finale-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: start;
+  gap: 10px;
+  padding: 6px 11px;
+}
+
+.stage-finale-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  padding: 3px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 16, 28, 0.78);
+  border: 1.5px solid rgba(250, 204, 21, 0.48);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.stage-card[data-stage="casino"] .stage-finale-avatar {
+  border-color: rgba(52, 211, 153, 0.68);
+  background: radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.26) 0%, rgba(10, 16, 24, 0.9) 100%);
+}
+
+.stage-card[data-stage="olympus"] .stage-finale-avatar {
+  border-color: rgba(125, 211, 252, 0.78);
+  background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.26) 0%, rgba(12, 18, 34, 0.92) 100%);
+}
+
+.stage-finale-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55));
+}
+
+.stage-finale-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stage-card-minimal.is-finale-card .stage-card-title {
+  justify-content: flex-start;
+  font-size: 12.2px;
+}
+
+.stage-finale-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.stage-finale-tag {
+  min-width: 0;
+  font-size: 9.8px;
+  font-weight: 700;
+  color: #cbd5e1;
+  opacity: 0.86;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .stage-endless-pip {
   display: inline-flex;
   align-items: center;
@@ -4430,18 +4631,18 @@ body {
 }
 
 .codex-heroes-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.codex-hero-card {
-  padding: 11px 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
 }
 
+.codex-hero-card {
+  padding: 9px 10px;
+  gap: 6px;
+}
+
 .codex-hero-card .codex-thumb {
-  width: 46px;
-  height: 46px;
+  width: 40px;
+  height: 40px;
 }
 
 .codex-hero-card.is-hero-pr_queen {
@@ -4463,6 +4664,14 @@ body {
   background:
     radial-gradient(circle at 0% 0%, rgba(6, 182, 212, 0.18) 0%, transparent 56%),
     linear-gradient(166deg, rgba(16, 36, 56, 0.92) 0%, rgba(14, 20, 36, 0.96) 100%);
+}
+
+.codex-hero-card.is-hero-vc_whale {
+  border-color: rgba(250, 204, 21, 0.62);
+  background:
+    radial-gradient(circle at 0% 0%, rgba(16, 185, 129, 0.18) 0%, transparent 56%),
+    radial-gradient(circle at 100% 100%, rgba(250, 204, 21, 0.14) 0%, transparent 54%),
+    linear-gradient(166deg, rgba(22, 46, 38, 0.94) 0%, rgba(16, 20, 32, 0.97) 100%);
 }
 
 .codex-hero-passive {
@@ -4615,6 +4824,32 @@ body {
 .codex-boss-card.is-boss-algo .codex-day-pill {
   border-color: rgba(240, 171, 252, 0.88);
   color: #fae8ff;
+}
+
+.codex-boss-card.is-boss-dealer {
+  border-color: rgba(250, 204, 21, 0.78);
+  background:
+    radial-gradient(circle at 0% 0%, rgba(16, 185, 129, 0.22) 0%, transparent 54%),
+    radial-gradient(circle at 100% 100%, rgba(220, 38, 38, 0.22) 0%, transparent 54%),
+    linear-gradient(166deg, rgba(24, 44, 34, 0.92) 0%, rgba(18, 16, 26, 0.98) 100%);
+}
+
+.codex-boss-card.is-boss-dealer .codex-day-pill {
+  border-color: rgba(253, 224, 71, 0.88);
+  color: #fef08a;
+}
+
+.codex-boss-card.is-boss-titan {
+  border-color: rgba(125, 211, 252, 0.86);
+  background:
+    radial-gradient(circle at 0% 0%, rgba(56, 189, 248, 0.26) 0%, transparent 54%),
+    radial-gradient(circle at 100% 100%, rgba(253, 224, 71, 0.24) 0%, transparent 54%),
+    linear-gradient(166deg, rgba(20, 42, 72, 0.94) 0%, rgba(12, 16, 32, 0.98) 100%);
+}
+
+.codex-boss-card.is-boss-titan .codex-day-pill {
+  border-color: rgba(125, 211, 252, 0.92);
+  color: #fef9c3;
 }
 
 .codex-tower-card.is-beacon {
@@ -4833,6 +5068,70 @@ body {
   background: rgba(239, 68, 68, 0.22);
   border-color: rgba(248, 113, 113, 0.65);
   color: #fecaca;
+}
+
+.codex-core-card.codex-hero-card {
+  padding: 10px 9px;
+  gap: 6px;
+}
+
+.codex-hero-card .codex-core-top {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+}
+
+.codex-hero-card .codex-thumb {
+  width: 48px;
+  height: 48px;
+}
+
+.codex-hero-card .codex-core-head {
+  width: 100%;
+  align-items: center;
+  gap: 4px;
+}
+
+.codex-hero-card .codex-name {
+  font-size: 13.2px;
+  line-height: 1.25;
+  text-align: center;
+  width: 100%;
+}
+
+.codex-hero-card .codex-core-badges {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.codex-hero-card .codex-badge {
+  font-size: 10.5px;
+  padding: 1.5px 7px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.codex-hero-card .codex-pill {
+  font-size: 10.5px;
+  padding: 1.5px 6px;
+}
+
+.codex-hero-card .codex-hero-passive {
+  font-size: 11px;
+  padding: 4px 7px;
+}
+
+.codex-hero-card .codex-desc {
+  font-size: 11.6px;
+  line-height: 1.48;
+}
+
+.codex-hero-card .codex-hero-ult {
+  font-size: 10.5px;
 }
 
 .codex-pills {
@@ -6538,20 +6837,20 @@ body {
 
   .title-card .act-tab {
     height: 19px;
-    padding: 0 5px;
-    gap: 3px;
-    font-size: 8.6px;
+    padding: 0 4px;
+    gap: 2.5px;
+    font-size: 8.2px;
     border-radius: 6px;
   }
 
   .title-card .act-tab-days {
-    font-size: 7.8px;
+    font-size: 7.4px;
   }
 
   .title-card .act-tab-stars {
-    font-size: 7.8px;
-    padding: 0 4px;
-    gap: 2px;
+    font-size: 7.6px;
+    padding: 0 3.5px;
+    gap: 1.5px;
   }
 
   .title-card .act-tab-stars .ico-svg {
@@ -6562,6 +6861,31 @@ body {
   .title-card .stage-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
+  }
+
+  .title-card .stage-grid.is-act-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .title-card .stage-card.is-finale-card {
+    padding: 3px 6px;
+    gap: 6px;
+  }
+
+  .title-card .stage-finale-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    padding: 1.5px;
+  }
+
+  .title-card .stage-finale-body {
+    gap: 1px;
+  }
+
+  .title-card .stage-finale-foot {
+    display: none;
   }
 
   .title-card .stage-teaser {
@@ -6623,7 +6947,7 @@ body {
   }
 
   .title-card .title-loadout-row {
-    grid-template-columns: 1.04fr 1.16fr;
+    grid-template-columns: 1.24fr 0.96fr;
     gap: 5px;
     margin-bottom: 4px;
   }
@@ -6636,8 +6960,8 @@ body {
   }
 
   .title-card .hero-pills {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 3px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2.5px;
     margin-bottom: 2px;
   }
 
@@ -6649,15 +6973,15 @@ body {
   .title-card .hero-pick-btn,
   .title-card .diff-pill {
     height: 22px;
-    padding: 0 3px;
-    font-size: 8.6px;
+    padding: 0 2px;
+    font-size: 8.1px;
     border-radius: 6px;
     gap: 2px;
   }
 
   .title-card .hero-pick-avatar {
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
   }
 
   .title-card .hero-foot-row {
@@ -7249,6 +7573,21 @@ body {
   text-align: right;
 }
 
+[dir="rtl"] .hero-pick-btn {
+  padding: 2px 2px;
+  gap: 2px;
+  font-size: 10px;
+}
+
+[dir="rtl"] .hero-pick-avatar {
+  width: 16px;
+  height: 16px;
+}
+
+[dir="rtl"] .codex-hero-card .codex-core-top {
+  text-align: center;
+}
+
 /* Isolate LTR numeric ratios, signed currencies, and hotkeys inside RTL modals/cards */
 #title-ach-count,
 #title-star-count,
@@ -7540,6 +7879,22 @@ body {
     radial-gradient(circle at 50% 0%, rgba(217, 70, 239, 0.28) 0%, transparent 54%),
     radial-gradient(circle at 50% 100%, rgba(34, 211, 238, 0.24) 0%, transparent 54%),
     linear-gradient(180deg, #25103f 0%, #0a0c1d 100%);
+}
+
+.chapter-card[data-stage="casino"] {
+  border-color: rgba(250, 204, 21, 0.88);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.28) 0%, transparent 54%),
+    radial-gradient(circle at 50% 100%, rgba(250, 204, 21, 0.24) 0%, transparent 54%),
+    linear-gradient(180deg, #102b22 0%, #0d121a 100%);
+}
+
+.chapter-card[data-stage="olympus"] {
+  border-color: rgba(125, 211, 252, 0.92);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.3) 0%, transparent 54%),
+    radial-gradient(circle at 50% 100%, rgba(253, 224, 71, 0.26) 0%, transparent 54%),
+    linear-gradient(180deg, #142a4a 0%, #0b1122 100%);
 }
 
 .chapter-card.is-daily-briefing {
@@ -7883,6 +8238,14 @@ body {
 
 .result-epilogue.is-meta {
   border-color: rgba(232, 121, 249, 0.85);
+}
+
+.result-epilogue.is-casino {
+  border-color: rgba(250, 204, 21, 0.86);
+}
+
+.result-epilogue.is-olympus {
+  border-color: rgba(125, 211, 252, 0.9);
 }
 
 .result-epilogue.is-ending-saint {
@@ -8426,17 +8789,19 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: 8px;
   margin-bottom: 3px;
+  min-width: 0;
 }
 
 .upgrades-title-group {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
+  flex-wrap: nowrap;
+  gap: 7px;
   min-width: 0;
+  flex: 1;
 }
 
 .upgrades-header-title {
@@ -8447,6 +8812,8 @@ body {
   font-size: 14px;
   font-weight: 900;
   color: var(--text-gold);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .upgrades-star-pill {
@@ -8463,6 +8830,42 @@ body {
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.upgrades-apex-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 10.6px;
+  font-weight: 800;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upgrades-apex-pill > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upgrades-apex-pill.is-active {
+  background: linear-gradient(90deg, rgba(202, 138, 4, 0.34) 0%, rgba(14, 116, 144, 0.4) 100%);
+  border: 1px solid rgba(253, 224, 71, 0.85);
+  color: #fef9c3;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.28), inset 0 1px 0 rgba(254, 249, 195, 0.24);
+}
+
+.upgrades-apex-pill.is-preview {
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px dashed rgba(250, 204, 21, 0.42);
+  color: #cbd5e1;
 }
 
 .upgrades-series-cap {
@@ -8745,6 +9148,11 @@ body {
   .upgrades-star-pill {
     font-size: 10px;
     padding: 2px 7px;
+  }
+
+  .upgrades-apex-pill {
+    font-size: 9.2px;
+    padding: 1.5px 6px;
   }
 
   .upgrades-hint {
