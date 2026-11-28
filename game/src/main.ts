@@ -6,6 +6,7 @@ import {
   closestPointOnStageRoads,
   DIFFICULTY_CONFIG,
   ENEMY_ARCHETYPES,
+  FUN_MUTATORS,
   getStageConfig,
   getTodayDailyChallenge,
   getTowerStat,
@@ -15,6 +16,8 @@ import {
   LOGICAL_H,
   LOGICAL_W,
   POLICY_POOL,
+  RELICS,
+  RELIC_STORAGE_KEY,
   STAGE_ORDER,
   STAR_UPGRADES,
   TOWER_STATS,
@@ -55,15 +58,19 @@ import type {
   AchievementDef,
   AchievementId,
   ActiveHeadline,
+  CareerStats,
   DailyChallengeConfig,
   Difficulty,
   EndingId,
   Enemy,
   EnemyKind,
+  FunMutatorId,
   HeroId,
   Lang,
   PolicyChoice,
   PolicyId,
+  RelicDef,
+  RelicId,
   StageId,
   StarUpgradeId,
   StarUpgradeState,
@@ -113,6 +120,10 @@ interface ExtendedSfx {
   killswitchZap?: () => void;
   algoScramble?: () => void;
   heroMilestone?: () => void;
+  relicEquip?: () => void;
+  moleReveal?: () => void;
+  truckCrash?: () => void;
+  comboMilestone?: (tier?: number) => void;
 }
 const audioExt = sfx as unknown as ExtendedSfx;
 
@@ -160,6 +171,7 @@ const btnMute = document.getElementById('btn-mute') as HTMLButtonElement;
 const btnLangHud = document.getElementById('btn-lang-hud') as HTMLButtonElement;
 const hudLangCode = document.getElementById('hud-lang-code') as HTMLSpanElement;
 const langPopover = document.getElementById('lang-popover') as HTMLDivElement;
+const relicPopover = document.getElementById('relic-popover') as HTMLDivElement;
 const btnHelp = document.getElementById('btn-help') as HTMLButtonElement;
 const tutorialCard = document.getElementById('tutorial-card') as HTMLElement;
 const tutStepBadge = document.getElementById('tut-step-badge') as HTMLSpanElement;
@@ -228,6 +240,9 @@ const resultEpilogue = document.getElementById('result-epilogue') as HTMLDivElem
 const stagePicker = document.getElementById('stage-picker') as HTMLDivElement;
 const stageTeaser = document.getElementById('stage-teaser') as HTMLDivElement;
 const heroPicker = document.getElementById('hero-picker') as HTMLDivElement;
+const btnRelicPick = document.getElementById('btn-relic-pick') as HTMLButtonElement;
+const relicChipIco = document.getElementById('relic-chip-ico') as HTMLSpanElement;
+const relicChipName = document.getElementById('relic-chip-name') as HTMLSpanElement;
 const heroPickTip = document.getElementById('hero-pick-tip') as HTMLDivElement;
 const heroPickBtns = Array.from(heroPicker.querySelectorAll<HTMLButtonElement>('.hero-pick-btn'));
 const difficultyPicker = document.getElementById('difficulty-picker') as HTMLDivElement;
@@ -246,17 +261,21 @@ const tabHelpGuide = document.getElementById('tab-help-guide') as HTMLButtonElem
 const tabHelpCodex = document.getElementById('tab-help-codex') as HTMLButtonElement;
 const tabHelpAchievements = document.getElementById('tab-help-achievements') as HTMLButtonElement;
 const tabHelpUpgrades = document.getElementById('tab-help-upgrades') as HTMLButtonElement;
+const tabHelpCareer = document.getElementById('tab-help-career') as HTMLButtonElement;
 const tabAchLabel = document.getElementById('tab-ach-label') as HTMLSpanElement;
 const tabUpgradesBadge = document.getElementById('tab-upgrades-badge') as HTMLSpanElement;
+const tabCareerSandboxDot = document.getElementById('tab-career-sandbox-dot') as HTMLSpanElement;
 const helpPanelGuide = document.getElementById('help-panel-guide') as HTMLDivElement;
 const helpPanelCodex = document.getElementById('help-panel-codex') as HTMLDivElement;
 const helpPanelAchievements = document.getElementById('help-panel-achievements') as HTMLDivElement;
 const helpPanelUpgrades = document.getElementById('tab-upgrades') as HTMLDivElement;
+const helpPanelCareer = document.getElementById('tab-career') as HTMLDivElement;
 const helpContent = document.getElementById('help-content') as HTMLDivElement;
 const helpHotkeys = document.getElementById('help-hotkeys') as HTMLDivElement;
 const codexContent = document.getElementById('codex-content') as HTMLDivElement;
 const achievementsContent = document.getElementById('achievements-content') as HTMLDivElement;
 const upgradesContent = document.getElementById('upgrades-content') as HTMLDivElement;
+const careerContent = document.getElementById('career-content') as HTMLDivElement;
 const policyChoicesEl = document.getElementById('policy-choices') as HTMLDivElement;
 const btnTitleUpgrades = document.getElementById('btn-title-upgrades') as HTMLButtonElement;
 const titleStarCount = document.getElementById('title-star-count') as HTMLSpanElement;
@@ -301,6 +320,7 @@ const RTL_TEXT_CONTAINERS: HTMLElement[] = [
   achievementToast,
   tutorialCard,
   langPopover,
+  relicPopover,
 ];
 
 const SITE_LANG_STORAGE_KEY = 'temu3-lang';
@@ -492,6 +512,7 @@ function toggleLangPopover(anchor: HTMLButtonElement): void {
     closeLangPopover(false);
     return;
   }
+  closeRelicPopover(false);
   hideHudTooltip();
   renderLangPopover();
   langPopoverAnchor = anchor;
@@ -501,6 +522,119 @@ function toggleLangPopover(anchor: HTMLButtonElement): void {
   btnLangHud.setAttribute('aria-expanded', anchor === btnLangHud ? 'true' : 'false');
   btnLangTitle.setAttribute('aria-expanded', anchor === btnLangTitle ? 'true' : 'false');
   positionLangPopover(anchor);
+}
+
+// ---- Floating Dark-Glass PR Relic Picker Popover (#relic-popover) ----
+
+function getRelicDef(id: RelicId): RelicDef {
+  return RELICS.find((r) => r.id === id) ?? RELICS[0];
+}
+
+function updateRelicChip(): void {
+  const lang = engine.lang;
+  const def = getRelicDef(selectedRelicId);
+  const name = t(lang, `relic.${def.id}.name`);
+  const desc = t(lang, `relic.${def.id}.desc`);
+  btnRelicPick.dataset.accent = def.accent;
+  relicChipIco.innerHTML = safeIconSvg(def.icon, { size: 12 });
+  relicChipName.textContent = name;
+  btnRelicPick.title = `${t(lang, 'relic.label')}: ${name} · ${desc}`;
+  btnRelicPick.setAttribute('aria-label', `${t(lang, 'relic.label')}: ${name}`);
+}
+
+function renderRelicPopover(): void {
+  const lang = engine.lang;
+  const cardsHtml = RELICS.map((def) => {
+    const active = def.id === selectedRelicId;
+    const name = t(lang, `relic.${def.id}.name`);
+    const desc = t(lang, `relic.${def.id}.desc`);
+    const checkHtml = active
+      ? `<span class="relic-card-check" aria-hidden="true">${iconSvg('check', { size: 11, strokeWidth: 2.8 })}</span>`
+      : '';
+    return `
+      <button
+        type="button"
+        class="relic-card${active ? ' is-active' : ''}"
+        data-relic="${def.id}"
+        data-accent="${def.accent}"
+        aria-pressed="${active ? 'true' : 'false'}"
+      >
+        <div class="relic-card-top">
+          <span class="relic-card-badge accent-${def.accent}">${safeIconSvg(def.icon, { size: 15, strokeWidth: 2.2 })}</span>
+          <span class="relic-card-name">${escapeHtml(name)}</span>
+          ${checkHtml}
+        </div>
+        <p class="relic-card-desc">${escapeHtml(desc)}</p>
+      </button>`;
+  }).join('');
+
+  relicPopover.innerHTML = `
+    <div class="relic-pop-head">
+      <div class="relic-pop-title-group">
+        ${iconSvg('gem', { size: 14, className: 'ico-gold' })}
+        <span class="relic-pop-title">${escapeHtml(t(lang, 'relic.pickerTitle'))}</span>
+      </div>
+      <button type="button" class="relic-pop-close" id="btn-close-relic-pop" aria-label="Close">
+        ${iconSvg('x', { size: 13, strokeWidth: 2.4 })}
+      </button>
+    </div>
+    <div class="relic-pop-grid">${cardsHtml}</div>
+  `;
+}
+
+function positionRelicPopover(): void {
+  const stageRect = stageWrap.getBoundingClientRect();
+  const aRect = btnRelicPick.getBoundingClientRect();
+  if (stageRect.width <= 0 || stageRect.height <= 0) return;
+
+  const compactMob = stageRect.height <= 460;
+  const popW = Math.min(compactMob ? 580 : 560, Math.max(260, stageRect.width - 20));
+  relicPopover.style.width = `${Math.round(popW)}px`;
+
+  // Measure actual height cleanly after unhiding
+  const popH = Math.min(relicPopover.scrollHeight || 240, Math.max(180, stageRect.height - 20));
+
+  const relLeft = aRect.left - stageRect.left;
+  const relRight = aRect.right - stageRect.left;
+  const relTop = aRect.top - stageRect.top;
+  const relBottom = aRect.bottom - stageRect.top;
+
+  const isRtl = getLangMeta(engine.lang).dir === 'rtl';
+  let left = isRtl ? relRight - popW : relLeft;
+  left = Math.max(10, Math.min(left, stageRect.width - popW - 10));
+
+  const spaceBelow = stageRect.height - relBottom - 10;
+  const spaceAbove = relTop - 10;
+  let top = relTop - popH - 8;
+  if (spaceAbove < popH && spaceBelow > spaceAbove) {
+    top = relBottom + 8;
+  }
+  top = Math.max(10, Math.min(top, stageRect.height - popH - 10));
+
+  relicPopover.style.left = `${Math.round(left)}px`;
+  relicPopover.style.top = `${Math.round(top)}px`;
+}
+
+function closeRelicPopover(returnFocus = false): void {
+  if (relicPopover.classList.contains('hidden')) return;
+  relicPopover.classList.add('hidden');
+  btnRelicPick.classList.remove('is-open');
+  btnRelicPick.setAttribute('aria-expanded', 'false');
+  if (returnFocus) btnRelicPick.focus();
+}
+
+function toggleRelicPopover(): void {
+  if (!relicPopover.classList.contains('hidden')) {
+    closeRelicPopover(false);
+    return;
+  }
+  closeLangPopover(false);
+  hideHudTooltip();
+  renderRelicPopover();
+  relicPopover.classList.remove('hidden');
+  btnRelicPick.classList.add('is-open');
+  btnRelicPick.setAttribute('aria-expanded', 'true');
+  positionRelicPopover();
 }
 
 // ---- Instant Rich Dark-Glass HUD Hover/Focus Tooltip (#hud-tooltip) ----
@@ -759,6 +893,7 @@ function renderPrologueActionText(): void {
 
 function openPrologueModal(returnTarget: 'launch' | 'title' | 'resume' | 'chapter'): void {
   closeLangPopover(false);
+  closeRelicPopover(false);
   hideHudTooltip();
   prologueReturnTarget = returnTarget;
   if (returnTarget === 'resume' && started) {
@@ -900,6 +1035,7 @@ function renderChapterBriefingContent(stageId: StageId): void {
 
 function openChapterBriefing(stageId: StageId): void {
   closeLangPopover(false);
+  closeRelicPopover(false);
   hideHudTooltip();
   pendingDailyConfig = null;
   activeChapterStageId = stageId;
@@ -912,6 +1048,7 @@ function openChapterBriefing(stageId: StageId): void {
 
 function openDailyChallengeBriefing(): void {
   closeLangPopover(false);
+  closeRelicPopover(false);
   hideHudTooltip();
   const today = getTodayDailyChallenge();
   pendingDailyConfig = today;
@@ -1430,12 +1567,24 @@ function detectInitialBossRush(): boolean {
   return false;
 }
 
+function detectInitialRelic(): RelicId {
+  try {
+    const saved = localStorage.getItem(RELIC_STORAGE_KEY);
+    if (saved && RELICS.some((r) => r.id === saved)) return saved as RelicId;
+  } catch {
+    // ignore storage restrictions
+  }
+  return RELICS[0]?.id ?? 'golden_mic';
+}
+
 let selectedDifficulty: Difficulty = detectInitialDifficulty();
 let selectedStageId: StageId = detectInitialStage();
 let activeStageAct: StageAct = getActForStage(selectedStageId);
 let selectedHeroId: HeroId = detectInitialHero();
 let selectedIronMode: boolean = detectInitialIronMode();
 let selectedBossRush: boolean = detectInitialBossRush();
+let selectedRelicId: RelicId = detectInitialRelic();
+let selectedFunMutators: FunMutatorId[] = [];
 
 syncCanvasHiDpi();
 
@@ -1486,6 +1635,8 @@ const engine = new GameEngine({
 
 engine.lang = 'en';
 engine.setHero(selectedHeroId);
+engine.setRelic(selectedRelicId);
+engine.setFunMutators(selectedFunMutators);
 engine.setIronMode(selectedIronMode);
 engine.setBossRushMode(selectedBossRush);
 engine.setDailyChallenge(null);
@@ -1502,12 +1653,11 @@ function getStageStartGold(
   const upgrades = loadStarUpgrades();
   const seedBonus = upgrades.seed_cash === 2 ? 65 : upgrades.seed_cash === 1 ? 30 : 0;
   const ironBonus = iron ? IRON_START_GOLD_BONUS : 0;
-  if (bossRush) {
-    return BOSS_RUSH_START_GOLD + seedBonus + ironBonus;
-  }
-  const stage = getStageConfig(stageId);
+  const relicBonus = selectedRelicId === 'black_card' ? 95 : 0;
+  const baseGold = bossRush ? BOSS_RUSH_START_GOLD : getStageConfig(stageId).startingGold;
   const delta = DIFFICULTY_CONFIG[diff].startGold - DIFFICULTY_CONFIG.normal.startGold;
-  return Math.max(150, stage.startingGold + delta) + seedBonus + ironBonus;
+  const rawStart = Math.max(100, baseGold + delta + seedBonus + ironBonus + relicBonus);
+  return selectedFunMutators.includes('double_gold') ? rawStart * 2 : rawStart;
 }
 
 function updateHeroPickTip(heroId: HeroId = selectedHeroId): void {
@@ -1532,20 +1682,23 @@ function updateDifficultyTip(
   const showIron = preview?.iron ?? selectedIronMode;
   const showBossRush = preview?.bossRush ?? selectedBossRush;
   const startGold = getStageStartGold(selectedStageId, diff, showIron, showBossRush);
+  let text = '';
   if (showBossRush) {
     diffTip.dataset.diff = 'boss_rush';
     const rawRushTip = t(lang, 'bossRush.tip').replace('$780', `$${startGold}`);
-    const text = showIron ? `${t(lang, 'iron.toggle')} · ${rawRushTip}` : rawRushTip;
-    diffTip.textContent = text;
-    diffTip.title = text;
+    text = showIron ? `${t(lang, 'iron.toggle')} · ${rawRushTip}` : rawRushTip;
   } else if (showIron) {
     diffTip.dataset.diff = 'iron';
-    const text = `$${startGold} · ${t(lang, 'iron.tip')}`;
-    diffTip.textContent = text;
-    diffTip.title = text;
+    text = `$${startGold} · ${t(lang, 'iron.tip')}`;
   } else {
     diffTip.dataset.diff = diff;
-    const text = t(lang, `diff.${diff}Tip`, { g: startGold });
+    text = t(lang, `diff.${diff}Tip`, { g: startGold });
+  }
+  if (selectedFunMutators.length > 0) {
+    const sandboxLabel = t(lang, 'mutator.sandboxBadge');
+    diffTip.innerHTML = `<span class="diff-sandbox-pill">${iconSvg('flaskConical', { size: 10 })}<span>${escapeHtml(sandboxLabel)}</span></span><span>${escapeHtml(text)}</span>`;
+    diffTip.title = `${sandboxLabel} · ${text}`;
+  } else {
     diffTip.textContent = text;
     diffTip.title = text;
   }
@@ -1730,6 +1883,8 @@ function applyStage(id: StageId, persist = true): void {
   lastPoliciesCacheKey = '';
   engine.setDailyChallenge(null);
   engine.setHero(selectedHeroId);
+  engine.setRelic(selectedRelicId);
+  engine.setFunMutators(selectedFunMutators);
   engine.setIronMode(selectedIronMode);
   engine.setBossRushMode(selectedBossRush);
   engine.setDifficulty(selectedDifficulty);
@@ -1738,6 +1893,44 @@ function applyStage(id: StageId, persist = true): void {
   renderStagePicker();
   updateTitleBestRecord();
   updateHeroPickTip(selectedHeroId);
+  updateRelicChip();
+  updateDifficultyTip(selectedDifficulty);
+  refreshHud();
+}
+
+function applyRelic(id: RelicId, persist = true): void {
+  selectedRelicId = id;
+  engine.setRelic(id);
+  if (persist) {
+    try {
+      localStorage.setItem(RELIC_STORAGE_KEY, id);
+    } catch {
+      // ignore storage errors
+    }
+  }
+  updateRelicChip();
+  renderStagePicker();
+  updateDifficultyTip(selectedDifficulty);
+  if (!relicPopover.classList.contains('hidden')) {
+    renderRelicPopover();
+  }
+  refreshHud();
+}
+
+function updateSandboxIndicators(): void {
+  tabCareerSandboxDot.classList.toggle('hidden', selectedFunMutators.length === 0);
+}
+
+function toggleFunMutator(id: FunMutatorId): void {
+  if (selectedFunMutators.includes(id)) {
+    selectedFunMutators = selectedFunMutators.filter((m) => m !== id);
+  } else {
+    selectedFunMutators = [...selectedFunMutators, id];
+  }
+  engine.setFunMutators(selectedFunMutators);
+  updateSandboxIndicators();
+  renderCareerLabPanel();
+  renderStagePicker();
   updateDifficultyTip(selectedDifficulty);
   refreshHud();
 }
@@ -1858,6 +2051,8 @@ function restartCurrentStage(showRestartToast = true): void {
   if (activeRunDaily) {
     engine.setBossRushMode(false);
     engine.setIronMode(false);
+    engine.setFunMutators([]);
+    engine.setRelic(selectedRelicId);
     engine.setDailyChallenge(activeRunDaily);
     engine.setHero(activeRunDaily.heroId);
     engine.setDifficulty(activeRunDaily.difficulty);
@@ -1865,6 +2060,8 @@ function restartCurrentStage(showRestartToast = true): void {
   } else {
     engine.setDailyChallenge(null);
     engine.setHero(selectedHeroId);
+    engine.setRelic(selectedRelicId);
+    engine.setFunMutators(selectedFunMutators);
     engine.setIronMode(selectedIronMode);
     engine.setBossRushMode(selectedBossRush);
     engine.setDifficulty(selectedDifficulty);
@@ -1973,6 +2170,11 @@ function applyLanguage(): void {
   if (!langPopover.classList.contains('hidden')) {
     renderLangPopover();
   }
+  updateRelicChip();
+  if (!relicPopover.classList.contains('hidden')) {
+    renderRelicPopover();
+    positionRelicPopover();
+  }
   btnBackSite.href = `../?lang=${encodeURIComponent(lang)}`;
 
   document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
@@ -2018,6 +2220,7 @@ function applyLanguage(): void {
 
   const hotkeysList: Array<[string, string]> = [
     ['1-4', t(lang, 'hotkey.skills')],
+    ['Q-T', t(lang, 'help.keyBuild')],
     ['Space', t(lang, 'hotkey.pause')],
     ['F', t(lang, 'hotkey.speed')],
     ['N', t(lang, 'hotkey.wave')],
@@ -2042,6 +2245,8 @@ function applyLanguage(): void {
   renderAchievementsWall();
   updateStarUpgradeIndicators();
   renderStarUpgradesPanel();
+  updateSandboxIndicators();
+  renderCareerLabPanel();
   refreshActiveAchievementToastLang();
   updateHeroPickTip(selectedHeroId);
   updateDifficultyTip(selectedDifficulty);
@@ -2079,13 +2284,14 @@ function applyLanguage(): void {
 
 // ---- Visual Field Codex, Satirical Achievements Wall & Star Upgrades inside Help Modal ----
 
-type HelpModalTab = 'guide' | 'codex' | 'achievements' | 'upgrades';
+type HelpModalTab = 'guide' | 'codex' | 'achievements' | 'upgrades' | 'career';
 
 function setHelpTab(tab: HelpModalTab): void {
   const isGuide = tab === 'guide';
   const isCodex = tab === 'codex';
   const isAch = tab === 'achievements';
   const isUpg = tab === 'upgrades';
+  const isCareer = tab === 'career';
   tabHelpGuide.classList.toggle('active', isGuide);
   tabHelpGuide.setAttribute('aria-selected', isGuide ? 'true' : 'false');
   tabHelpCodex.classList.toggle('active', isCodex);
@@ -2094,10 +2300,13 @@ function setHelpTab(tab: HelpModalTab): void {
   tabHelpAchievements.setAttribute('aria-selected', isAch ? 'true' : 'false');
   tabHelpUpgrades.classList.toggle('active', isUpg);
   tabHelpUpgrades.setAttribute('aria-selected', isUpg ? 'true' : 'false');
+  tabHelpCareer.classList.toggle('active', isCareer);
+  tabHelpCareer.setAttribute('aria-selected', isCareer ? 'true' : 'false');
   helpPanelGuide.classList.toggle('hidden', !isGuide);
   helpPanelCodex.classList.toggle('hidden', !isCodex);
   helpPanelAchievements.classList.toggle('hidden', !isAch);
   helpPanelUpgrades.classList.toggle('hidden', !isUpg);
+  helpPanelCareer.classList.toggle('hidden', !isCareer);
   if (isAch) {
     updateAchievementIndicators();
     renderAchievementsWall();
@@ -2108,10 +2317,15 @@ function setHelpTab(tab: HelpModalTab): void {
     updateStarUpgradeIndicators();
     renderStarUpgradesPanel();
   }
+  if (isCareer) {
+    updateSandboxIndicators();
+    renderCareerLabPanel();
+  }
 }
 
 function openHelpModal(tab?: HelpModalTab): void {
   disarmRestart();
+  closeRelicPopover(false);
   hideHudTooltip();
   if (overlayHelp.classList.contains('hidden')) {
     pausedBeforeHelp = engine.paused;
@@ -2126,6 +2340,8 @@ function openHelpModal(tab?: HelpModalTab): void {
     renderAchievementsWall();
     updateStarUpgradeIndicators();
     renderStarUpgradesPanel();
+    updateSandboxIndicators();
+    renderCareerLabPanel();
   }
   overlayHelp.classList.remove('hidden');
   refreshHud();
@@ -2261,6 +2477,114 @@ function updateAchievementIndicators(): void {
   tabAchLabel.textContent = t(lang, 'help.tabAchievements', { n: count, total });
 }
 
+function renderCareerLabPanel(): void {
+  const lang = engine.lang;
+  const raw = loadCareerStats() as Partial<CareerStats>;
+  const totalRuns = raw.totalRuns ?? raw.runsFinished ?? 0;
+  const totalWins = raw.totalWins ?? raw.victories ?? 0;
+  const totalKills = raw.totalKills ?? raw.totalBlocked ?? 0;
+  const totalVips = raw.totalVips ?? raw.totalVipsEscorted ?? 0;
+  const totalCash = raw.totalCash ?? raw.totalGoldStolen ?? 0;
+  const maxEndlessWave = raw.maxEndlessWave ?? raw.bestEndlessWave ?? 0;
+  const maxCombo = raw.maxCombo ?? 0;
+  const heroPlays = raw.heroPlays ?? {};
+
+  const totalStages = STAGE_ORDER.length;
+  const ironClears = STAGE_ORDER.reduce((acc, id) => acc + (loadStageIronCleared(id) ? 1 : 0), 0);
+  const rushClears = STAGE_ORDER.reduce((acc, id) => acc + (loadStageBossRushCleared(id) ? 1 : 0), 0);
+
+  let favHero: HeroId = selectedHeroId;
+  let favCount = -1;
+  for (const hid of HERO_ORDER) {
+    const plays = heroPlays[hid] ?? 0;
+    if (plays > favCount && plays > 0) {
+      favCount = plays;
+      favHero = hid;
+    }
+  }
+  const favHeroMeta = HERO_UI_META[favHero] ?? HERO_UI_META.theo;
+  const favHeroName = t(lang, `hero.${favHero}.name`);
+
+  const endlessDisplay = maxEndlessWave > 0 ? t(lang, 'canvas.waveFmt', { n: maxEndlessWave }) : '-';
+  const comboDisplay = maxCombo > 0 ? `x${maxCombo}` : '-';
+
+  const statTiles: Array<{ val: string; lbl: string; tone: string; ico: IconName; icoCls: string }> = [
+    { val: `${totalWins} / ${totalRuns}`, lbl: t(lang, 'career.wins'), tone: 'tone-gold', ico: 'trophy', icoCls: 'ico-gold' },
+    { val: totalKills.toLocaleString(), lbl: t(lang, 'career.kills'), tone: 'tone-cyan', ico: 'swords', icoCls: 'ico-cyan' },
+    { val: totalVips.toLocaleString(), lbl: t(lang, 'career.vips'), tone: 'tone-gold', ico: 'briefcase', icoCls: 'ico-gold' },
+    { val: `$${totalCash.toLocaleString()}`, lbl: t(lang, 'career.cash'), tone: 'tone-emerald', ico: 'coins', icoCls: 'ico-emerald' },
+    { val: endlessDisplay, lbl: t(lang, 'career.endless'), tone: 'tone-purple', ico: 'infinity', icoCls: 'ico-purple' },
+    { val: comboDisplay, lbl: t(lang, 'career.combo'), tone: 'tone-amber', ico: 'zap', icoCls: 'ico-amber' },
+    { val: `${ironClears} / ${totalStages}`, lbl: t(lang, 'career.ironClears'), tone: 'tone-crimson', ico: 'shieldAlert', icoCls: 'ico-crimson' },
+    { val: `${rushClears} / ${totalStages}`, lbl: t(lang, 'career.rushClears'), tone: 'tone-gold', ico: 'crown', icoCls: 'ico-gold' },
+  ];
+
+  const tilesHtml = statTiles
+    .map(
+      (tile) => `
+      <div class="career-hall-tile ${tile.tone}">
+        <span class="career-hall-val" dir="ltr">${iconSvg(tile.ico, { size: 13, className: tile.icoCls })}<span>${escapeHtml(tile.val)}</span></span>
+        <span class="career-hall-lbl">${escapeHtml(tile.lbl)}</span>
+      </div>`
+    )
+    .join('');
+
+  const mutatorAccentCls: Record<FunMutatorId, string> = {
+    double_gold: 'ico-gold',
+    hyper_speed: 'ico-amber',
+    all_air: 'ico-cyan',
+  };
+
+  const mutatorsHtml = FUN_MUTATORS.map((def) => {
+    const isOn = selectedFunMutators.includes(def.id);
+    const name = t(lang, `mutator.${def.id}.name`);
+    const desc = t(lang, `mutator.${def.id}.desc`);
+    return `
+      <button
+        type="button"
+        class="mutator-card${isOn ? ' is-on' : ''}"
+        role="switch"
+        aria-checked="${isOn ? 'true' : 'false'}"
+        data-mutator="${def.id}"
+      >
+        <div class="mutator-card-top">
+          <div class="mutator-card-head">
+            <span class="mutator-card-ico ${mutatorAccentCls[def.id]}">${safeIconSvg(def.icon, { size: 14, strokeWidth: 2.2 })}</span>
+            <span class="mutator-card-name">${escapeHtml(name)}</span>
+          </div>
+          <span class="mutator-switch" aria-hidden="true"><span class="mutator-switch-thumb"></span></span>
+        </div>
+        <p class="mutator-card-desc">${escapeHtml(desc)}</p>
+      </button>`;
+  }).join('');
+
+  const sandboxBadgeHtml =
+    selectedFunMutators.length > 0
+      ? `<span class="mutator-sandbox-pill">${iconSvg('sparkles', { size: 11 })}<span>${escapeHtml(t(lang, 'mutator.sandboxBadge'))} (<bdi dir="ltr">${selectedFunMutators.length}/${FUN_MUTATORS.length}</bdi>)</span></span>`
+      : '';
+
+  careerContent.innerHTML = `
+    <section class="career-hall-section">
+      <div class="career-hall-head">
+        <span class="career-hall-title">${iconSvg('barChart3', { size: 15, className: 'ico-cyan' })}<span>${escapeHtml(t(lang, 'career.title'))}</span></span>
+        <span class="career-fav-hero-pill">
+          <img class="career-fav-hero-avatar" src="${favHeroMeta.avatar}" alt="" draggable="false" />
+          <span>${escapeHtml(t(lang, 'career.favHero', { name: favHeroName }))}</span>
+        </span>
+      </div>
+      <div class="career-hall-grid">${tilesHtml}</div>
+    </section>
+    <section class="mutator-lab-section">
+      <div class="mutator-lab-head-top">
+        <span class="mutator-lab-title">${iconSvg('flaskConical', { size: 15, className: 'ico-amber' })}<span>${escapeHtml(t(lang, 'mutator.title'))}</span></span>
+        ${sandboxBadgeHtml}
+      </div>
+      <p class="mutator-lab-hint">${escapeHtml(t(lang, 'mutator.hint'))}</p>
+      <div class="mutator-grid">${mutatorsHtml}</div>
+    </section>
+  `;
+}
+
 function renderAchievementsWall(): void {
   const lang = engine.lang;
   const unlocked = getUnlockedAchievementSet();
@@ -2296,11 +2620,6 @@ function renderAchievementsWall(): void {
       </div>`;
   }).join('');
 
-  const career = loadCareerStats();
-  const stolenDisplay = `+$${career.totalGoldStolen.toLocaleString()}`;
-  const endlessDisplay =
-    career.bestEndlessWave > 0 ? t(lang, 'canvas.waveFmt', { n: career.bestEndlessWave }) : '—';
-
   achievementsContent.innerHTML = `
     <div class="ach-summary">
       <div class="ach-summary-top">
@@ -2310,34 +2629,6 @@ function renderAchievementsWall(): void {
       <div class="ach-summary-sub">${summarySubHtml}</div>
       <div class="ach-progress-bar">
         <div class="ach-progress-fill" style="width:${pct}%"></div>
-      </div>
-    </div>
-    <div class="career-bar" id="career-stats-bar">
-      <div class="career-bar-head">
-        <span class="career-bar-title">${iconSvg('award', { size: 13, className: 'ico-cyan' })}<span>${t(lang, 'career.title')}</span></span>
-        <span class="career-runs-pill" data-career="runs">${t(lang, 'career.runs', { n: career.runsFinished })}</span>
-      </div>
-      <div class="career-grid">
-        <div class="career-cell is-gold">
-          <span class="career-val" dir="ltr" data-career="victories">${career.victories}</span>
-          <span class="career-lbl">${t(lang, 'career.victories')}</span>
-        </div>
-        <div class="career-cell">
-          <span class="career-val" dir="ltr" data-career="blocked">${career.totalBlocked.toLocaleString()}</span>
-          <span class="career-lbl">${t(lang, 'career.blocked')}</span>
-        </div>
-        <div class="career-cell is-gold">
-          <span class="career-val" dir="ltr" data-career="vips">${career.totalVipsEscorted.toLocaleString()}</span>
-          <span class="career-lbl">${t(lang, 'career.vips')}</span>
-        </div>
-        <div class="career-cell is-purple">
-          <span class="career-val" dir="ltr" data-career="stolen">${stolenDisplay}</span>
-          <span class="career-lbl">${t(lang, 'career.stolen')}</span>
-        </div>
-        <div class="career-cell">
-          <span class="career-val" dir="ltr" data-career="endless">${endlessDisplay}</span>
-          <span class="career-lbl">${t(lang, 'career.endless')}</span>
-        </div>
       </div>
     </div>
     <div class="ach-grid">${cardsHtml}</div>
@@ -2538,7 +2829,7 @@ function renderFieldCodex(): void {
     })
     .join('')}</div>`;
 
-  const enemyOrder: EnemyKind[] = ['dev', 'fork', 'auditor', 'veteran', 'troll', 'lawyer', 'drone'];
+  const enemyOrder: EnemyKind[] = ['dev', 'fork', 'auditor', 'veteran', 'troll', 'lawyer', 'drone', 'stealth', 'tanker'];
   const enemyReceiptHref: Partial<Record<EnemyKind, string>> = {
     fork: `../story/?lang=${qLang}`,
   };
@@ -2546,7 +2837,7 @@ function renderFieldCodex(): void {
     .map((kind) => {
       const arch = ENEMY_ARCHETYPES[kind];
       const name = tAny(lang, [`enemy.${kind}.name`, `enemy.${kind}`]);
-      const desc = tAny(lang, [`codex.${kind}.desc`, `enemy.${kind}.counter`]);
+      const desc = tAny(lang, [`codex.${kind}.desc`, `enemy.hint.${kind}`, `enemy.${kind}.counter`]);
       const armPct = Math.round(arch.armor * 100);
       const mrPct = Math.round(arch.magicResist * 100);
 
@@ -2554,6 +2845,11 @@ function renderFieldCodex(): void {
       if (arch.isFlying) {
         pills.push(
           `<span class="codex-pill is-flying">${iconSvg('plane', { size: 11, className: 'ico-cyan' })} ${escapeHtml(t(lang, 'codex.flyingTag'))}</span>`
+        );
+      }
+      if (kind === 'stealth') {
+        pills.push(
+          `<span class="codex-pill is-stealth">${iconSvg('eyeOff', { size: 11, className: 'ico-cyan' })} ${escapeHtml(t(lang, 'codex.stealthTag'))}</span>`
         );
       }
       pills.push(
@@ -2576,8 +2872,15 @@ function renderFieldCodex(): void {
       }
 
       const receiptHref = enemyReceiptHref[kind];
+      const cardModCls = arch.isFlying
+        ? ' is-flying-card'
+        : kind === 'stealth'
+          ? ' is-stealth-card'
+          : kind === 'tanker'
+            ? ' is-tanker-card'
+            : '';
       return `
-      <article class="codex-card codex-enemy-card${arch.isFlying ? ' is-flying-card' : ''}">
+      <article class="codex-card codex-enemy-card${cardModCls}">
         <div class="codex-thumb">
           <img src="./assets/enemy-${kind}.webp" alt="${escapeHtml(name)}" loading="eager" decoding="async" draggable="false" />
         </div>
@@ -2820,13 +3123,15 @@ const ENTITY_META: Record<EnemyKind | 'vip', { ico: IconName; icoCls: string; or
   orbital: { ico: 'rocket', icoCls: 'ico-cyan', order: 0 },
   algo: { ico: 'cpu', icoCls: 'ico-purple', order: 0 },
   vip: { ico: 'briefcase', icoCls: 'ico-gold', order: 1 },
-  lawyer: { ico: 'scrollText', icoCls: 'ico-gold', order: 2 },
-  drone: { ico: 'plane', icoCls: 'ico-cyan', order: 3 },
-  auditor: { ico: 'search', icoCls: 'ico-slate', order: 4 },
-  veteran: { ico: 'terminal', icoCls: 'ico-emerald', order: 5 },
-  troll: { ico: 'smartphone', icoCls: 'ico-cyan', order: 6 },
-  fork: { ico: 'gitFork', icoCls: 'ico-cyan', order: 7 },
-  dev: { ico: 'bug', icoCls: 'ico-amber', order: 8 },
+  tanker: { ico: 'truck', icoCls: 'ico-crimson', order: 2 },
+  lawyer: { ico: 'scrollText', icoCls: 'ico-gold', order: 3 },
+  stealth: { ico: 'eyeOff', icoCls: 'ico-purple', order: 4 },
+  drone: { ico: 'plane', icoCls: 'ico-cyan', order: 5 },
+  auditor: { ico: 'search', icoCls: 'ico-slate', order: 6 },
+  veteran: { ico: 'terminal', icoCls: 'ico-emerald', order: 7 },
+  troll: { ico: 'smartphone', icoCls: 'ico-cyan', order: 8 },
+  fork: { ico: 'gitFork', icoCls: 'ico-cyan', order: 9 },
+  dev: { ico: 'bug', icoCls: 'ico-amber', order: 10 },
 };
 
 function summarizeWave(def: WaveDef): {
@@ -3011,6 +3316,11 @@ function showHeroInspector(): void {
       cls: 'chip-vip-safe',
     },
   ];
+  const activeRelic = getRelicDef(engine.relicId ?? selectedRelicId);
+  chips.push({
+    text: `${safeIconSvg(activeRelic.icon, { size: 12, className: 'ico-gold' })} ${escapeHtml(t(lang, `relic.${activeRelic.id}.name`))}`,
+    cls: 'chip-relic',
+  });
   const heroId: HeroId = engine.heroId ?? selectedHeroId;
   const heroLine =
     h.alive && h.stance === 'idle'
@@ -3656,8 +3966,17 @@ function renderEnemyInspector(enemy: Enemy): void {
   const mrPct = Math.round(enemy.magicResist * 100);
 
   const chips: Array<{ text: string; cls?: string }> = [];
+  if (enemy.eliteAffix) {
+    chips.push({
+      text: `${iconSvg('crown', { size: 12, className: 'ico-gold' })} ${escapeHtml(t(lang, `elite.${enemy.eliteAffix}`))}`,
+      cls: `chip-elite-${enemy.eliteAffix}`,
+    });
+  }
   if (enemy.isFlying) {
     chips.push({ text: `${iconSvg('plane', { size: 12, className: 'ico-cyan' })} ${escapeHtml(t(lang, 'codex.flyingTag'))}`, cls: 'chip-flying' });
+  }
+  if (enemy.camouflaged || enemy.kind === 'stealth') {
+    chips.push({ text: `${iconSvg('eyeOff', { size: 12, className: 'ico-cyan' })} ${escapeHtml(t(lang, 'codex.stealthTag'))}`, cls: 'chip-stealth' });
   }
   if (armorPct >= 25) {
     chips.push({ text: `${iconSvg('shield', { size: 12 })} ${t(lang, 'inspect.armor')} <bdi dir="ltr">${armorPct}%</bdi>`, cls: 'chip-armor' });
@@ -3763,6 +4082,7 @@ interface RadialBtnDef {
   ico: string;
   label: string;
   costText: string;
+  keycap?: string;
   cost?: number;
   baseCost?: number;
   isOverclockBtn?: boolean;
@@ -3789,7 +4109,7 @@ function buildRadialRenderKey(padId: string, existing: Tower | undefined, stageW
     ? `${existing.id}:${existing.level}:${existing.branch}:${existing.overclocked ? 'oc' : 'std'}`
     : 'empty';
   const masteryLv = loadStarUpgrades().beacon_mastery ?? 0;
-  const discountSig = `${engine.hasPolicy('temu_flash_sale') ? 'sale' : 'std'}:${engine.activeDaily?.mutator === 'turbo_economy' ? 'turbo' : 'std'}:m${masteryLv}`;
+  const discountSig = `${engine.hasPolicy('temu_flash_sale') ? 'sale' : 'std'}:${engine.activeDaily?.mutator === 'turbo_economy' ? 'turbo' : 'std'}:m${masteryLv}:r${engine.relicId ?? selectedRelicId}`;
   return `${engine.stageId}:${padId}:${towerSig}:${discountSig}:${engine.lang}:${Math.round(stageW)}x${Math.round(stageH)}`;
 }
 
@@ -3898,12 +4218,12 @@ function renderRadialMenu(padId: string): void {
   if (!existing) {
     // 5-Petal Pentagon Build Menu (-90°, -18°, 54°, 126°, 198°) with zero overlap & clean edge clamping
     const pentagonRadius = 78;
-    const pentagonSpec: Array<{ type: TowerBaseType; ico: string; deg: number; extraClass: string }> = [
-      { type: 'barracks', ico: iconSvg('shield', { size: 17, className: 'ico-cyan' }), deg: -90, extraClass: 'build-petal' },
-      { type: 'archer', ico: iconSvg('crosshair', { size: 17, className: 'ico-amber' }), deg: -18, extraClass: 'build-petal' },
-      { type: 'mage', ico: iconSvg('wand2', { size: 17, className: 'ico-purple' }), deg: 54, extraClass: 'build-petal' },
-      { type: 'artillery', ico: iconSvg('bomb', { size: 17, className: 'ico-crimson' }), deg: 126, extraClass: 'build-petal artillery-warn' },
-      { type: 'beacon', ico: iconSvg('radio', { size: 17, className: 'ico-gold' }), deg: 198, extraClass: 'build-petal beacon-petal' },
+    const pentagonSpec: Array<{ type: TowerBaseType; ico: string; deg: number; keycap: string; extraClass: string }> = [
+      { type: 'barracks', ico: iconSvg('shield', { size: 17, className: 'ico-cyan' }), deg: -90, keycap: 'Q', extraClass: 'build-petal' },
+      { type: 'archer', ico: iconSvg('crosshair', { size: 17, className: 'ico-amber' }), deg: -18, keycap: 'W', extraClass: 'build-petal' },
+      { type: 'mage', ico: iconSvg('wand2', { size: 17, className: 'ico-purple' }), deg: 54, keycap: 'E', extraClass: 'build-petal' },
+      { type: 'artillery', ico: iconSvg('bomb', { size: 17, className: 'ico-crimson' }), deg: 126, keycap: 'R', extraClass: 'build-petal artillery-warn' },
+      { type: 'beacon', ico: iconSvg('radio', { size: 17, className: 'ico-gold' }), deg: 198, keycap: 'T', extraClass: 'build-petal beacon-petal' },
     ];
 
     for (const sp of pentagonSpec) {
@@ -3928,6 +4248,7 @@ function renderRadialMenu(padId: string): void {
         ico: sp.ico,
         label: title,
         costText: `$${buildCost}`,
+        keycap: sp.keycap,
         cost: buildCost,
         baseCost: stat.cost,
         unaffordable: engine.gold < buildCost,
@@ -3976,6 +4297,7 @@ function renderRadialMenu(padId: string): void {
         ico: iconSvg('arrowUp', { size: 17, className: 'ico-gold', strokeWidth: 2.4 }),
         label: `${t(engine.lang, 'ui.upgrade')} Lv.2`,
         costText: `$${upgCost}`,
+        keycap: 'U',
         cost: upgCost,
         baseCost: st.cost,
         unaffordable: engine.gold < upgCost,
@@ -4087,6 +4409,7 @@ function renderRadialMenu(padId: string): void {
         ico: iconSvg('zap', { size: 17, className: 'ico-gold', fill: 'currentColor' }),
         label: ocLabel,
         costText: `$${ocCost}`,
+        keycap: 'U',
         cost: ocCost,
         isOverclockBtn: true,
         unaffordable: engine.gold < ocCost,
@@ -4203,7 +4526,8 @@ function renderRadialMenu(padId: string): void {
       });
     }
 
-    const refund = Math.round(existing.totalSpent * 0.72);
+    const refundRate = engine.relicId === 'black_card' ? 0.9 : 0.72;
+    const refund = Math.round(existing.totalSpent * refundRate);
     const posSell = isBeacon
       ? nearTop
         ? existing.level === 2
@@ -4226,6 +4550,7 @@ function renderRadialMenu(padId: string): void {
       ico: iconSvg('coins', { size: 17, className: 'ico-gold' }),
       label: t(engine.lang, 'ui.sell'),
       costText: `+$${refund}`,
+      keycap: 'S',
       unaffordable: false,
       extraClass: 'sell-btn',
       previewRange: null,
@@ -4245,15 +4570,19 @@ function renderRadialMenu(padId: string): void {
     b.title = def.label;
     if (def.cost !== undefined) b.dataset.cost = String(def.cost);
     if (def.baseCost !== undefined) b.dataset.baseCost = String(def.baseCost);
+    if (def.keycap) b.dataset.hotkey = def.keycap.toLowerCase();
     if (def.isOverclockBtn) b.dataset.overclock = '1';
     if (def.towerId !== undefined) b.dataset.towerId = String(def.towerId);
     if (def.unaffordable) b.setAttribute('aria-disabled', 'true');
     b.style.left = `${def.dx}px`;
     b.style.top = `${def.dy}px`;
+    const keycapHtml = def.keycap
+      ? `<span class="radial-keycap" aria-hidden="true">${escapeHtml(def.keycap)}</span>`
+      : '';
     const warnBadgeHtml = def.extraClass.includes('artillery-warn')
       ? `<span class="radial-warn-badge" aria-hidden="true">${iconSvg('alertTriangle', { size: 11, strokeWidth: 2.5 })}</span>`
       : '';
-    b.innerHTML = `${warnBadgeHtml}<span class="radial-ico">${def.ico}</span><span class="radial-lbl">${def.label}</span><span class="radial-cost">${def.costText}</span>`;
+    b.innerHTML = `${keycapHtml}${warnBadgeHtml}<span class="radial-ico">${def.ico}</span><span class="radial-lbl">${def.label}</span><span class="radial-cost">${def.costText}</span>`;
 
     const activatePreview = () => {
       radialHoveringBtn = true;
@@ -4290,7 +4619,7 @@ function renderRadialMenu(padId: string): void {
     });
     b.addEventListener('click', (ev) => {
       ev.stopPropagation();
-      lastUiPointerTs = performance.now();
+      if (ev.detail > 0) lastUiPointerTs = performance.now();
       def.onClick(b);
     });
     radialMenu.appendChild(b);
@@ -4643,6 +4972,7 @@ function showResultModal(kind: 'victory' | 'defeat' | 'endless_over'): void {
   renderAchievementsWall();
   updateStarUpgradeIndicators();
   renderStarUpgradesPanel();
+  renderCareerLabPanel();
   updateDailyChallengeButton();
   renderResultModalContent(kind);
   overlayResult.classList.remove('hidden');
@@ -4906,10 +5236,10 @@ canvas.addEventListener('contextmenu', (ev) => {
   notifyTutorialEvent('hero');
 });
 
-// Prevent pointerdown on HUD controls, story dialogue, tutorial coachmark & language popover from bleeding to canvas
-for (const el of [hudTop, hudBottom, tutorialCard, langPopover, storyDialogue]) {
+// Prevent pointerdown on HUD controls, story dialogue, tutorial coachmark, language & relic popovers from bleeding to canvas
+for (const el of [hudTop, hudBottom, tutorialCard, langPopover, relicPopover, storyDialogue]) {
   el.addEventListener('pointerdown', (ev) => {
-    if (ev.target !== el || el === tutorialCard || el === langPopover || el === storyDialogue) {
+    if (ev.target !== el || el === tutorialCard || el === langPopover || el === relicPopover || el === storyDialogue) {
       lastUiPointerTs = performance.now();
     }
   });
@@ -5059,28 +5389,68 @@ difficultyPicker.addEventListener('focusout', (ev) => {
 
 btnDailyChallenge.addEventListener('click', () => {
   closeLangPopover(false);
+  closeRelicPopover(false);
   audioExt.inspect?.();
   openDailyChallengeBriefing();
 });
 
-// ---- Help Modal 4-Tab Switcher + Title Upgrades & Achievements Pills ----
+// ---- PR Relic Picker Chip & Floating Popover Wiring ----
+btnRelicPick.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  audioExt.inspect?.();
+  toggleRelicPopover();
+});
+
+relicPopover.addEventListener('click', (ev) => {
+  if (!(ev.target instanceof Element)) return;
+  if (ev.target.closest('#btn-close-relic-pop')) {
+    ev.stopPropagation();
+    closeRelicPopover(true);
+    return;
+  }
+  const card = ev.target.closest<HTMLButtonElement>('.relic-card[data-relic]');
+  if (!card) return;
+  ev.stopPropagation();
+  const relicId = card.dataset.relic as RelicId | undefined;
+  if (!relicId || !RELICS.some((r) => r.id === relicId)) return;
+  if (audioExt.relicEquip) audioExt.relicEquip();
+  else audioExt.inspect?.();
+  applyRelic(relicId, true);
+  closeRelicPopover(true);
+});
+
+// ---- Help Modal 5-Tab Switcher + Title Upgrades & Achievements Pills ----
 tabHelpGuide.addEventListener('click', () => setHelpTab('guide'));
 tabHelpCodex.addEventListener('click', () => setHelpTab('codex'));
 tabHelpAchievements.addEventListener('click', () => setHelpTab('achievements'));
 tabHelpUpgrades.addEventListener('click', () => setHelpTab('upgrades'));
+tabHelpCareer.addEventListener('click', () => setHelpTab('career'));
+careerContent.addEventListener('click', (ev) => {
+  if (!(ev.target instanceof Element)) return;
+  const btn = ev.target.closest<HTMLButtonElement>('.mutator-card[data-mutator]');
+  if (!btn) return;
+  ev.stopPropagation();
+  const mutId = btn.dataset.mutator as FunMutatorId | undefined;
+  if (!mutId || !FUN_MUTATORS.some((m) => m.id === mutId)) return;
+  audioExt.inspect?.();
+  toggleFunMutator(mutId);
+});
 btnTitleUpgrades.addEventListener('click', () => {
   closeLangPopover(false);
+  closeRelicPopover(false);
   audioExt.inspect?.();
   openHelpModal('upgrades');
 });
 btnTitleAchievements.addEventListener('click', () => {
   closeLangPopover(false);
+  closeRelicPopover(false);
   audioExt.inspect?.();
   openHelpModal('achievements');
 });
 
 btnTitleHelp.addEventListener('click', () => {
   closeLangPopover(false);
+  closeRelicPopover(false);
   audioExt.inspect?.();
   openHelpModal('guide');
 });
@@ -5144,12 +5514,16 @@ achievementsContent.addEventListener('click', (ev) => {
   resetAllLocalProgress();
   engine.reloadLocalState();
   engine.reloadStarUpgrades();
+  selectedRelicId = detectInitialRelic();
+  engine.setRelic(selectedRelicId);
+  updateRelicChip();
   renderStagePicker();
   updateTitleBestRecord();
   updateAchievementIndicators();
   renderAchievementsWall();
   updateStarUpgradeIndicators();
   renderStarUpgradesPanel();
+  renderCareerLabPanel();
   updateDailyChallengeButton();
   updateDifficultyTip(selectedDifficulty);
   audioExt.inspect?.();
@@ -5284,6 +5658,9 @@ function renderHeroTooltipHtml(): string {
     heroId === 'theo'
       ? t(lang, 'hero.clickHint')
       : t(lang, `hero.${heroId}.passive`);
+  const activeRelic = getRelicDef(engine.relicId ?? selectedRelicId);
+  const relicName = t(lang, `relic.${activeRelic.id}.name`);
+  const relicDesc = t(lang, `relic.${activeRelic.id}.desc`);
   return `
     <div class="hud-tt-head">
       <span class="hud-tt-ico ${heroIcoCls}">${iconSvg(heroIco, { size: 15 })}</span>
@@ -5292,6 +5669,10 @@ function renderHeroTooltipHtml(): string {
     </div>
     <p class="hud-tt-story">${escapeHtml(heroStory)}</p>
     <p class="hud-tt-effect">${escapeHtml(heroEffect)}</p>
+    <div class="hud-tt-relic-row">
+      <span class="hud-tt-relic-tag">${safeIconSvg(activeRelic.icon, { size: 11 })}<span>${escapeHtml(relicName)}</span></span>
+      <span class="hud-tt-relic-desc">${escapeHtml(relicDesc)}</span>
+    </div>
   `;
 }
 
@@ -5408,6 +5789,8 @@ function launchSelectedStage(): void {
   lastPoliciesCacheKey = '';
   engine.setDailyChallenge(null);
   engine.setHero(selectedHeroId);
+  engine.setRelic(selectedRelicId);
+  engine.setFunMutators(selectedFunMutators);
   engine.setIronMode(selectedIronMode);
   engine.setBossRushMode(selectedBossRush);
   engine.setDifficulty(selectedDifficulty);
@@ -5453,6 +5836,8 @@ function launchDailyChallenge(cfg: DailyChallengeConfig): void {
   lastPoliciesCacheKey = '';
   engine.setBossRushMode(false);
   engine.setIronMode(false);
+  engine.setFunMutators([]);
+  engine.setRelic(selectedRelicId);
   engine.setDailyChallenge(cfg);
   engine.setHero(cfg.heroId);
   engine.setDifficulty(cfg.difficulty);
@@ -5471,6 +5856,7 @@ function launchDailyChallenge(cfg: DailyChallengeConfig): void {
 
 document.getElementById('btn-start-game')!.addEventListener('click', () => {
   closeLangPopover(false);
+  closeRelicPopover(false);
   audioExt.inspect?.();
   pendingDailyConfig = null;
   if (!isPrologueSeen()) {
@@ -5482,6 +5868,7 @@ document.getElementById('btn-start-game')!.addEventListener('click', () => {
 
 btnTitleStory.addEventListener('click', () => {
   closeLangPopover(false);
+  closeRelicPopover(false);
   audioExt.inspect?.();
   openPrologueModal('title');
 });
@@ -5551,19 +5938,34 @@ langPopover.addEventListener('click', (ev) => {
 });
 
 document.addEventListener('click', (ev) => {
-  if (langPopover.classList.contains('hidden')) return;
-  if (
-    ev.target instanceof Node &&
-    (langPopover.contains(ev.target) || btnLangHud.contains(ev.target) || btnLangTitle.contains(ev.target))
-  ) {
-    return;
+  if (!langPopover.classList.contains('hidden')) {
+    if (
+      !(
+        ev.target instanceof Node &&
+        (langPopover.contains(ev.target) || btnLangHud.contains(ev.target) || btnLangTitle.contains(ev.target))
+      )
+    ) {
+      closeLangPopover(false);
+    }
   }
-  closeLangPopover(false);
+  if (!relicPopover.classList.contains('hidden')) {
+    if (
+      !(
+        ev.target instanceof Node &&
+        (relicPopover.contains(ev.target) || btnRelicPick.contains(ev.target))
+      )
+    ) {
+      closeRelicPopover(false);
+    }
+  }
 });
 
 window.addEventListener('resize', () => {
   if (!langPopover.classList.contains('hidden') && langPopoverAnchor) {
     positionLangPopover(langPopoverAnchor);
+  }
+  if (!relicPopover.classList.contains('hidden')) {
+    positionRelicPopover();
   }
   repositionActiveHudTooltip();
 });
@@ -5608,6 +6010,7 @@ function setPausedMenu(open: boolean): void {
   if (open) {
     hideHudTooltip();
     closeLangPopover(false);
+    closeRelicPopover(false);
     closeRadialMenu();
     cancelTargeting();
   }
@@ -5790,6 +6193,8 @@ btnSavePoster.addEventListener('click', async () => {
         ? t(lang, 'daily.posterBadge', { date: engine.activeDaily.dateKey })
         : undefined;
     const mvpDisplay = getRunMvpDisplay(lang);
+    const activeRelic = getRelicDef(engine.relicId ?? selectedRelicId);
+    const relicBadgeText = `${t(lang, 'relic.label')} · ${t(lang, `relic.${activeRelic.id}.name`)}`;
     const posterData: SharePosterData = {
       kind,
       endingId: ending,
@@ -5805,6 +6210,7 @@ btnSavePoster.addEventListener('click', async () => {
       titleText,
       quoteText,
       mvpTowerText: mvpDisplay?.posterText,
+      relicBadgeText,
       metrics: [
         { label: t(lang, 'metric.blocked'), value: String(s.enemiesBlocked), accent: 'cyan' },
         { label: t(lang, 'metric.vips'), value: String(s.vipsEscorted), accent: 'gold' },
@@ -5880,6 +6286,8 @@ btnStageSelect.addEventListener('click', () => {
   lastAudioIntensity = 0;
   engine.setDailyChallenge(null);
   engine.setHero(selectedHeroId);
+  engine.setRelic(selectedRelicId);
+  engine.setFunMutators(selectedFunMutators);
   engine.setIronMode(selectedIronMode);
   engine.setBossRushMode(selectedBossRush);
   engine.setDifficulty(selectedDifficulty);
@@ -5889,6 +6297,8 @@ btnStageSelect.addEventListener('click', () => {
   updateTitleBestRecord();
   updateAchievementIndicators();
   updateStarUpgradeIndicators();
+  updateSandboxIndicators();
+  updateRelicChip();
   updateDailyChallengeButton();
   updateHeroPickTip(selectedHeroId);
   updateDifficultyTip(selectedDifficulty);
@@ -5896,7 +6306,7 @@ btnStageSelect.addEventListener('click', () => {
   refreshHud();
 });
 
-// ---- Keyboard Shortcuts (1/2/3 Policy Draft or 1/2/3/4 Skills, Space, F, N, R, M, Esc) ----
+// ---- Keyboard Shortcuts (1/2/3 Policy Draft or 1/2/3/4 Skills, Q/W/E/R/T/U/S Fast-Build, Space, F, N, R, M, Esc) ----
 window.addEventListener('keydown', (ev) => {
   if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
   if (
@@ -5909,7 +6319,11 @@ window.addEventListener('keydown', (ev) => {
   const key = ev.key;
   const lower = key.toLowerCase();
 
-  // Allow Escape to close custom Language Popover or Help modal even on the Title screen
+  // Allow Escape to close custom Relic Popover, Language Popover or Help modal even on the Title screen
+  if (key === 'Escape' && !relicPopover.classList.contains('hidden')) {
+    closeRelicPopover(true);
+    return;
+  }
   if (key === 'Escape' && !langPopover.classList.contains('hidden')) {
     closeLangPopover(true);
     return;
@@ -5983,6 +6397,31 @@ window.addEventListener('keydown', (ev) => {
     return;
   }
 
+  // Pro Keyboard Fast-Build & Tower Management Shortcuts when a pad is selected (Q/W/E/R/T build, U upgrade/overclock, S sell)
+  if (ui.selectedPadId && !engine.gameOver && overlayPause.classList.contains('hidden')) {
+    const selectedTower = engine.getTowerAtPad(ui.selectedPadId);
+    if (!selectedTower && (lower === 'q' || lower === 'w' || lower === 'e' || lower === 'r' || lower === 't')) {
+      if (!ev.repeat) {
+        ev.preventDefault();
+        const petal = radialMenu.querySelector<HTMLButtonElement>(`.radial-btn[data-hotkey="${lower}"]`);
+        if (petal) petal.click();
+      }
+      return;
+    }
+    if (selectedTower && (lower === 'u' || lower === 's')) {
+      if (!ev.repeat) {
+        ev.preventDefault();
+        const petal = radialMenu.querySelector<HTMLButtonElement>(`.radial-btn[data-hotkey="${lower}"]`);
+        if (petal) {
+          petal.click();
+        } else if (lower === 'u') {
+          audioExt.error?.();
+        }
+      }
+      return;
+    }
+  }
+
   if (key === '1') {
     if (btnSkillSteal.disabled) audioExt.error?.();
     else btnSkillSteal.click();
@@ -6052,6 +6491,7 @@ async function bootstrap(): Promise<void> {
   engine.lang = initialLang;
 
   applyHero(selectedHeroId, false);
+  applyRelic(selectedRelicId, false);
   applyIronMode(selectedIronMode, false);
   applyBossRushMode(selectedBossRush, false);
   applyDifficulty(selectedDifficulty, false);

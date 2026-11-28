@@ -34,6 +34,46 @@ export type StageId =
 export type HeroId = 'theo' | 'pr_queen' | 'intern' | 'ai_bot';
 export type TargetPriority = 'first' | 'strong' | 'weak';
 
+export type RelicId =
+  | 'golden_mic'
+  | 'black_card'
+  | 'burner_phone'
+  | 'kevlar_suit'
+  | 'overtime_coffee'
+  | 'glass_cannon';
+
+export interface RelicDef {
+  id: RelicId;
+  icon: IconName;
+  accent: 'gold' | 'cyan' | 'purple' | 'amber' | 'emerald' | 'crimson';
+}
+
+export type EliteAffix = 'swift' | 'armored' | 'vampiric';
+
+export type FunMutatorId = 'double_gold' | 'hyper_speed' | 'all_air';
+
+export interface CareerStats {
+  totalRuns: number;
+  totalWins: number;
+  totalKills: number;
+  totalVips: number;
+  totalCash: number;
+  totalOverclocks: number;
+  maxEndlessWave: number;
+  maxCombo: number;
+  heroPlays: Partial<Record<HeroId, number>>;
+  relicsWon: RelicId[];
+  molesRevealed: number;
+  trucksDestroyed: number;
+  // Synced legacy fields kept for backward compatibility with existing career bar & saves
+  runsFinished: number;
+  victories: number;
+  totalBlocked: number;
+  totalVipsEscorted: number;
+  totalGoldStolen: number;
+  bestEndlessWave: number;
+}
+
 export type Difficulty = 'normal' | 'crunch' | 'gdpr';
 
 export type EndingId = 'saint' | 'unhinged' | 'spin';
@@ -111,7 +151,10 @@ export interface ComedyEffect {
     | 'killswitchGlitch'
     | 'algoScramble'
     | 'portalWarp'
-    | 'heroMilestone';
+    | 'heroMilestone'
+    | 'moleReveal'
+    | 'truckBurst'
+    | 'comboMilestone';
   x: number;
   y: number;
   vx?: number;
@@ -160,7 +203,11 @@ export type AchievementId =
   | 'meta_ascended'
   | 'eight_day_god'
   | 'overclock_lord'
-  | 'hype_tycoon';
+  | 'hype_tycoon'
+  | 'mole_catcher'
+  | 'truck_wrecker'
+  | 'relic_master'
+  | 'combo_king';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -244,7 +291,9 @@ export type EnemyKind =
   | 'shark'
   | 'drone'
   | 'orbital'
-  | 'algo';
+  | 'algo'
+  | 'stealth'
+  | 'tanker';
 
 export type TargetingMode = 'none' | 'rally' | 'rug' | 'delete';
 
@@ -380,6 +429,9 @@ export interface Enemy {
   markedBonus?: number;
   glitchedTimer?: number;
   killswitchToasted?: boolean;
+  camouflaged?: boolean;
+  eliteAffix?: EliteAffix;
+  vampTimer?: number;
 }
 
 export interface VipUnit {
@@ -394,6 +446,7 @@ export interface VipUnit {
   escortedByHero: boolean;
   escortTime: number;
   aoeShieldUsed: boolean;
+  extraShield?: boolean;
   faceFlipped?: boolean;
   spotlightTipped?: boolean;
   champagneToasted?: boolean;
@@ -579,6 +632,10 @@ export interface RunStats {
   overclocksBought?: number;
   beaconGoldEarned?: number;
   mvpTower?: TowerMvpSummary | null;
+  maxCombo?: number;
+  molesRevealed?: number;
+  trucksDestroyed?: number;
+  relicId?: RelicId;
 }
 
 export interface EngineCallbacks {

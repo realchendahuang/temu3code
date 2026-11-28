@@ -9557,6 +9557,596 @@ class SoundEngine {
       delay: 0.19,
     });
   }
+
+  /** Undercover Mole Reveal: Iconic dramatic spy-alert "!" stinger (sharp rising octave E5 -> E6 brass/square ping + crisp shimmer, 180ms throttle!) */
+  moleReveal(): void {
+    if (!this.canTrigger('moleReveal', 180)) return;
+    this.duckBgm(0.48, 0.28, 0.34);
+    const j = this.jitter(0.015);
+
+    // 1. Razor-sharp spy-alert attack transient ("!")
+    this.playNoise({
+      duration: 0.015,
+      gain: 0.105,
+      attack: 0.002,
+      filterFreq: 4800,
+      filterType: 'highpass',
+    });
+    this.playTone({
+      freq: 1975.53 * j,
+      endFreq: 1318.51 * j,
+      duration: 0.022,
+      type: 'triangle',
+      gain: 0.085,
+      attack: 0.002,
+    });
+
+    // 2. Iconic rising octave brass/square ping: biting E5 (659.25 Hz) -> piercing E6 (1318.51 Hz)!
+    // E5 staccato launch hit
+    this.playTone({
+      freq: 659.25 * j,
+      endFreq: 659.25 * j * 1.015,
+      duration: 0.062,
+      type: 'square',
+      gain: 0.105,
+      attack: 0.002,
+      hold: 0.024,
+      pan: -0.14,
+      filterFreq: 2600,
+      peakFilterFreq: 4200,
+      endFilterFreq: 1800,
+      q: 1.8,
+    });
+    this.playTone({
+      freq: 659.25 * j,
+      endFreq: 1318.51 * j,
+      duration: 0.056,
+      type: 'sawtooth',
+      gain: 0.115,
+      attack: 0.002,
+      detune: 5,
+      pan: 0.14,
+      filterFreq: 1650,
+      endFilterFreq: 4200,
+      q: 1.6,
+    });
+
+    // E6 dramatic crowning spy-alert ring
+    const peakDelay = 0.048;
+    this.playTone({
+      freq: 1318.51 * j,
+      endFreq: 1318.51 * j * 1.004,
+      duration: 0.29,
+      type: 'square',
+      gain: 0.112,
+      attack: 0.002,
+      hold: 0.085,
+      delay: peakDelay,
+      pan: -0.12,
+      filterFreq: 3400,
+      peakFilterFreq: 5200,
+      endFilterFreq: 1650,
+      q: 1.9,
+    });
+    this.playTone({
+      freq: 1318.51 * j,
+      endFreq: 1318.51 * j * 1.003,
+      duration: 0.31,
+      type: 'sawtooth',
+      gain: 0.122,
+      attack: 0.003,
+      hold: 0.09,
+      delay: peakDelay,
+      detune: 5,
+      pan: 0.12,
+      filterFreq: 1950,
+      peakFilterFreq: 4500,
+      endFilterFreq: 1450,
+      q: 1.5,
+      vibratoHz: 9.5,
+      vibratoDepth: 7,
+      vibratoDelay: 0.06,
+    });
+    // Punchy brass octave + fifth tension underneath (E5 + B5)
+    this.playTone({
+      freq: 659.25 * j,
+      duration: 0.23,
+      type: 'sawtooth',
+      gain: 0.072,
+      attack: 0.003,
+      delay: peakDelay,
+      detune: -5,
+      filterFreq: 1550,
+      endFilterFreq: 720,
+    });
+    this.playTone({
+      freq: 987.77 * j,
+      duration: 0.17,
+      type: 'triangle',
+      gain: 0.056,
+      attack: 0.003,
+      delay: peakDelay + 0.004,
+      filterFreq: 2600,
+    });
+
+    // 3. Brief crisp spotlight-reveal shimmer tail (E7 + B7 crystalline glints)
+    this.playTone({
+      freq: 2637.02 * j,
+      duration: 0.19,
+      type: 'sine',
+      gain: 0.048,
+      attack: 0.002,
+      delay: peakDelay + 0.01,
+      pan: -0.34,
+      vibratoHz: 8.5,
+      vibratoDepth: 5.5,
+    });
+    this.playTone({
+      freq: 3951.07 * j,
+      duration: 0.14,
+      type: 'sine',
+      gain: 0.026,
+      attack: 0.002,
+      delay: peakDelay + 0.028,
+      pan: 0.34,
+    });
+    this.playNoise({
+      duration: 0.1,
+      gain: 0.036,
+      attack: 0.004,
+      delay: peakDelay + 0.006,
+      filterFreq: 6200,
+      filterType: 'highpass',
+    });
+  }
+
+  /** Scandal Billboard Truck Pop-Out: Crunchy armored-truck smash (low chassis impact boom + metallic rattle burst + comical brief double car-horn Bb4/D5 honk!) */
+  truckCrash(): void {
+    if (!this.canTrigger('truckCrash', 180)) return;
+    this.duckBgm(0.32, 0.58, 0.48);
+    const j = this.jitter(0.025);
+
+    // 1. Low heavy armored-chassis impact BOOM + crumple punch
+    this.playTone({
+      freq: 128 * j,
+      endFreq: 34 * j,
+      duration: 0.42,
+      type: 'sine',
+      gain: 0.3,
+      attack: 0.003,
+    });
+    this.playTone({
+      freq: 215 * j,
+      endFreq: 58 * j,
+      duration: 0.26,
+      type: 'triangle',
+      gain: 0.19,
+      attack: 0.003,
+      filterFreq: 680,
+      endFilterFreq: 160,
+    });
+    this.playNoise({
+      duration: 0.24,
+      gain: 0.24,
+      attack: 0.002,
+      filterFreq: 1850,
+      endFilterFreq: 260,
+      filterType: 'lowpass',
+      q: 1.5,
+    });
+
+    // 2. Metallic sheet-metal / billboard-frame rattle burst
+    const metalClangs: readonly [number, number, number, number, number][] = [
+      [368, 0.26, 0.105, 0.0, -0.34],
+      [612, 0.23, 0.09, 0.006, 0.36],
+      [985, 0.2, 0.072, 0.012, -0.4],
+      [1540, 0.16, 0.055, 0.018, 0.42],
+      [2390, 0.12, 0.038, 0.024, -0.24],
+    ];
+    for (const [f, dur, g, d, pan] of metalClangs) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 0.96,
+        duration: dur,
+        type: 'sawtooth',
+        gain: g,
+        attack: 0.002,
+        delay: d,
+        pan,
+        filterFreq: 2800,
+        endFilterFreq: 680,
+      });
+    }
+    // Bouncing hubcap & tailgate debris rattle ticks as 3 Copycat Devs spill out!
+    const clatterTicks: readonly [number, number, number][] = [
+      [2150, 0.052, -0.46],
+      [1680, 0.092, 0.44],
+      [2520, 0.128, -0.32],
+      [1420, 0.162, 0.38],
+      [1940, 0.205, -0.2],
+    ];
+    for (const [f, d, pan] of clatterTicks) {
+      this.playNoise({
+        duration: 0.028,
+        gain: 0.125,
+        attack: 0.002,
+        delay: d,
+        pan,
+        filterFreq: f,
+        endFilterFreq: f * 0.55,
+        filterType: 'bandpass',
+        q: 2.8,
+      });
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 0.86,
+        duration: 0.036,
+        type: 'triangle',
+        gain: 0.055,
+        attack: 0.002,
+        delay: d,
+        pan: -pan,
+      });
+    }
+
+    // 3. Comical brief double car-horn "BEEP-BEEP!" (dual-tone Bb4 466.16 Hz + D5 587.33 Hz)
+    const honks: readonly { delay: number; duration: number; hold: number; droop: number }[] = [
+      { delay: 0.165, duration: 0.105, hold: 0.062, droop: 0.996 },
+      { delay: 0.305, duration: 0.165, hold: 0.095, droop: 0.984 },
+    ];
+    const hornNotes: readonly [number, number, number][] = [
+      [466.16, -0.14, 5],  // Bb4
+      [587.33, 0.14, -5],  // D5
+    ];
+    for (const h of honks) {
+      for (const [f, pan, detune] of hornNotes) {
+        // Nasal dual-klaxon brass horn core
+        this.playTone({
+          freq: f * j,
+          endFreq: f * j * h.droop,
+          glideDelay: h.hold,
+          duration: h.duration,
+          type: 'sawtooth',
+          gain: 0.115,
+          attack: 0.006,
+          hold: h.hold,
+          delay: h.delay,
+          detune,
+          pan,
+          filterFreq: 1450,
+          peakFilterFreq: 2150,
+          endFilterFreq: 1150,
+          filterType: 'bandpass',
+          q: 2.0,
+        });
+        // Cheeky honking square-reed buzz layer
+        this.playTone({
+          freq: f * j,
+          endFreq: f * j * h.droop,
+          glideDelay: h.hold,
+          duration: h.duration,
+          type: 'square',
+          gain: 0.058,
+          attack: 0.005,
+          hold: h.hold,
+          delay: h.delay,
+          detune: -detune,
+          pan,
+          filterFreq: 1900,
+          endFilterFreq: 1100,
+        });
+      }
+    }
+  }
+
+  /** 10x / 25x / 50x Hype Combo Milestone: Exhilarating rising pitch-stepped arcade combo jackpot fanfare (crisp marimba/gold-coin arpeggio + sparkle!) */
+  comboMilestone(tier = 1): void {
+    if (!this.canTrigger('comboMilestone', 140)) return;
+    const safeTier = Number.isFinite(tier) ? Math.max(1, Math.min(5, Math.floor(tier))) : 1;
+    const semitoneShift = Math.min(7, (safeTier - 1) * 2);
+    const pitchScale = Math.pow(2, semitoneShift / 12);
+    this.duckBgm(0.44, 0.46 + safeTier * 0.05, 0.42);
+    const j = this.jitter(0.01);
+
+    // 1. Crisp wooden-marimba + arcade gold-coin rising arpeggio (expands with tier!)
+    const baseNotes: readonly number[] =
+      safeTier === 1
+        ? [523.25, 659.25, 783.99, 1046.5] // C5 -> E5 -> G5 -> C6
+        : safeTier === 2
+          ? [523.25, 659.25, 783.99, 1046.5, 1318.51] // +2st: D5 -> F#5 -> A5 -> D6 -> F#6
+          : [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98]; // +4st+: E5 -> G#5 -> B5 -> E6 -> G#6 -> B6
+
+    const stepGap = 0.052;
+    baseNotes.forEach((rawFreq, idx) => {
+      const f = rawFreq * pitchScale * j;
+      const d = idx * stepGap;
+      const isLast = idx === baseNotes.length - 1;
+      const pan = isLast ? 0 : idx % 2 === 0 ? -0.28 : 0.28;
+
+      // Crisp marimba bar fundamental
+      this.playTone({
+        freq: f,
+        endFreq: isLast ? f * 1.005 : f,
+        duration: isLast ? 0.36 : 0.125,
+        type: 'triangle',
+        gain: isLast ? 0.145 : 0.125,
+        attack: 0.002,
+        delay: d,
+        pan,
+        filterFreq: 3600,
+      });
+      // Authentic marimba woody mallet 4th-harmonic knock
+      this.playTone({
+        freq: Math.min(8200, f * 4),
+        duration: 0.018,
+        type: 'sine',
+        gain: 0.042,
+        attack: 0.002,
+        delay: d,
+        pan,
+      });
+      // Bright arcade gold-coin octave ping
+      this.playTone({
+        freq: Math.min(6400, f * 2),
+        endFreq: Math.min(6500, f * 2 * 1.008),
+        duration: isLast ? 0.32 : 0.095,
+        type: 'sine',
+        gain: isLast ? 0.082 : 0.052,
+        attack: 0.002,
+        delay: d + 0.004,
+        pan: -pan * 0.7,
+      });
+    });
+
+    // 2. Crowning jackpot chord cushion + glittering sparkle cascade on the peak note
+    const peakDelay = (baseNotes.length - 1) * stepGap;
+    const triadBed: readonly [number, number, number][] = [
+      [523.25 * 0.5, 0.095, 0.0],   // Warm tonic bass
+      [659.25, 0.068, -0.28],       // Radiant major third
+      [783.99, 0.068, 0.28],        // Bright fifth
+    ];
+    for (const [rawFreq, g, pan] of triadBed) {
+      this.playTone({
+        freq: rawFreq * pitchScale * j,
+        duration: 0.36,
+        type: 'triangle',
+        gain: g,
+        attack: 0.008,
+        delay: peakDelay,
+        pan,
+      });
+    }
+    if (safeTier >= 2) {
+      // Extra arcade jackpot bass pop for 25x / 50x+ tiers
+      this.playTone({
+        freq: 130.81 * pitchScale * j,
+        endFreq: 65.4 * pitchScale * j,
+        duration: 0.2,
+        type: 'sine',
+        gain: 0.16,
+        attack: 0.003,
+        delay: peakDelay,
+      });
+    }
+
+    const sparkles: readonly [number, number, number][] =
+      safeTier >= 2
+        ? [
+            [1567.98, 0.032, -0.42],
+            [2093.0, 0.072, 0.42],
+            [2637.02, 0.114, -0.3],
+            [3135.96, 0.158, 0.26],
+          ]
+        : [
+            [1567.98, 0.036, -0.38],
+            [2093.0, 0.082, 0.38],
+            [2637.02, 0.128, 0.0],
+          ];
+    for (const [rawFreq, offset, pan] of sparkles) {
+      this.playTone({
+        freq: Math.min(6200, rawFreq * pitchScale * j),
+        duration: 0.21,
+        type: 'sine',
+        gain: 0.042,
+        attack: 0.003,
+        delay: peakDelay + offset,
+        pan,
+        vibratoHz: 8.5,
+        vibratoDepth: 6,
+      });
+    }
+    this.playNoise({
+      duration: 0.085,
+      gain: 0.03,
+      attack: 0.004,
+      delay: peakDelay + 0.01,
+      filterFreq: 6800,
+      filterType: 'highpass',
+    });
+  }
+
+  /** PR Relic Equip: Tactile luxurious velvet-case clasp click + warm crystalline 2-note golden chime! */
+  relicEquip(): void {
+    if (!this.canTrigger('relicEquip', 90)) return;
+    this.duckBgm(0.58, 0.32, 0.36);
+    const j = this.jitter(0.015);
+
+    // 1. Tactile velvet-case clasp click (damped plush thud + crisp two-stage brass latch "tik-CLACK!")
+    // Soft plush velvet case body thump
+    this.playTone({
+      freq: 195 * j,
+      endFreq: 86 * j,
+      duration: 0.056,
+      type: 'sine',
+      gain: 0.145,
+      attack: 0.002,
+    });
+    // Latch stage 1: delicate brass pin release tick (0.000s)
+    this.playNoise({
+      duration: 0.012,
+      gain: 0.11,
+      attack: 0.002,
+      filterFreq: 3800,
+      endFilterFreq: 1800,
+      filterType: 'bandpass',
+      q: 2.8,
+      pan: -0.1,
+    });
+    this.playTone({
+      freq: 2450 * j,
+      endFreq: 1520 * j,
+      duration: 0.016,
+      type: 'triangle',
+      gain: 0.072,
+      attack: 0.002,
+      pan: -0.1,
+    });
+    // Latch stage 2: solid luxury clasp snap shut (0.034s)
+    this.playTone({
+      freq: 340 * j,
+      endFreq: 145 * j,
+      duration: 0.034,
+      type: 'triangle',
+      gain: 0.13,
+      attack: 0.002,
+      delay: 0.034,
+      filterFreq: 1450,
+    });
+    this.playNoise({
+      duration: 0.018,
+      gain: 0.145,
+      attack: 0.002,
+      delay: 0.034,
+      filterFreq: 4600,
+      endFilterFreq: 2100,
+      filterType: 'bandpass',
+      q: 2.4,
+      pan: 0.1,
+    });
+    this.playTone({
+      freq: 3120 * j,
+      endFreq: 2680 * j,
+      duration: 0.028,
+      type: 'sine',
+      gain: 0.058,
+      attack: 0.002,
+      delay: 0.034,
+      pan: 0.12,
+    });
+
+    // 2. Warm crystalline 2-note golden chime (noble rising fifth: A5 880 Hz -> E6 1318.51 Hz!)
+    const chime1 = 0.078;
+    const chime2 = 0.168;
+
+    // Golden Note 1 (A5)
+    this.playTone({
+      freq: 880.0 * j,
+      duration: 0.28,
+      type: 'sine',
+      gain: 0.135,
+      attack: 0.004,
+      delay: chime1,
+      pan: -0.18,
+    });
+    this.playTone({
+      freq: 880.0 * j,
+      duration: 0.22,
+      type: 'triangle',
+      gain: 0.062,
+      attack: 0.004,
+      delay: chime1,
+      pan: 0.14,
+      filterFreq: 2400,
+      endFilterFreq: 1100,
+    });
+    this.playTone({
+      freq: 1760.0 * j,
+      duration: 0.22,
+      type: 'sine',
+      gain: 0.05,
+      attack: 0.003,
+      delay: chime1 + 0.004,
+      pan: 0.24,
+    });
+    this.playTone({
+      freq: 2640.0 * j,
+      duration: 0.14,
+      type: 'sine',
+      gain: 0.022,
+      attack: 0.002,
+      delay: chime1 + 0.006,
+      pan: -0.28,
+    });
+
+    // Golden Note 2 (E6) + warm velvety A-Major cushion & diamond crystal glints
+    this.playTone({
+      freq: 1318.51 * j,
+      endFreq: 1318.51 * j * 1.002,
+      duration: 0.5,
+      type: 'sine',
+      gain: 0.148,
+      attack: 0.004,
+      delay: chime2,
+      pan: 0.16,
+      vibratoHz: 6.2,
+      vibratoDepth: 3.5,
+      vibratoDelay: 0.1,
+    });
+    this.playTone({
+      freq: 1318.51 * j,
+      duration: 0.42,
+      type: 'triangle',
+      gain: 0.062,
+      attack: 0.004,
+      delay: chime2,
+      pan: -0.14,
+      filterFreq: 3000,
+      endFilterFreq: 1200,
+    });
+    const warmBed: readonly [number, number, number][] = [
+      [440.0, 0.054, -0.24],   // A4 velvety tonic warmth
+      [554.37, 0.048, 0.24],   // C#5 golden major third glow
+    ];
+    for (const [f, g, pan] of warmBed) {
+      this.playTone({
+        freq: f * j,
+        duration: 0.44,
+        type: 'sine',
+        gain: g,
+        attack: 0.014,
+        delay: chime2,
+        pan,
+      });
+    }
+    this.playTone({
+      freq: 2637.02 * j,
+      duration: 0.3,
+      type: 'sine',
+      gain: 0.042,
+      attack: 0.003,
+      delay: chime2 + 0.004,
+      pan: -0.34,
+      vibratoHz: 7.4,
+      vibratoDepth: 4.5,
+    });
+    this.playTone({
+      freq: 3520.0 * j,
+      duration: 0.24,
+      type: 'sine',
+      gain: 0.026,
+      attack: 0.003,
+      delay: chime2 + 0.044,
+      pan: 0.34,
+    });
+    this.playNoise({
+      duration: 0.065,
+      gain: 0.018,
+      attack: 0.004,
+      delay: chime2 + 0.004,
+      filterFreq: 7200,
+      filterType: 'highpass',
+    });
+  }
 }
 
 export const sfx = new SoundEngine();

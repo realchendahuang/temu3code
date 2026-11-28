@@ -208,6 +208,9 @@
       <!-- Custom 18-Language Dark Popover (shared by Title & HUD triggers) -->
       <div id="lang-popover" class="lang-popover hidden" role="listbox" aria-label="Language"></div>
 
+      <!-- Floating Dark-Glass PR Relic Popover (6 Relics 2x3 Grid) -->
+      <div id="relic-popover" class="relic-popover hidden" role="dialog" aria-label="PR Relic"></div>
+
       <!-- Title Overlay (minimal, story-first game start screen) -->
       <div id="overlay-title" class="overlay hidden">
         <div class="modal-card title-card">
@@ -239,7 +242,14 @@
                   <span class="hero-pick-name" data-i18n="hero.ai_bot.name">AI Bot</span>
                 </button>
               </div>
-              <div class="hero-pick-tip" id="hero-pick-tip"></div>
+              <div class="hero-foot-row">
+                <button class="relic-chip-btn" id="btn-relic-pick" type="button" aria-haspopup="dialog" aria-expanded="false">
+                  <span class="relic-chip-ico" id="relic-chip-ico" data-icon="gem" data-icon-size="12"></span>
+                  <span class="relic-chip-name" id="relic-chip-name">Golden Megaphone</span>
+                  <span class="relic-chip-chev" data-icon="chevronDown" data-icon-size="11"></span>
+                </button>
+                <div class="hero-pick-tip" id="hero-pick-tip"></div>
+              </div>
             </div>
             <div class="difficulty-picker" id="difficulty-picker" role="radiogroup" aria-label="Difficulty">
               <div class="diff-pills">
@@ -293,7 +303,7 @@
             </button>
             <button class="trophy-pill" id="btn-title-achievements" type="button" title="Medals">
               <span class="trophy-pill-ico ico-gold" data-icon="trophy" data-icon-size="13"></span>
-              <span id="title-ach-count" dir="ltr">0 / 26</span>
+              <span id="title-ach-count" dir="ltr">0 / 30</span>
             </button>
           </div>
           <div class="title-micro-note" data-i18n="title.footerWink">CC0 · Zero Tracking</div>
@@ -392,12 +402,17 @@
                 </button>
                 <button class="help-tab" id="tab-help-achievements" data-tab="achievements" type="button" role="tab" aria-selected="false">
                   <span class="tab-ico" data-icon="trophy" data-icon-size="14"></span>
-                  <span id="tab-ach-label">Medals (0/26)</span>
+                  <span id="tab-ach-label">Medals (0/30)</span>
                 </button>
                 <button class="help-tab" id="tab-help-upgrades" data-tab="upgrades" type="button" role="tab" aria-selected="false">
                   <span class="tab-ico" data-icon="star" data-icon-size="14"></span>
                   <span data-i18n="help.tabUpgrades">Upgrades</span>
                   <span class="tab-star-badge hidden" id="tab-upgrades-badge" dir="ltr"></span>
+                </button>
+                <button class="help-tab" id="tab-help-career" data-tab="career" type="button" role="tab" aria-selected="false">
+                  <span class="tab-ico" data-icon="barChart3" data-icon-size="14"></span>
+                  <span data-i18n="help.tabCareer">Career</span>
+                  <span class="tab-sandbox-dot hidden" id="tab-career-sandbox-dot" aria-hidden="true"></span>
                 </button>
               </div>
             </div>
@@ -427,6 +442,9 @@
           </div>
           <div id="tab-upgrades" class="help-panel hidden">
             <div class="upgrades-wrap" id="upgrades-content"></div>
+          </div>
+          <div id="tab-career" class="help-panel hidden">
+            <div class="career-lab-wrap" id="career-content"></div>
           </div>
         </div>
       </div>

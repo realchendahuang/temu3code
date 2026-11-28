@@ -14,6 +14,7 @@ export interface SharePosterData {
   quoteText: string; // story ending / epilogue quote (1-2 lines)
   metrics: Array<{ label: string; value: string; accent?: 'gold' | 'crimson' | 'purple' | 'cyan' }>; // 4 key stats
   mvpTowerText?: string; // optional post-match MVP tower highlight line below metrics (e.g. 'MVP · 暴论加特林 ⚡')
+  relicBadgeText?: string; // optional PR Relic badge rendered cleanly beside MVP pill (100% backward compatible when omitted)
   footerUrl: string; // e.g. 'temu3code.com/game/'
   footerNote: string; // e.g. 'CC0 · Zero Tracking'
   portraitSrc: string; // e.g. './assets/hero-vip.webp' or './assets/hero-rage.webp'
@@ -896,6 +897,56 @@ function drawMiniCrownIcon(
 
   ctx.fillStyle = '#fde047';
   ctx.fillRect(-s * 0.86, s * 0.62, s * 1.72, Math.max(1.6, s * 0.22));
+  ctx.restore();
+}
+
+function drawMiniRelicGemIcon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number
+): void {
+  const r = size * 0.48;
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Outer faceted amethyst-gold relic gem silhouette
+  const gemGrad = ctx.createLinearGradient(-r, -r, r, r);
+  gemGrad.addColorStop(0, '#fae8ff');
+  gemGrad.addColorStop(0.42, '#c084fc');
+  gemGrad.addColorStop(0.78, '#a855f7');
+  gemGrad.addColorStop(1, '#facc15');
+  ctx.fillStyle = gemGrad;
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 1.15;
+  ctx.lineJoin = 'round';
+
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.lineTo(r * 0.86, -r * 0.2);
+  ctx.lineTo(0, r);
+  ctx.lineTo(-r * 0.86, -r * 0.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Upper bright specular crown facet
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.86);
+  ctx.lineTo(r * 0.44, -r * 0.2);
+  ctx.lineTo(-r * 0.44, -r * 0.2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Horizontal waist crease line
+  ctx.strokeStyle = 'rgba(254, 249, 195, 0.72)';
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.72, -r * 0.2);
+  ctx.lineTo(r * 0.72, -r * 0.2);
+  ctx.stroke();
+
   ctx.restore();
 }
 
@@ -1790,7 +1841,8 @@ function drawContentColumn(
 
   // ---- Row 3: Editorial Quote Box ----
   const cleanMvpText = (data.mvpTowerText ?? '').trim();
-  const hasMvpRow = cleanMvpText.length > 0;
+  const cleanRelicText = (data.relicBadgeText ?? '').trim();
+  const hasMvpRow = cleanMvpText.length > 0 || cleanRelicText.length > 0;
   const mvpH = hasMvpRow ? 28 : 0;
   const mvpGap = hasMvpRow ? 10 : 0;
   const metricsH = hasMvpRow ? 88 : 98;
@@ -1880,9 +1932,20 @@ function drawContentColumn(
   // ---- Row 4: 4 Crisp Stat Metric Tiles ----
   drawMetricTiles(ctx, data, theme, colX, metricsY, colW, metricsH, isRtl);
 
-  // ---- Row 5 (Optional): Crisp Subtle Gold MVP Tower Highlight Pill ----
+  // ---- Row 5 (Optional): Crisp Subtle Gold MVP Tower + PR Relic Highlight Pills ----
   if (hasMvpRow) {
-    drawMvpHighlightRow(ctx, cleanMvpText, data.dir, theme, colX, mvpY, colW, mvpH, isRtl);
+    drawMvpHighlightRow(
+      ctx,
+      cleanMvpText,
+      cleanRelicText,
+      data.dir,
+      theme,
+      colX,
+      mvpY,
+      colW,
+      mvpH,
+      isRtl
+    );
   }
 
   ctx.restore();
@@ -1891,6 +1954,7 @@ function drawContentColumn(
 function drawMvpHighlightRow(
   ctx: CanvasRenderingContext2D,
   mvpText: string,
+  relicText: string,
   dir: 'ltr' | 'rtl',
   theme: PosterTheme,
   x: number,
@@ -1904,17 +1968,61 @@ function drawMvpHighlightRow(
   const iconSpace = 22;
   const padStart = 14;
   const padEnd = 16;
-  const maxTextW = Math.max(120, w - padStart - iconSpace - padEnd - 8);
-  const fit = fitSingleLine(ctx, mvpText, maxTextW, 800, FONT_DISPLAY, 13.5, 10.5);
-  const pillW = Math.min(w, Math.ceil(padStart + iconSpace + fit.width + padEnd));
-  const pillX = isRtl ? x + w - pillW : x;
+  const chromeW = padStart + iconSpace + padEnd;
+  const pillGap = 10;
   const cy = y + h / 2;
 
-  // Subtle fading gold accent hairline trailing alongside the pill for balanced editorial framing
-  const remainingW = w - pillW - 14;
+  const hasMvp = mvpText.length > 0;
+  const hasRelic = relicText.length > 0;
+  if (!hasMvp && !hasRelic) {
+    ctx.restore();
+    return;
+  }
+
+  // Allocate width budgets cleanly so both MVP and PR Relic pills never overflow or clip in any locale
+  let mvpMaxW = w;
+  let relicMaxW = w;
+  if (hasMvp && hasRelic) {
+    ctx.font = `800 13.5px ${FONT_DISPLAY}`;
+    const idealMvpW = Math.ceil(ctx.measureText(mvpText).width) + chromeW + 4;
+    const idealRelicW = Math.ceil(ctx.measureText(relicText).width) + chromeW + 4;
+    const availW = w - pillGap;
+    if (idealMvpW + idealRelicW <= availW) {
+      mvpMaxW = idealMvpW;
+      relicMaxW = idealRelicW;
+    } else {
+      const mvpShare = Math.max(0.42, Math.min(0.62, idealMvpW / Math.max(1, idealMvpW + idealRelicW)));
+      mvpMaxW = Math.floor(availW * mvpShare);
+      relicMaxW = availW - mvpMaxW;
+    }
+  }
+
+  const mvpFit = hasMvp
+    ? fitSingleLine(ctx, mvpText, Math.max(76, mvpMaxW - chromeW), 800, FONT_DISPLAY, 13.5, 10)
+    : null;
+  const mvpPillW = mvpFit ? Math.min(mvpMaxW, Math.ceil(chromeW + mvpFit.width)) : 0;
+
+  const relicFit = hasRelic
+    ? fitSingleLine(ctx, relicText, Math.max(76, relicMaxW - chromeW), 800, FONT_DISPLAY, 13.5, 10)
+    : null;
+  const relicPillW = relicFit ? Math.min(relicMaxW, Math.ceil(chromeW + relicFit.width)) : 0;
+
+  const totalPillsW = mvpPillW + relicPillW + (hasMvp && hasRelic ? pillGap : 0);
+  const mvpPillX = isRtl ? x + w - mvpPillW : x;
+  const relicPillX = hasMvp
+    ? isRtl
+      ? mvpPillX - pillGap - relicPillW
+      : mvpPillX + mvpPillW + pillGap
+    : isRtl
+      ? x + w - relicPillW
+      : x;
+
+  // Subtle fading gold accent hairline trailing alongside the pills for balanced editorial framing
+  const remainingW = w - totalPillsW - 14;
   if (remainingW > 24) {
-    const lineStart = isRtl ? x : pillX + pillW + 12;
-    const lineEnd = isRtl ? pillX - 12 : x + w;
+    const endEdge = isRtl ? x + w - totalPillsW : x + totalPillsW;
+    const lineStart = isRtl ? x : endEdge + 12;
+    const lineEnd = isRtl ? endEdge - 12 : x + w;
     const ruleGrad = ctx.createLinearGradient(lineStart, cy, lineEnd, cy);
     if (isRtl) {
       ruleGrad.addColorStop(0, 'rgba(250, 204, 21, 0)');
@@ -1927,41 +2035,77 @@ function drawMvpHighlightRow(
     ctx.fillRect(lineStart, cy - 0.6, lineEnd - lineStart, 1.2);
   }
 
-  // Soft gold ambient shadow + pill body
-  ctx.save();
-  ctx.shadowColor = 'rgba(250, 204, 21, 0.24)';
-  ctx.shadowBlur = 12;
-  roundRectPath(ctx, pillX, y, pillW, h, h / 2);
-  const bgGrad = ctx.createLinearGradient(pillX, y, pillX + pillW, y + h);
-  bgGrad.addColorStop(0, 'rgba(120, 53, 15, 0.42)');
-  bgGrad.addColorStop(0.55, 'rgba(30, 27, 46, 0.88)');
-  bgGrad.addColorStop(1, 'rgba(15, 23, 42, 0.92)');
-  ctx.fillStyle = bgGrad;
-  ctx.fill();
-  ctx.restore();
+  // 1. MVP Tower Gold Highlight Pill
+  if (mvpFit && mvpPillW > 0) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(250, 204, 21, 0.24)';
+    ctx.shadowBlur = 12;
+    roundRectPath(ctx, mvpPillX, y, mvpPillW, h, h / 2);
+    const bgGrad = ctx.createLinearGradient(mvpPillX, y, mvpPillX + mvpPillW, y + h);
+    bgGrad.addColorStop(0, 'rgba(120, 53, 15, 0.42)');
+    bgGrad.addColorStop(0.55, 'rgba(30, 27, 46, 0.88)');
+    bgGrad.addColorStop(1, 'rgba(15, 23, 42, 0.92)');
+    ctx.fillStyle = bgGrad;
+    ctx.fill();
+    ctx.restore();
 
-  // Metallic gold border
-  const borderGrad = ctx.createLinearGradient(pillX, y, pillX + pillW, y + h);
-  borderGrad.addColorStop(0, theme.goldLight);
-  borderGrad.addColorStop(0.55, 'rgba(250, 204, 21, 0.62)');
-  borderGrad.addColorStop(1, 'rgba(250, 204, 21, 0.26)');
-  roundRectPath(ctx, pillX, y, pillW, h, h / 2);
-  ctx.lineWidth = 1.25;
-  ctx.strokeStyle = borderGrad;
-  ctx.stroke();
+    const borderGrad = ctx.createLinearGradient(mvpPillX, y, mvpPillX + mvpPillW, y + h);
+    borderGrad.addColorStop(0, theme.goldLight);
+    borderGrad.addColorStop(0.55, 'rgba(250, 204, 21, 0.62)');
+    borderGrad.addColorStop(1, 'rgba(250, 204, 21, 0.26)');
+    roundRectPath(ctx, mvpPillX, y, mvpPillW, h, h / 2);
+    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = borderGrad;
+    ctx.stroke();
 
-  // Crisp vector crown/star emblem on reading-start edge
-  const iconCx = isRtl ? pillX + pillW - padStart - 7 : pillX + padStart + 7;
-  drawMiniCrownIcon(ctx, iconCx, cy, 13.5);
+    const iconCx = isRtl ? mvpPillX + mvpPillW - padStart - 7 : mvpPillX + padStart + 7;
+    drawMiniCrownIcon(ctx, iconCx, cy, 13.5);
 
-  // Gleaming warm gold MVP label
-  ctx.direction = dir;
-  ctx.font = `800 ${fit.fontSize}px ${FONT_DISPLAY}`;
-  ctx.fillStyle = '#fef08a';
-  ctx.textAlign = isRtl ? 'right' : 'left';
-  ctx.textBaseline = 'middle';
-  const textX = isRtl ? pillX + pillW - padStart - iconSpace : pillX + padStart + iconSpace;
-  ctx.fillText(fit.text, textX, cy + 0.5);
+    ctx.direction = dir;
+    ctx.font = `800 ${mvpFit.fontSize}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = '#fef08a';
+    ctx.textAlign = isRtl ? 'right' : 'left';
+    ctx.textBaseline = 'middle';
+    const textX = isRtl ? mvpPillX + mvpPillW - padStart - iconSpace : mvpPillX + padStart + iconSpace;
+    ctx.fillText(mvpFit.text, textX, cy + 0.5);
+  }
+
+  // 2. Optional PR Relic Amethyst-Gold Jewel Badge Pill
+  if (relicFit && relicPillW > 0) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(192, 132, 252, 0.28)';
+    ctx.shadowBlur = 12;
+    roundRectPath(ctx, relicPillX, y, relicPillW, h, h / 2);
+    const relicBg = ctx.createLinearGradient(relicPillX, y, relicPillX + relicPillW, y + h);
+    relicBg.addColorStop(0, 'rgba(88, 28, 135, 0.54)');
+    relicBg.addColorStop(0.55, 'rgba(30, 22, 52, 0.90)');
+    relicBg.addColorStop(1, 'rgba(15, 23, 42, 0.94)');
+    ctx.fillStyle = relicBg;
+    ctx.fill();
+    ctx.restore();
+
+    const relicBorder = ctx.createLinearGradient(relicPillX, y, relicPillX + relicPillW, y + h);
+    relicBorder.addColorStop(0, '#f5d0fe');
+    relicBorder.addColorStop(0.52, '#c084fc');
+    relicBorder.addColorStop(1, 'rgba(250, 204, 21, 0.55)');
+    roundRectPath(ctx, relicPillX, y, relicPillW, h, h / 2);
+    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = relicBorder;
+    ctx.stroke();
+
+    const relicIconCx = isRtl ? relicPillX + relicPillW - padStart - 7 : relicPillX + padStart + 7;
+    drawMiniRelicGemIcon(ctx, relicIconCx, cy, 13.5);
+
+    ctx.direction = dir;
+    ctx.font = `800 ${relicFit.fontSize}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = '#f5d0fe';
+    ctx.textAlign = isRtl ? 'right' : 'left';
+    ctx.textBaseline = 'middle';
+    const relicTextX = isRtl
+      ? relicPillX + relicPillW - padStart - iconSpace
+      : relicPillX + padStart + iconSpace;
+    ctx.fillText(relicFit.text, relicTextX, cy + 0.5);
+  }
 
   ctx.restore();
 }

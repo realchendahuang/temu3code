@@ -18,8 +18,8 @@
   <meta name="twitter:description" content="Survive the 8-Day Complete Saga after one bad block: build 5 towers with Lv.4 Overclock, pick from 4 heroes, fight flying drones, tackle 8-Boss Rush and Daily Challenges, spend stars on 8 PR upgrades, and charm visiting Big-Tech investors. CC0 Parody. Zero tracking." />
   <meta name="twitter:image" content="https://temu3code.com/og-card.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Crect x='3' y='3' width='58' height='58' rx='12' fill='none' stroke='%23facc15' stroke-opacity='0.45' stroke-width='2'/%3E%3Cpath d='M16 50V22h6v6h6v-6h8v6h6v-6h6v28H16z' fill='%231e293b' stroke='%23facc15' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M26 50V39a6 6 0 0 1 12 0v11' fill='%230f172a' stroke='%23fde047' stroke-width='3'/%3E%3Ccircle cx='32' cy='15' r='3.5' fill='%23c084fc'/%3E%3C/svg%3E" />
-  <script type="module" crossorigin src="./assets/index-C0ap6qOe.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-pnnbE7IN.css">
+  <script type="module" crossorigin src="./assets/index-8H5mWuC0.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CmD8JkiN.css">
 </head>
 <body>
   <div id="app">
@@ -209,6 +209,9 @@
       <!-- Custom 18-Language Dark Popover (shared by Title & HUD triggers) -->
       <div id="lang-popover" class="lang-popover hidden" role="listbox" aria-label="Language"></div>
 
+      <!-- Floating Dark-Glass PR Relic Popover (6 Relics 2x3 Grid) -->
+      <div id="relic-popover" class="relic-popover hidden" role="dialog" aria-label="PR Relic"></div>
+
       <!-- Title Overlay (minimal, story-first game start screen) -->
       <div id="overlay-title" class="overlay hidden">
         <div class="modal-card title-card">
@@ -240,7 +243,14 @@
                   <span class="hero-pick-name" data-i18n="hero.ai_bot.name">AI Bot</span>
                 </button>
               </div>
-              <div class="hero-pick-tip" id="hero-pick-tip"></div>
+              <div class="hero-foot-row">
+                <button class="relic-chip-btn" id="btn-relic-pick" type="button" aria-haspopup="dialog" aria-expanded="false">
+                  <span class="relic-chip-ico" id="relic-chip-ico" data-icon="gem" data-icon-size="12"></span>
+                  <span class="relic-chip-name" id="relic-chip-name">Golden Megaphone</span>
+                  <span class="relic-chip-chev" data-icon="chevronDown" data-icon-size="11"></span>
+                </button>
+                <div class="hero-pick-tip" id="hero-pick-tip"></div>
+              </div>
             </div>
             <div class="difficulty-picker" id="difficulty-picker" role="radiogroup" aria-label="Difficulty">
               <div class="diff-pills">
@@ -294,7 +304,7 @@
             </button>
             <button class="trophy-pill" id="btn-title-achievements" type="button" title="Medals">
               <span class="trophy-pill-ico ico-gold" data-icon="trophy" data-icon-size="13"></span>
-              <span id="title-ach-count" dir="ltr">0 / 26</span>
+              <span id="title-ach-count" dir="ltr">0 / 30</span>
             </button>
           </div>
           <div class="title-micro-note" data-i18n="title.footerWink">CC0 · Zero Tracking</div>
@@ -393,12 +403,17 @@
                 </button>
                 <button class="help-tab" id="tab-help-achievements" data-tab="achievements" type="button" role="tab" aria-selected="false">
                   <span class="tab-ico" data-icon="trophy" data-icon-size="14"></span>
-                  <span id="tab-ach-label">Medals (0/26)</span>
+                  <span id="tab-ach-label">Medals (0/30)</span>
                 </button>
                 <button class="help-tab" id="tab-help-upgrades" data-tab="upgrades" type="button" role="tab" aria-selected="false">
                   <span class="tab-ico" data-icon="star" data-icon-size="14"></span>
                   <span data-i18n="help.tabUpgrades">Upgrades</span>
                   <span class="tab-star-badge hidden" id="tab-upgrades-badge" dir="ltr"></span>
+                </button>
+                <button class="help-tab" id="tab-help-career" data-tab="career" type="button" role="tab" aria-selected="false">
+                  <span class="tab-ico" data-icon="barChart3" data-icon-size="14"></span>
+                  <span data-i18n="help.tabCareer">Career</span>
+                  <span class="tab-sandbox-dot hidden" id="tab-career-sandbox-dot" aria-hidden="true"></span>
                 </button>
               </div>
             </div>
@@ -428,6 +443,9 @@
           </div>
           <div id="tab-upgrades" class="help-panel hidden">
             <div class="upgrades-wrap" id="upgrades-content"></div>
+          </div>
+          <div id="tab-career" class="help-panel hidden">
+            <div class="career-lab-wrap" id="career-content"></div>
           </div>
         </div>
       </div>

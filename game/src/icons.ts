@@ -3,6 +3,7 @@ import {
   Anchor,
   ArrowUp,
   Award,
+  BarChart3,
   Bomb,
   BookOpen,
   Bot,
@@ -27,7 +28,9 @@ import {
   Feather,
   Flag,
   Flame,
+  FlaskConical,
   Gauge,
+  Gem,
   GitFork,
   Globe,
   Hammer,
@@ -69,6 +72,7 @@ import {
   Trash2,
   Trees,
   Trophy,
+  Truck,
   UserCheck,
   Volume2,
   VolumeX,
@@ -160,7 +164,11 @@ export type IconName =
   | 'calendar'
   | 'plane'
   | 'power'
-  | 'wifi';
+  | 'wifi'
+  | 'gem'
+  | 'barChart3'
+  | 'flaskConical'
+  | 'truck';
 
 const ICON_NODES: Record<IconName, LucideIconNode> = {
   shield: Shield,
@@ -241,6 +249,10 @@ const ICON_NODES: Record<IconName, LucideIconNode> = {
   plane: Plane,
   power: Power,
   wifi: Wifi,
+  gem: Gem,
+  barChart3: BarChart3,
+  flaskConical: FlaskConical,
+  truck: Truck,
 };
 
 const svgInnerCache = new Map<IconName, string>();

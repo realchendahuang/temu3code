@@ -35,6 +35,8 @@ export type AssetKey =
   | 'enemy-drone'
   | 'enemy-orbital'
   | 'enemy-algo'
+  | 'enemy-stealth'
+  | 'enemy-tanker'
   | 'hero-rage-walk'
   | 'hero-vip-walk'
   | 'hero-queen-walk'
@@ -56,7 +58,9 @@ export type AssetKey =
   | 'enemy-shark-walk'
   | 'enemy-drone-walk'
   | 'enemy-orbital-walk'
-  | 'enemy-algo-walk';
+  | 'enemy-algo-walk'
+  | 'enemy-stealth-walk'
+  | 'enemy-tanker-walk';
 
 const ALL_KEYS: AssetKey[] = [
   'map-meadow',
@@ -95,6 +99,8 @@ const ALL_KEYS: AssetKey[] = [
   'enemy-drone',
   'enemy-orbital',
   'enemy-algo',
+  'enemy-stealth',
+  'enemy-tanker',
   'hero-rage-walk',
   'hero-vip-walk',
   'hero-queen-walk',
@@ -117,6 +123,8 @@ const ALL_KEYS: AssetKey[] = [
   'enemy-drone-walk',
   'enemy-orbital-walk',
   'enemy-algo-walk',
+  'enemy-stealth-walk',
+  'enemy-tanker-walk',
 ];
 
 class AssetStore {

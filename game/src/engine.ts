@@ -3,9 +3,11 @@ import {
   ACHIEVEMENTS,
   BOSS_RUSH_START_GOLD,
   BOSS_RUSH_WAVES,
+  CAREER_STORAGE_KEY,
   closestStageRoadSample,
   DIFFICULTY_CONFIG,
   ENEMY_ARCHETYPES,
+  FUN_MUTATORS,
   generateEndlessWave,
   getLocalDateKey,
   getStageConfig,
@@ -18,6 +20,8 @@ import {
   IRON_START_GOLD_BONUS,
   OVERCLOCK_BASE_COST,
   POLICY_POOL,
+  RELICS,
+  RELIC_STORAGE_KEY,
   sampleStagePathAt,
   SKILL_CDS,
   STAGE_ORDER,
@@ -32,10 +36,12 @@ import { getHeroBubbles, t } from './i18n';
 import type {
   AchievementId,
   ActiveHeadline,
+  CareerStats,
   ComedyEffect,
   DailyChallengeConfig,
   DailySaveState,
   Difficulty,
+  EliteAffix,
   EndingId,
   Enemy,
   EnemyKind,
@@ -44,6 +50,7 @@ import type {
   FallingDeleteKey,
   FloatingText,
   FlyingCoin,
+  FunMutatorId,
   Guard,
   HeadlineEventId,
   Hero,
@@ -55,6 +62,7 @@ import type {
   PolicyChoice,
   PolicyId,
   Projectile,
+  RelicId,
   RunStats,
   ScorchCrater,
   SpawnEvent,
@@ -73,11 +81,10 @@ import type {
   WaveDef,
 } from './types';
 
-export type { EngineCallbacks } from './types';
+export type { CareerStats, EngineCallbacks } from './types';
 
 const STORAGE_KEY = 'temu3_kingdom_best_v1';
 const ACHIEVEMENTS_STORAGE_KEY = 'temu3_kingdom_achievements_v1';
-const CAREER_STORAGE_KEY = 'temu3_kingdom_career_v1';
 const IRON_STORAGE_KEY = 'temu3_kingdom_iron_v1';
 const HERO_WINS_STORAGE_KEY = 'temu3_kingdom_hero_wins_v1';
 const BOSSRUSH_STORAGE_KEY = 'temu3_kingdom_bossrush_v1';
@@ -92,6 +99,10 @@ const MAX_COMEDY_EFFECTS = 120;
 
 const VALID_ACHIEVEMENT_IDS = new Set<AchievementId>(ACHIEVEMENTS.map((a) => a.id));
 const VALID_HERO_IDS = new Set<HeroId>(HERO_ORDER);
+const VALID_RELIC_IDS = new Set<RelicId>(RELICS.map((r) => r.id));
+const VALID_MUTATOR_IDS = new Set<FunMutatorId>(FUN_MUTATORS.map((m) => m.id));
+const ACT_II_STAGES = new Set<StageId>(['court', 'yacht', 'moon', 'meta']);
+const ELITE_AFFIXES: readonly EliteAffix[] = ['swift', 'armored', 'vampiric'];
 
 export function loadUnlockedAchievements(): AchievementId[] {
   try {
@@ -171,17 +182,43 @@ export function saveBestRecord(wave: number, stars: number): void {
   saveStageBestRecord('meadow', wave, stars);
 }
 
-export interface CareerStats {
-  runsFinished: number;
-  victories: number;
-  totalBlocked: number;
-  totalVipsEscorted: number;
-  totalGoldStolen: number;
-  bestEndlessWave: number;
+export function loadSelectedRelic(): RelicId {
+  try {
+    if (typeof localStorage === 'undefined') return 'golden_mic';
+    const raw = localStorage.getItem(RELIC_STORAGE_KEY);
+    if (raw && VALID_RELIC_IDS.has(raw as RelicId)) {
+      return raw as RelicId;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'golden_mic';
+}
+
+export function saveSelectedRelic(id: RelicId): void {
+  if (!VALID_RELIC_IDS.has(id)) return;
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(RELIC_STORAGE_KEY, id);
+  } catch {
+    // ignore storage errors
+  }
 }
 
 function createEmptyCareerStats(): CareerStats {
   return {
+    totalRuns: 0,
+    totalWins: 0,
+    totalKills: 0,
+    totalVips: 0,
+    totalCash: 0,
+    totalOverclocks: 0,
+    maxEndlessWave: 0,
+    maxCombo: 0,
+    heroPlays: {},
+    relicsWon: [],
+    molesRevealed: 0,
+    trucksDestroyed: 0,
     runsFinished: 0,
     victories: 0,
     totalBlocked: 0,
@@ -195,33 +232,131 @@ function sanitizeNonNegInt(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0;
 }
 
+function normalizeCareerStats(parsed: Partial<CareerStats> | null | undefined): CareerStats {
+  if (!parsed || typeof parsed !== 'object') return createEmptyCareerStats();
+  const totalRuns = sanitizeNonNegInt(parsed.totalRuns ?? parsed.runsFinished);
+  const totalWins = sanitizeNonNegInt(parsed.totalWins ?? parsed.victories);
+  const totalKills = sanitizeNonNegInt(parsed.totalKills ?? parsed.totalBlocked);
+  const totalVips = sanitizeNonNegInt(parsed.totalVips ?? parsed.totalVipsEscorted);
+  const totalGoldStolen = sanitizeNonNegInt(parsed.totalGoldStolen);
+  const totalCash = Math.max(totalGoldStolen, sanitizeNonNegInt(parsed.totalCash ?? parsed.totalGoldStolen));
+  const maxEndlessWave = sanitizeNonNegInt(parsed.maxEndlessWave ?? parsed.bestEndlessWave);
+
+  const heroPlays: Partial<Record<HeroId, number>> = {};
+  if (parsed.heroPlays && typeof parsed.heroPlays === 'object') {
+    for (const heroId of HERO_ORDER) {
+      const cnt = sanitizeNonNegInt((parsed.heroPlays as Partial<Record<HeroId, unknown>>)[heroId]);
+      if (cnt > 0) heroPlays[heroId] = cnt;
+    }
+  }
+
+  const relicsWon: RelicId[] = [];
+  if (Array.isArray(parsed.relicsWon)) {
+    for (const item of parsed.relicsWon) {
+      if (typeof item === 'string' && VALID_RELIC_IDS.has(item as RelicId)) {
+        const rid = item as RelicId;
+        if (!relicsWon.includes(rid)) relicsWon.push(rid);
+      }
+    }
+  }
+
+  return {
+    totalRuns,
+    totalWins,
+    totalKills,
+    totalVips,
+    totalCash,
+    totalOverclocks: sanitizeNonNegInt(parsed.totalOverclocks),
+    maxEndlessWave,
+    maxCombo: sanitizeNonNegInt(parsed.maxCombo),
+    heroPlays,
+    relicsWon,
+    molesRevealed: sanitizeNonNegInt(parsed.molesRevealed),
+    trucksDestroyed: sanitizeNonNegInt(parsed.trucksDestroyed),
+    runsFinished: totalRuns,
+    victories: totalWins,
+    totalBlocked: totalKills,
+    totalVipsEscorted: totalVips,
+    totalGoldStolen,
+    bestEndlessWave: maxEndlessWave,
+  };
+}
+
 export function loadCareerStats(): CareerStats {
   try {
     if (typeof localStorage === 'undefined') return createEmptyCareerStats();
     const raw = localStorage.getItem(CAREER_STORAGE_KEY);
     if (!raw) return createEmptyCareerStats();
     const parsed = JSON.parse(raw) as Partial<CareerStats> | null;
-    if (!parsed || typeof parsed !== 'object') return createEmptyCareerStats();
-    return {
-      runsFinished: sanitizeNonNegInt(parsed.runsFinished),
-      victories: sanitizeNonNegInt(parsed.victories),
-      totalBlocked: sanitizeNonNegInt(parsed.totalBlocked),
-      totalVipsEscorted: sanitizeNonNegInt(parsed.totalVipsEscorted),
-      totalGoldStolen: sanitizeNonNegInt(parsed.totalGoldStolen),
-      bestEndlessWave: sanitizeNonNegInt(parsed.bestEndlessWave),
-    };
+    return normalizeCareerStats(parsed);
   } catch {
     return createEmptyCareerStats();
   }
 }
 
-function saveCareerStats(stats: CareerStats): void {
+export function saveCareerStats(stats: CareerStats): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(CAREER_STORAGE_KEY, JSON.stringify(stats));
+    const clean = normalizeCareerStats(stats);
+    localStorage.setItem(CAREER_STORAGE_KEY, JSON.stringify(clean));
   } catch {
     // ignore storage errors
   }
+}
+
+export interface CareerRunRecord {
+  won: boolean;
+  kills: number;
+  vips: number;
+  cash: number;
+  goldStolen?: number;
+  overclocks?: number;
+  endlessWave?: number;
+  maxCombo?: number;
+  heroId?: HeroId;
+  relicId?: RelicId;
+  molesRevealed?: number;
+  trucksDestroyed?: number;
+  countRun?: boolean;
+  countWin?: boolean;
+  countHeroPlay?: boolean;
+}
+
+export function recordCareerRun(rec: CareerRunRecord): CareerStats {
+  const career = loadCareerStats();
+  if (rec.countRun !== false) {
+    career.totalRuns += 1;
+  }
+  if (rec.won && rec.countWin !== false) {
+    career.totalWins += 1;
+  }
+  career.totalKills += sanitizeNonNegInt(rec.kills);
+  career.totalVips += sanitizeNonNegInt(rec.vips);
+  career.totalCash += sanitizeNonNegInt(rec.cash);
+  career.totalGoldStolen += sanitizeNonNegInt(rec.goldStolen ?? 0);
+  career.totalOverclocks += sanitizeNonNegInt(rec.overclocks ?? 0);
+  career.maxEndlessWave = Math.max(career.maxEndlessWave, sanitizeNonNegInt(rec.endlessWave ?? 0));
+  career.maxCombo = Math.max(career.maxCombo, sanitizeNonNegInt(rec.maxCombo ?? 0));
+  career.molesRevealed += sanitizeNonNegInt(rec.molesRevealed ?? 0);
+  career.trucksDestroyed += sanitizeNonNegInt(rec.trucksDestroyed ?? 0);
+
+  if (rec.heroId && VALID_HERO_IDS.has(rec.heroId) && rec.countHeroPlay !== false) {
+    career.heroPlays[rec.heroId] = sanitizeNonNegInt(career.heroPlays[rec.heroId]) + 1;
+  }
+  if (rec.won && rec.relicId && VALID_RELIC_IDS.has(rec.relicId)) {
+    if (!career.relicsWon.includes(rec.relicId)) {
+      career.relicsWon.push(rec.relicId);
+    }
+  }
+
+  career.runsFinished = career.totalRuns;
+  career.victories = career.totalWins;
+  career.totalBlocked = career.totalKills;
+  career.totalVipsEscorted = career.totalVips;
+  career.bestEndlessWave = career.maxEndlessWave;
+
+  saveCareerStats(career);
+  return career;
 }
 
 function createEmptyStarUpgrades(): StarUpgradeState {
@@ -497,6 +632,7 @@ export function resetAllLocalProgress(): void {
       'temu3_kingdom_best_moon_v1',
       'temu3_kingdom_best_meta_v1',
       STAR_UPGRADE_STORAGE_KEY,
+      RELIC_STORAGE_KEY,
       ACHIEVEMENTS_STORAGE_KEY,
       CAREER_STORAGE_KEY,
       IRON_STORAGE_KEY,
@@ -520,6 +656,8 @@ export class GameEngine {
   public lang: Lang = 'en';
   public stageId: StageId = 'meadow';
   public heroId: HeroId = 'theo';
+  public relicId: RelicId = 'golden_mic';
+  public funMutators = new Set<FunMutatorId>();
   public difficulty: Difficulty = 'normal';
   public ironMode = false;
   public bossRushMode = false;
@@ -532,6 +670,8 @@ export class GameEngine {
   public lives = INITIAL_LIVES;
   public maxLives = INITIAL_LIVES;
   public leakAlarm = 0; // 0..100
+  public comboCount = 0;
+  public comboTimer = 0;
 
   public waveIndex = 0; // 0 = prep before wave 1, 1..10 campaign, 11+ endless
   public endlessMode = false;
@@ -605,11 +745,18 @@ export class GameEngine {
   private deleteCastTimes = new WeakMap<FallingDeleteKey, number>();
   private aiBotChainProjs = new WeakSet<Projectile>();
   private lastBgmIntensity: -1 | 0 | 1 | 2 = -1;
+  private eliteSpawnCounter = 0;
+  private runCashEarned = 0;
   private careerRunCounted = false;
   private careerVictoryCounted = false;
+  private careerHeroPlayCounted = false;
   private careerRecordedBlocked = 0;
   private careerRecordedVips = 0;
+  private careerRecordedCash = 0;
   private careerRecordedGoldStolen = 0;
+  private careerRecordedOverclocks = 0;
+  private careerRecordedMoles = 0;
+  private careerRecordedTrucks = 0;
   private proBonoVipCounter = 0;
   private callbacks: EngineCallbacks;
 
@@ -617,6 +764,7 @@ export class GameEngine {
     this.callbacks = callbacks;
     this.unlockedAchievements = loadUnlockedAchievements();
     this.starUpgrades = loadStarUpgrades();
+    this.relicId = loadSelectedRelic();
     this.maxLives = this.getInitialMaxLives();
     this.lives = this.maxLives;
     this.gold = this.getStartingGold();
@@ -747,6 +895,50 @@ export class GameEngine {
     this.callbacks.onHudDirty();
   }
 
+  public setRelic(id: RelicId): void {
+    this.relicId = VALID_RELIC_IDS.has(id) ? id : 'golden_mic';
+    saveSelectedRelic(this.relicId);
+    this.stats.relicId = this.relicId;
+    if (this.waveIndex === 0 && this.towers.length === 0 && this.time === 0) {
+      this.gold = this.getStartingGold();
+      this.maxLives = this.getInitialMaxLives();
+      this.lives = this.maxLives;
+      this.hero = this.createInitialHero();
+    } else {
+      const cfg = HERO_CONFIGS[this.hero.heroId] ?? HERO_CONFIGS.theo;
+      this.hero.damage = Math.round((cfg.damage + (this.hero.level - 1) * 7) * this.getHeroDamageMult());
+      for (const tw of this.towers) {
+        if (tw.type === 'barracks') {
+          this.syncBarracksGuards(tw);
+        }
+      }
+    }
+    this.callbacks.onHudDirty();
+  }
+
+  public isSandboxRun(): boolean {
+    return this.funMutators.size > 0;
+  }
+
+  public setFunMutators(ids: FunMutatorId[]): void {
+    this.funMutators.clear();
+    for (const id of ids) {
+      if (VALID_MUTATOR_IDS.has(id)) {
+        this.funMutators.add(id);
+      }
+    }
+    if (this.waveIndex === 0 && this.towers.length === 0 && this.time === 0) {
+      this.gold = this.getStartingGold();
+    } else {
+      for (const tw of this.towers) {
+        if (tw.type === 'barracks') {
+          this.syncBarracksGuards(tw);
+        }
+      }
+    }
+    this.callbacks.onHudDirty();
+  }
+
   public setIronMode(on: boolean): void {
     this.ironMode = Boolean(on);
     if (this.waveIndex === 0 && this.towers.length === 0 && this.time === 0) {
@@ -791,16 +983,48 @@ export class GameEngine {
   private getInitialMaxLives(): number {
     if (this.ironMode) return 1;
     const lv = this.starUpgrades.media_school;
-    return INITIAL_LIVES + (lv === 2 ? 4 : lv === 1 ? 2 : 0);
+    const base = INITIAL_LIVES + (lv === 2 ? 4 : lv === 1 ? 2 : 0);
+    return this.relicId === 'glass_cannon' ? Math.min(base, 8) : base;
   }
 
-  private getStartingGold(): number {
+  public getStartingGold(): number {
     const baseGold = this.bossRushMode ? BOSS_RUSH_START_GOLD : this.getStage().startingGold;
     const diffDelta = DIFFICULTY_CONFIG[this.difficulty].startGold - INITIAL_GOLD;
     const cashLv = this.starUpgrades.seed_cash;
     const cashBonus = cashLv === 2 ? 65 : cashLv === 1 ? 30 : 0;
     const ironBonus = this.ironMode ? IRON_START_GOLD_BONUS : 0;
-    return Math.max(100, baseGold + diffDelta + cashBonus + ironBonus);
+    const relicBonus = this.relicId === 'black_card' ? 95 : 0;
+    const rawStart = Math.max(100, baseGold + diffDelta + cashBonus + ironBonus + relicBonus);
+    return this.funMutators.has('double_gold') ? rawStart * 2 : rawStart;
+  }
+
+  public getSellRefundRate(): number {
+    return this.relicId === 'black_card' ? 0.9 : 0.72;
+  }
+
+  private getHeroDamageMult(): number {
+    return this.relicId === 'golden_mic' || this.relicId === 'glass_cannon' ? 1.25 : 1;
+  }
+
+  private getTowerDamageMult(): number {
+    return this.relicId === 'glass_cannon' ? 1.25 : 1;
+  }
+
+  private getTowerCdMult(): number {
+    return (
+      (this.relicId === 'overtime_coffee' ? 0.89 : 1) *
+      (this.funMutators.has('hyper_speed') ? 0.77 : 1)
+    );
+  }
+
+  private getSkillCdMult(): number {
+    return this.relicId === 'burner_phone' ? 0.82 : 1;
+  }
+
+  private addEarnedGold(amount: number): void {
+    if (amount <= 0) return;
+    this.gold += amount;
+    this.runCashEarned += amount;
   }
 
   private getGuardHpMult(): number {
@@ -863,7 +1087,8 @@ export class GameEngine {
 
   public getHeroSkillMaxCd(): number {
     const cfg = HERO_CONFIGS[this.heroId] ?? HERO_CONFIGS.theo;
-    return Math.max(8, cfg.skillCd - (this.hero.level >= 3 ? 4 : 0));
+    const base = Math.max(8, cfg.skillCd - (this.hero.level >= 3 ? 4 : 0));
+    return Math.max(6, Math.round(base * this.getSkillCdMult() * 10) / 10);
   }
 
   public reloadStarUpgrades(): void {
@@ -890,7 +1115,7 @@ export class GameEngine {
     const cfg = HERO_CONFIGS[this.heroId] ?? HERO_CONFIGS.theo;
     const startLv2 = this.starUpgrades.anti_air >= 2;
     const startHp = cfg.hp + (startLv2 ? 50 : 0);
-    const startDmg = cfg.damage + (startLv2 ? 7 : 0);
+    const startDmg = Math.round((cfg.damage + (startLv2 ? 7 : 0)) * this.getHeroDamageMult());
     return {
       heroId: cfg.id,
       x: start.x,
@@ -939,6 +1164,10 @@ export class GameEngine {
       overclocksBought: 0,
       beaconGoldEarned: 0,
       mvpTower: null,
+      maxCombo: 0,
+      molesRevealed: 0,
+      trucksDestroyed: 0,
+      relicId: this.relicId,
     };
   }
 
@@ -1117,6 +1346,8 @@ export class GameEngine {
     this.maxLives = this.getInitialMaxLives();
     this.lives = this.maxLives;
     this.leakAlarm = 0;
+    this.comboCount = 0;
+    this.comboTimer = 0;
     this.activePolicies = [];
     this.pendingPolicies = null;
     this.draftedWaves.clear();
@@ -1181,11 +1412,18 @@ export class GameEngine {
     this.heroChaseVipId = null;
     this.heroIgnoreVipTimer = 0;
     this.lastBgmIntensity = -1;
+    this.eliteSpawnCounter = 0;
+    this.runCashEarned = 0;
     this.careerRunCounted = false;
     this.careerVictoryCounted = false;
+    this.careerHeroPlayCounted = false;
     this.careerRecordedBlocked = 0;
     this.careerRecordedVips = 0;
+    this.careerRecordedCash = 0;
     this.careerRecordedGoldStolen = 0;
+    this.careerRecordedOverclocks = 0;
+    this.careerRecordedMoles = 0;
+    this.careerRecordedTrucks = 0;
     this.proBonoVipCounter = 0;
 
     this.skillCds = { steal: 0, rug: 0, delete: 0, apology: 0 };
@@ -1199,47 +1437,80 @@ export class GameEngine {
   public reloadLocalState(): void {
     this.unlockedAchievements = loadUnlockedAchievements();
     this.starUpgrades = loadStarUpgrades();
+    this.relicId = loadSelectedRelic();
     if (this.waveIndex === 0 && this.towers.length === 0 && this.time === 0) {
       this.gold = this.getStartingGold();
       this.maxLives = this.getInitialMaxLives();
       this.lives = this.maxLives;
       this.hero = this.createInitialHero();
+      this.stats.relicId = this.relicId;
     }
     if (this.careerRunCounted) {
       this.careerRunCounted = false;
       this.careerVictoryCounted = false;
+      this.careerHeroPlayCounted = false;
     }
     this.callbacks.onHudDirty();
   }
 
   private recordCareerOutcome(kind: 'victory' | 'defeat' | 'endless_over'): void {
-    const career = loadCareerStats();
-    if (!this.careerRunCounted) {
-      career.runsFinished += 1;
-      this.careerRunCounted = true;
-    }
-    if (kind === 'victory' && !this.careerVictoryCounted) {
-      career.victories += 1;
-      this.careerVictoryCounted = true;
-    }
+    const countRun = !this.careerRunCounted;
+    const countWin = kind === 'victory' && !this.careerVictoryCounted;
+    const countHeroPlay = !this.careerHeroPlayCounted;
+
+    this.careerRunCounted = true;
+    if (kind === 'victory') this.careerVictoryCounted = true;
+    this.careerHeroPlayCounted = true;
 
     const deltaBlocked = Math.max(0, this.stats.enemiesBlocked - this.careerRecordedBlocked);
     const deltaVips = Math.max(0, this.stats.vipsEscorted - this.careerRecordedVips);
+    const deltaCash = Math.max(0, this.runCashEarned - this.careerRecordedCash);
     const deltaGoldStolen = Math.max(0, this.stats.goldStolen - this.careerRecordedGoldStolen);
-
-    career.totalBlocked += deltaBlocked;
-    career.totalVipsEscorted += deltaVips;
-    career.totalGoldStolen += deltaGoldStolen;
+    const curOverclocks = this.stats.overclocksBought ?? 0;
+    const curMoles = this.stats.molesRevealed ?? 0;
+    const curTrucks = this.stats.trucksDestroyed ?? 0;
+    const deltaOverclocks = Math.max(0, curOverclocks - this.careerRecordedOverclocks);
+    const deltaMoles = Math.max(0, curMoles - this.careerRecordedMoles);
+    const deltaTrucks = Math.max(0, curTrucks - this.careerRecordedTrucks);
 
     this.careerRecordedBlocked = this.stats.enemiesBlocked;
     this.careerRecordedVips = this.stats.vipsEscorted;
+    this.careerRecordedCash = this.runCashEarned;
     this.careerRecordedGoldStolen = this.stats.goldStolen;
+    this.careerRecordedOverclocks = curOverclocks;
+    this.careerRecordedMoles = curMoles;
+    this.careerRecordedTrucks = curTrucks;
 
-    if (this.endlessMode && this.waveIndex > this.getTotalCampaignWaves()) {
-      career.bestEndlessWave = Math.max(career.bestEndlessWave, this.waveIndex);
+    const endlessWave =
+      this.endlessMode && this.waveIndex > this.getTotalCampaignWaves() ? this.waveIndex : 0;
+
+    const career = recordCareerRun({
+      won: kind === 'victory',
+      kills: deltaBlocked,
+      vips: deltaVips,
+      cash: deltaCash,
+      goldStolen: deltaGoldStolen,
+      overclocks: deltaOverclocks,
+      endlessWave,
+      maxCombo: this.stats.maxCombo ?? 0,
+      heroId: this.heroId,
+      relicId: this.relicId,
+      molesRevealed: deltaMoles,
+      trucksDestroyed: deltaTrucks,
+      countRun,
+      countWin,
+      countHeroPlay,
+    });
+
+    if (career.relicsWon.length >= 3) {
+      this.unlockAchievement('relic_master');
     }
-
-    saveCareerStats(career);
+    if (career.molesRevealed >= 5) {
+      this.unlockAchievement('mole_catcher');
+    }
+    if (career.trucksDestroyed >= 3) {
+      this.unlockAchievement('truck_wrecker');
+    }
   }
 
   private unlockAchievement(id: AchievementId): boolean {
@@ -1431,9 +1702,11 @@ export class GameEngine {
     return 1;
   }
 
-  private applyDailyWaveMutator(def: WaveDef): WaveDef {
-    if (this.activeDaily?.mutator !== 'drone_swarm') return def;
-    const bonusCount = def.waveNumber >= 5 ? 3 : 2;
+  private applyWaveMutators(def: WaveDef): WaveDef {
+    const dailyBonus = this.activeDaily?.mutator === 'drone_swarm' ? (def.waveNumber >= 5 ? 3 : 2) : 0;
+    const funAirBonus = this.funMutators.has('all_air') ? 3 : 0;
+    const bonusCount = dailyBonus + funAirBonus;
+    if (bonusCount === 0) return def;
     const lowerUnlock = this.getStage().entryMarkers[1].unlockWave;
     const dualActive = this.bossRushMode || def.waveNumber >= lowerUnlock || lowerUnlock <= 1;
     const absEvents: Array<{ t: number; lane: 0 | 1; entityType: EnemyKind | 'vip' }> = [];
@@ -1443,7 +1716,7 @@ export class GameEngine {
       absEvents.push({ t: acc, lane: ev.lane, entityType: ev.entityType });
     }
     for (let i = 0; i < bonusCount; i++) {
-      const tSpawn = 2.8 + i * 4.4;
+      const tSpawn = 2.4 + i * 3.2;
       const lane = (dualActive ? i % 2 : 0) as 0 | 1;
       absEvents.push({ t: tSpawn, lane, entityType: 'drone' });
     }
@@ -1461,7 +1734,7 @@ export class GameEngine {
     const nextNum = this.waveIndex + 1;
     const waves = this.bossRushMode ? BOSS_RUSH_WAVES : this.getStage().waves;
     const baseDef = nextNum <= waves.length ? waves[nextNum - 1] : generateEndlessWave(nextNum);
-    return this.applyDailyWaveMutator(baseDef);
+    return this.applyWaveMutators(baseDef);
   }
 
   public canCallNextWave(): boolean {
@@ -1476,8 +1749,10 @@ export class GameEngine {
   public getEarlyCallBonus(): number {
     if (this.waveIndex === 0 || !this.canCallNextWave()) return 0;
     const waveScale = Math.min(20, Math.max(0, this.waveIndex - 1) * 2);
-    if (this.waveActive) return 32 + waveScale;
-    return Math.max(12, Math.round(this.betweenWaveTimer * 3.0) + Math.floor(waveScale * 0.5));
+    const base = this.waveActive
+      ? 32 + waveScale
+      : Math.max(12, Math.round(this.betweenWaveTimer * 3.0) + Math.floor(waveScale * 0.5));
+    return this.funMutators.has('double_gold') ? base * 2 : base;
   }
 
   public callNextWave(): void {
@@ -1490,7 +1765,7 @@ export class GameEngine {
     const wasActive = this.waveActive;
     const bonus = this.getEarlyCallBonus();
     if (bonus > 0) {
-      this.gold += bonus;
+      this.addEarnedGold(bonus);
       this.spawnFlyingCoins(bonusFxX, bonusFxY, bonus, 2);
       this.addFloatText(bonusFxX, bonusFxY, `+$${bonus}`, '#facc15', 1.2);
       // Generous Kingdom Rush cooldown shave on early wave call
@@ -1638,7 +1913,11 @@ export class GameEngine {
     let mult = this.getOverclockMasteryDiscount();
     if (this.hasPolicy('temu_flash_sale')) mult *= 0.8;
     if (this.activeDaily?.mutator === 'turbo_economy') mult *= 0.85;
-    return Math.max(50, Math.round(OVERCLOCK_BASE_COST * mult));
+    const base = Math.round(OVERCLOCK_BASE_COST * mult);
+    if (this.relicId === 'overtime_coffee') {
+      return Math.max(60, base - 50);
+    }
+    return Math.max(50, base);
   }
 
   public getEffectiveTowerRange(tw: Tower): number {
@@ -1828,7 +2107,7 @@ export class GameEngine {
     const idx = this.towers.findIndex((x) => x.id === towerId);
     if (idx === -1) return false;
     const tw = this.towers[idx];
-    const refund = Math.round(tw.totalSpent * 0.72);
+    const refund = Math.round(tw.totalSpent * this.getSellRefundRate());
     this.gold += refund;
     // Despawn all guards belonging to this tower and release every engaged enemy cleanly
     const removedGuardIds = new Set<number>();
@@ -1918,8 +2197,9 @@ export class GameEngine {
     const ocDmgMult = tw.overclocked ? 1.25 : 1;
     const ocCdMult = tw.overclocked ? 0.85 : 1;
     const guardMaxHp = Math.round((stat.guardHp ?? 90) * this.getGuardHpMult() * ocHpMult);
-    const guardDamage = Math.round((stat.guardDamage ?? 8) * ocDmgMult);
-    const guardCooldown = (hasAstroturf ? stat.cooldown / 1.15 : stat.cooldown) * ocCdMult;
+    const guardDamage = Math.round((stat.guardDamage ?? 8) * ocDmgMult * this.getTowerDamageMult());
+    const guardCooldown =
+      (hasAstroturf ? stat.cooldown / 1.15 : stat.cooldown) * ocCdMult * this.getTowerCdMult();
 
     const existing = this.guards.filter((g) => g.towerId === tw.id);
     while (existing.length < 3) {
@@ -2019,7 +2299,7 @@ export class GameEngine {
 
   public castStealTelemetry(): boolean {
     if (this.gameOver || this.pendingPolicies !== null || this.skillCds.steal > 0) return false;
-    this.skillCds.steal = SKILL_CDS.steal;
+    this.skillCds.steal = Math.max(4, Math.round(SKILL_CDS.steal * this.getSkillCdMult() * 10) / 10);
     this.signFlipTimer = 2.6;
     this.stats.stealCasts++;
 
@@ -2045,7 +2325,7 @@ export class GameEngine {
       }
     }
     if (earned < minEarn) earned = minEarn;
-    this.gold += earned;
+    this.addEarnedGold(earned);
     this.stats.goldStolen += earned;
 
     for (const tgt of targets) {
@@ -2106,7 +2386,8 @@ export class GameEngine {
 
     const baseAlarm = hasStealth ? 28 : 34;
     const astroturfPenalty = this.hasPolicy('astroturf_bots') ? 5 : 0;
-    this.addLeakAlarm(baseAlarm + astroturfPenalty);
+    const burnerMult = this.relicId === 'burner_phone' ? 0.7 : 1;
+    this.addLeakAlarm((baseAlarm + astroturfPenalty) * burnerMult);
     this.callbacks.onHudDirty();
     return true;
   }
@@ -2114,13 +2395,19 @@ export class GameEngine {
   public castFakeDeleteRug(x: number, y: number): boolean {
     if (this.gameOver || this.pendingPolicies !== null || this.skillCds.rug > 0) return false;
     const baseRugCd = Math.max(8, SKILL_CDS.rug - (this.hasPolicy('vacuum_carpet') ? 8 : 0));
-    this.skillCds.rug = Math.max(6, Math.round(baseRugCd * this.getRugDeleteCdMult() * 10) / 10);
+    this.skillCds.rug = Math.max(
+      5,
+      Math.round(baseRugCd * this.getRugDeleteCdMult() * this.getSkillCdMult() * 10) / 10
+    );
     const radius = 92;
 
     const trapped: Enemy[] = [];
     const remainingEnemies: Enemy[] = [];
     for (const e of this.enemies) {
       if (!e.isBoss && !e.isFlying && trapped.length < 8 && Math.hypot(e.x - x, e.y - y) <= radius) {
+        if (e.camouflaged) {
+          this.revealStealthEnemy(e);
+        }
         if (e.engagedByGuardId !== null) {
           this.releaseGuardFromEnemy(e.engagedByGuardId, e.id);
           e.engagedByGuardId = null;
@@ -2176,8 +2463,8 @@ export class GameEngine {
   public castFourAmDelete(x: number, y: number): boolean {
     if (this.gameOver || this.pendingPolicies !== null || this.skillCds.delete > 0) return false;
     this.skillCds.delete = Math.max(
-      10,
-      Math.round(SKILL_CDS.delete * this.getRugDeleteCdMult() * 10) / 10
+      8,
+      Math.round(SKILL_CDS.delete * this.getRugDeleteCdMult() * this.getSkillCdMult() * 10) / 10
     );
     this.stats.deletesDropped++;
 
@@ -2219,6 +2506,9 @@ export class GameEngine {
     if (this.heroId === 'pr_queen') {
       this.hero.apologyAuraTimer = 3.0;
       for (const e of this.enemies) {
+        if (e.camouflaged) {
+          this.revealStealthEnemy(e);
+        }
         e.confusedTimer = Math.max(e.confusedTimer ?? 0, 2.8);
       }
       if (this.leakPuddles.length > 0) {
@@ -2268,13 +2558,20 @@ export class GameEngine {
       this.leakAlarm = Math.max(0, this.leakAlarm - 26);
       this.screenShake = Math.max(this.screenShake, 9);
 
+      const internUltDmg = Math.round(140 * this.getHeroDamageMult());
       for (const e of [...this.enemies]) {
         if (!e.isFlying && Math.hypot(e.x - this.hero.x, e.y - this.hero.y) <= 170) {
-          this.damageEnemy(e, 140, 'true');
+          if (e.camouflaged) {
+            this.revealStealthEnemy(e);
+          }
+          this.damageEnemy(e, internUltDmg, 'true');
         }
       }
       for (const e of this.enemies) {
         if (!e.isFlying && Math.hypot(e.x - this.hero.x, e.y - this.hero.y) <= 230) {
+          if (e.camouflaged) {
+            this.revealStealthEnemy(e);
+          }
           if (e.engagedByGuardId !== null) {
             this.releaseGuardFromEnemy(e.engagedByGuardId, e.id);
             e.engagedByGuardId = null;
@@ -2326,6 +2623,7 @@ export class GameEngine {
         { x: -28, y: 22 },
         { x: 28, y: 22 },
       ];
+      const holoDmg = Math.round(18 * this.getHeroDamageMult());
       for (const off of holoOffsets) {
         const gx = Math.max(40, Math.min(1180, this.hero.x + off.x));
         const gy = Math.max(75, Math.min(660, this.hero.y + off.y));
@@ -2338,7 +2636,7 @@ export class GameEngine {
           homeY: gy,
           hp: 150,
           maxHp: 150,
-          damage: 18,
+          damage: holoDmg,
           armor: 0.2,
           attackTimer: 0,
           attackCooldown: 0.78,
@@ -2356,9 +2654,10 @@ export class GameEngine {
         });
       }
 
+      const aiUltDmg = Math.round(90 * this.getHeroDamageMult());
       for (const e of [...this.enemies]) {
         if (Math.hypot(e.x - this.hero.x, e.y - this.hero.y) <= 165) {
-          this.damageEnemy(e, 90, 'true');
+          this.damageEnemy(e, aiUltDmg, 'true');
         }
       }
 
@@ -2661,7 +2960,7 @@ export class GameEngine {
           Math.hypot(v.x - g.x, v.y - g.y) <= g.radius
         ) {
           v.champagneToasted = true;
-          this.gold += 30;
+          this.addEarnedGold(30);
           this.spawnFlyingCoins(v.x, v.y - 18, 30, 3);
           this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.champagneToast'), '#fde047', 1.2);
           this.spawnBurst(v.x, v.y - 14, '#fef08a', 10, 85);
@@ -2697,6 +2996,9 @@ export class GameEngine {
       this.screenShake = Math.max(this.screenShake, 12);
       for (const e of [...this.enemies]) {
         if (Math.hypot(e.x - g.x, e.y - g.y) <= g.radius + e.radius * 0.4) {
+          if (e.camouflaged) {
+            this.revealStealthEnemy(e);
+          }
           e.burnTimer = Math.max(e.burnTimer ?? 0, 3.5);
           e.burnDps = Math.max(e.burnDps ?? 0, 24);
           e.thrusterToasted = true;
@@ -2721,7 +3023,7 @@ export class GameEngine {
           Math.hypot(v.x - g.x, v.y - g.y) <= g.radius
         ) {
           v.thrusterToasted = true;
-          this.gold += 35;
+          this.addEarnedGold(35);
           this.spawnFlyingCoins(v.x, v.y - 18, 35, 3);
           this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.thrusterVip'), '#fde047', 1.2);
           this.spawnBurst(v.x, v.y - 14, '#fb923c', 10, 85);
@@ -2759,6 +3061,9 @@ export class GameEngine {
       this.leakAlarm = Math.max(0, this.leakAlarm - 16);
       for (const e of [...this.enemies]) {
         if (Math.hypot(e.x - g.x, e.y - g.y) <= g.radius + e.radius * 0.4) {
+          if (e.camouflaged) {
+            this.revealStealthEnemy(e);
+          }
           const rewind = e.isBoss ? 30 : 72;
           e.dist = Math.max(10, e.dist - rewind);
           const pos = sampleStagePathAt(this.stageId, e.lane, e.dist, e.laneOffset);
@@ -2786,7 +3091,7 @@ export class GameEngine {
           Math.hypot(v.x - g.x, v.y - g.y) <= g.radius
         ) {
           v.killswitchToasted = true;
-          this.gold += 35;
+          this.addEarnedGold(35);
           this.spawnFlyingCoins(v.x, v.y - 18, 35, 3);
           this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.killswitchVip'), '#fde047', 1.2);
           this.spawnBurst(v.x, v.y - 14, '#22d3ee', 10, 85);
@@ -2828,7 +3133,9 @@ export class GameEngine {
   private addLeakAlarm(amount: number): void {
     const tosMult = this.hasPolicy('tiny_grey_tos') ? 0.7 : 1;
     const mediaMult = this.getMediaAlarmMult();
-    const scaled = amount * DIFFICULTY_CONFIG[this.difficulty].alarmMult * tosMult * mediaMult;
+    const relicAlarmMult = this.relicId === 'glass_cannon' ? 1.15 : 1;
+    const scaled =
+      amount * DIFFICULTY_CONFIG[this.difficulty].alarmMult * tosMult * mediaMult * relicAlarmMult;
     this.leakAlarm = Math.min(100, this.leakAlarm + scaled);
     if (this.leakAlarm >= 100) {
       this.triggerLeakRaid();
@@ -2877,6 +3184,45 @@ export class GameEngine {
 
   // ---- Spawning ----
 
+  public revealStealthEnemy(e: Enemy): boolean {
+    if (!e.camouflaged) return false;
+    e.camouflaged = false;
+    this.pushComedyEffect({
+      kind: 'moleReveal',
+      x: e.x,
+      y: e.y - 22,
+      radius: 56,
+      life: 0.9,
+      maxLife: 0.9,
+    });
+    (sfx as unknown as { moleReveal?: () => void }).moleReveal?.();
+    this.addFloatText(e.x, e.y - 38, t(this.lang, 'float.revealed'), '#22d3ee', 1.12);
+    this.spawnBurst(e.x, e.y - 14, '#22d3ee', 10, 80);
+    this.stats.molesRevealed = (this.stats.molesRevealed ?? 0) + 1;
+    const career = loadCareerStats();
+    const unsavedMoles = Math.max(0, (this.stats.molesRevealed ?? 0) - this.careerRecordedMoles);
+    if (career.molesRevealed + unsavedMoles >= 5) {
+      this.unlockAchievement('mole_catcher');
+    }
+    this.callbacks.onHudDirty();
+    return true;
+  }
+
+  private rollEliteAffix(kind: EnemyKind): EliteAffix | undefined {
+    if (kind !== 'auditor' && kind !== 'veteran' && kind !== 'lawyer') return undefined;
+    const eligible =
+      (ACT_II_STAGES.has(this.stageId) && this.waveIndex >= 6) ||
+      this.difficulty === 'crunch' ||
+      this.difficulty === 'gdpr' ||
+      this.endlessMode;
+    if (!eligible) return undefined;
+    this.eliteSpawnCounter++;
+    const cadence = this.difficulty === 'gdpr' || this.endlessMode ? 3 : 4;
+    if (this.eliteSpawnCounter % cadence !== 0) return undefined;
+    const idx = Math.floor((this.eliteSpawnCounter - 1) / cadence) % ELITE_AFFIXES.length;
+    return ELITE_AFFIXES[idx];
+  }
+
   private createEnemyInstance(kind: EnemyKind, lane: 0 | 1): Enemy {
     const arch = ENEMY_ARCHETYPES[kind];
     const diff = DIFFICULTY_CONFIG[this.difficulty];
@@ -2884,9 +3230,29 @@ export class GameEngine {
     const endlessHpScale =
       endlessTier > 0 ? 1 + endlessTier * 0.16 + endlessTier * endlessTier * 0.015 : 1;
     const endlessDmgScale = endlessTier > 0 ? 1 + endlessTier * 0.08 : 1;
+    const mutatorHpScale = this.funMutators.has('double_gold') ? 1.5 : 1;
+    const mutatorSpeedScale = this.funMutators.has('hyper_speed') ? 1.3 : 1;
     const laneOffset = (Math.random() - 0.5) * 22;
     const pos = sampleStagePathAt(this.stageId, lane, 0, laneOffset);
-    const scaledHp = Math.round(arch.hp * endlessHpScale * diff.hpMult);
+
+    let scaledHp = Math.round(arch.hp * endlessHpScale * diff.hpMult * mutatorHpScale);
+    let baseSpeed = arch.speed * diff.speedMult * mutatorSpeedScale;
+    let armor = arch.armor;
+    let magicResist = arch.magicResist;
+    let reward = arch.reward;
+
+    const eliteAffix = this.rollEliteAffix(kind);
+    if (eliteAffix) {
+      scaledHp = Math.round(scaledHp * 1.45);
+      reward = Math.round(reward * 1.6);
+      if (eliteAffix === 'swift') {
+        baseSpeed *= 1.28;
+      } else if (eliteAffix === 'armored') {
+        armor = Math.min(0.78, armor + 0.22);
+        magicResist = Math.min(0.78, magicResist + 0.22);
+      }
+    }
+
     return {
       id: this.nextId++,
       kind,
@@ -2897,10 +3263,10 @@ export class GameEngine {
       laneOffset,
       hp: scaledHp,
       maxHp: scaledHp,
-      baseSpeed: arch.speed * diff.speedMult,
-      armor: arch.armor,
-      magicResist: arch.magicResist,
-      reward: arch.reward,
+      baseSpeed,
+      armor,
+      magicResist,
+      reward,
       lifeCost: arch.lifeCost,
       radius: arch.radius,
       isBoss: arch.isBoss,
@@ -2950,6 +3316,9 @@ export class GameEngine {
       markedBonus: 0,
       glitchedTimer: 0,
       killswitchToasted: false,
+      camouflaged: kind === 'stealth' ? true : undefined,
+      eliteAffix,
+      vampTimer: eliteAffix === 'vampiric' ? 5.5 : undefined,
     };
   }
 
@@ -2982,7 +3351,10 @@ export class GameEngine {
     const hasTinyTos = this.hasPolicy('tiny_grey_tos');
     const vipSpeedMult = (hasFirstClass ? 1.25 : 1) * (hasTinyTos ? 0.88 : 1);
     const vipBonus =
-      (hasFirstClass ? 45 : 0) + (hasTinyTos ? 20 : 0) + this.getVipPayoutUpgradeBonus();
+      (hasFirstClass ? 45 : 0) +
+      (hasTinyTos ? 20 : 0) +
+      this.getVipPayoutUpgradeBonus() +
+      (this.relicId === 'kevlar_suit' ? 25 : 0);
     const dailyVipMult = this.activeDaily?.mutator === 'double_vip' ? 2 : 1;
     const v: VipUnit = {
       id: this.nextId++,
@@ -2996,6 +3368,7 @@ export class GameEngine {
       escortedByHero: false,
       escortTime: 0,
       aoeShieldUsed: false,
+      extraShield: this.relicId === 'kevlar_suit',
       faceFlipped: false,
       spotlightTipped: false,
       champagneToasted: false,
@@ -3064,6 +3437,12 @@ export class GameEngine {
     if (this.signFlipTimer > 0) this.signFlipTimer = Math.max(0, this.signFlipTimer - dt);
     if (this.leakFlashTimer > 0) this.leakFlashTimer = Math.max(0, this.leakFlashTimer - dt);
     if (this.redCarpetTimer > 0) this.redCarpetTimer = Math.max(0, this.redCarpetTimer - dt);
+    if (this.comboTimer > 0) {
+      this.comboTimer = Math.max(0, this.comboTimer - dt);
+      if (this.comboTimer <= 0) {
+        this.comboCount = 0;
+      }
+    }
     if (this.stageGadget) {
       if (this.stageGadget.activeTimer > 0) {
         this.stageGadget.activeTimer = Math.max(0, this.stageGadget.activeTimer - dt);
@@ -3223,6 +3602,9 @@ export class GameEngine {
         let damagedCount = 0;
         for (const e of [...this.enemies]) {
           if (Math.hypot(e.x - d.x, e.y - d.y) <= d.radius + e.radius * 0.5) {
+            if (e.camouflaged) {
+              this.revealStealthEnemy(e);
+            }
             if (this.damageEnemy(e, 240, 'true')) {
               damagedCount++;
             }
@@ -3262,6 +3644,12 @@ export class GameEngine {
     for (const vip of this.vips) {
       if (vip.fleeing) continue;
       if (Math.hypot(vip.x - x, vip.y - y) <= radius + 12) {
+        if (vip.extraShield) {
+          vip.extraShield = false;
+          this.spawnBurst(vip.x, vip.y - 16, '#fbbf24', 12, 85);
+          this.callbacks.onToast(t(this.lang, 'toast.vipShielded'), 'info');
+          continue;
+        }
         if (vip.escortedByHero && !vip.aoeShieldUsed) {
           vip.aoeShieldUsed = true;
           this.spawnBurst(vip.x, vip.y - 16, '#fde047', 12, 80);
@@ -3354,7 +3742,7 @@ export class GameEngine {
         Math.hypot(v.x - this.stageGadget.x, v.y - this.stageGadget.y) <= this.stageGadget.radius
       ) {
         v.spotlightTipped = true;
-        this.gold += 25;
+        this.addEarnedGold(25);
         this.spawnFlyingCoins(v.x, v.y - 18, 25, 2);
         this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.spotlightTip'), '#fde047', 1.18);
         this.spawnBurst(v.x, v.y - 14, '#fef08a', 10, 80);
@@ -3371,7 +3759,7 @@ export class GameEngine {
         Math.hypot(v.x - this.stageGadget.x, v.y - this.stageGadget.y) <= this.stageGadget.radius
       ) {
         v.champagneToasted = true;
-        this.gold += 30;
+        this.addEarnedGold(30);
         this.spawnFlyingCoins(v.x, v.y - 18, 30, 3);
         this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.champagneToast'), '#fde047', 1.2);
         this.spawnBurst(v.x, v.y - 14, '#fef08a', 10, 85);
@@ -3388,7 +3776,7 @@ export class GameEngine {
         Math.hypot(v.x - this.stageGadget.x, v.y - this.stageGadget.y) <= this.stageGadget.radius
       ) {
         v.thrusterToasted = true;
-        this.gold += 35;
+        this.addEarnedGold(35);
         this.spawnFlyingCoins(v.x, v.y - 18, 35, 3);
         this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.thrusterVip'), '#fde047', 1.2);
         this.spawnBurst(v.x, v.y - 14, '#fb923c', 10, 85);
@@ -3405,7 +3793,7 @@ export class GameEngine {
         Math.hypot(v.x - this.stageGadget.x, v.y - this.stageGadget.y) <= this.stageGadget.radius
       ) {
         v.killswitchToasted = true;
-        this.gold += 35;
+        this.addEarnedGold(35);
         this.spawnFlyingCoins(v.x, v.y - 18, 35, 3);
         this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.killswitchVip'), '#fde047', 1.2);
         this.spawnBurst(v.x, v.y - 14, '#22d3ee', 10, 85);
@@ -3426,7 +3814,7 @@ export class GameEngine {
           const boosted = v.beaconBoostedIds ?? (v.beaconBoostedIds = []);
           if (!boosted.includes(tw.id)) {
             boosted.push(tw.id);
-            this.gold += 25;
+            this.addEarnedGold(25);
             this.recordTowerGold(tw.id, 25);
             this.stats.beaconGoldEarned = (this.stats.beaconGoldEarned ?? 0) + 25;
             this.spawnFlyingCoins(v.x, v.y - 18, 25, 3);
@@ -3445,12 +3833,13 @@ export class GameEngine {
         const policyBonus =
           (this.hasPolicy('vip_first_class') ? 45 : 0) +
           (this.hasPolicy('tiny_grey_tos') ? 20 : 0) +
-          this.getVipPayoutUpgradeBonus();
+          this.getVipPayoutUpgradeBonus() +
+          (this.relicId === 'kevlar_suit' ? 25 : 0);
         const basePay = (doubled ? VIP_ESCORT_PAYOUT : VIP_PAYOUT) + policyBonus;
         const headlineMult = this.activeHeadline?.id === 'vip_bonus' ? 1.5 : 1;
         const dailyVipMult = this.activeDaily?.mutator === 'double_vip' ? 2 : 1;
         const pay = Math.round(basePay * headlineMult * dailyVipMult);
-        this.gold += pay;
+        this.addEarnedGold(pay);
         this.stats.vipsEscorted++;
         if (doubled) {
           this.grantHeroXp(35);
@@ -3614,7 +4003,7 @@ export class GameEngine {
       h.vipTipTimer = (h.vipTipTimer ?? 0) + dt;
       if (h.vipTipTimer >= 2.0) {
         h.vipTipTimer -= 2.0;
-        this.gold += 4;
+        this.addEarnedGold(4);
         this.spawnFlyingCoins(nearVip.x, nearVip.y - 18, 4, 1);
         this.addFloatText(
           nearVip.x,
@@ -3690,6 +4079,7 @@ export class GameEngine {
         const isAiBot = h.heroId === 'ai_bot';
         let target: Enemy | null = null;
         for (const e of this.enemies) {
+          if (e.camouflaged) continue;
           if (Math.hypot(e.x - h.x, e.y - h.y) > cfg.attackRange) continue;
           if (!target || e.dist > target.dist) {
             target = e;
@@ -3738,7 +4128,7 @@ export class GameEngine {
               let splitTarget: Enemy | null = null;
               let bestSplitDist = 155;
               for (const other of this.enemies) {
-                if (other.id === target.id) continue;
+                if (other.id === target.id || other.camouflaged) continue;
                 const d = Math.hypot(other.x - target.x, other.y - target.y);
                 if (d <= bestSplitDist) {
                   bestSplitDist = d;
@@ -3806,6 +4196,11 @@ export class GameEngine {
           if (!target.engagedByGuardId && !target.engagedByHero && h.engagedEnemyId === null) {
             target.engagedByHero = true;
             h.engagedEnemyId = target.id;
+            if (target.camouflaged) {
+              this.revealStealthEnemy(target);
+            }
+          } else if (target.camouflaged) {
+            this.revealStealthEnemy(target);
           }
 
           h.attackTimer -= dt;
@@ -3825,6 +4220,7 @@ export class GameEngine {
               for (const other of [...this.enemies]) {
                 if (other.id === target.id || other.isFlying) continue;
                 if (Math.hypot(other.x - splashX, other.y - splashY) <= splashR) {
+                  if (other.camouflaged) this.revealStealthEnemy(other);
                   this.damageEnemy(other, splashDmg, 'physical');
                 }
               }
@@ -3849,6 +4245,7 @@ export class GameEngine {
                 .filter((e) => !e.isFlying && Math.hypot(e.x - h.x, e.y - h.y) <= 86)
                 .slice(0, 3);
               for (const ht of hitTargets) {
+                if (ht.camouflaged) this.revealStealthEnemy(ht);
                 this.damageEnemy(ht, h.damage, 'physical');
                 if (!ht.isBoss && this.enemies.includes(ht)) {
                   ht.dist = Math.max(0, ht.dist - 10);
@@ -3899,7 +4296,7 @@ export class GameEngine {
     if (this.time - this.lastHeroRageAt > 4.0) return;
     v.faceFlipped = true;
     this.stats.faceFlips = (this.stats.faceFlips ?? 0) + 1;
-    this.gold += 35;
+    this.addEarnedGold(35);
     this.spawnFlyingCoins(this.hero.x, this.hero.y - 20, 35, 3);
     this.pushComedyEffect({
       kind: 'faceFlip',
@@ -3924,14 +4321,17 @@ export class GameEngine {
   private grantHeroXp(amount: number): void {
     const h = this.hero;
     if (h.level >= 8) return;
-    h.xp += amount;
+    const scaledAmount =
+      this.relicId === 'golden_mic' ? Math.max(1, Math.round(amount * 1.3)) : amount;
+    h.xp += scaledAmount;
+    const cfg = HERO_CONFIGS[h.heroId] ?? HERO_CONFIGS.theo;
     while (h.xp >= h.nextXp && h.level < 8) {
       h.xp -= h.nextXp;
       h.level++;
       h.nextXp = Math.round(h.nextXp * (h.level >= 5 ? 1.38 : 1.5));
       h.maxHp += 50;
       h.hp = h.maxHp;
-      h.damage += 7;
+      h.damage = Math.round((cfg.damage + (h.level - 1) * 7) * this.getHeroDamageMult());
       this.addFloatText(h.x, h.y - 44, t(this.lang, 'float.levelUp', { lv: h.level }), '#fde047', 1.25);
       this.spawnBurst(h.x, h.y - 16, '#fde047', 18, 100);
       if (h.level === 3) {
@@ -4017,6 +4417,7 @@ export class GameEngine {
         if (g.zapTimer <= 0) {
           let zapTarget: Enemy | null = null;
           for (const e of this.enemies) {
+            if (e.camouflaged) continue;
             if (Math.hypot(e.x - g.x, e.y - g.y) > 115) continue;
             if (
               !zapTarget ||
@@ -4076,10 +4477,16 @@ export class GameEngine {
         if (engaged) {
           g.engagedEnemyId = engaged.id;
           engaged.engagedByGuardId = g.id;
+          if (engaged.camouflaged) {
+            this.revealStealthEnemy(engaged);
+          }
         }
       }
 
       if (engaged) {
+        if (engaged.camouflaged) {
+          this.revealStealthEnemy(engaged);
+        }
         const tx = engaged.x + 16;
         const ty = engaged.y;
         const dx = tx - g.x;
@@ -4144,7 +4551,7 @@ export class GameEngine {
                 this.spawnBurst(engaged.x, engaged.y - 14, '#fde047', 6, 70);
               }
               if (g.variant === 'bot') {
-                this.gold += 5;
+                this.addEarnedGold(5);
                 this.recordTowerGold(g.towerId, 5);
                 this.spawnFlyingCoins(g.x, g.y - 16, 5, 1);
                 this.addFloatText(g.x, g.y - 24, '+$5 @bot', '#38bdf8', 0.9);
@@ -4217,6 +4624,7 @@ export class GameEngine {
       ) {
         e.killswitchToasted = true;
         e.glitchedTimer = Math.max(e.glitchedTimer ?? 0, 2.0);
+        if (e.camouflaged) this.revealStealthEnemy(e);
       }
       if (e.bossShieldTimer && e.bossShieldTimer > 0) {
         e.bossShieldTimer = Math.max(0, e.bossShieldTimer - dt);
@@ -4244,6 +4652,7 @@ export class GameEngine {
         e.thrusterToasted = true;
         e.burnTimer = Math.max(e.burnTimer ?? 0, 2.5);
         e.burnDps = Math.max(e.burnDps ?? 0, 24);
+        if (e.camouflaged) this.revealStealthEnemy(e);
       }
       if (e.burnTimer && e.burnTimer > 0) {
         e.burnTimer = Math.max(0, e.burnTimer - dt);
@@ -4280,6 +4689,7 @@ export class GameEngine {
         e.slowFactor = Math.max(e.slowFactor, 0.45);
         e.slowTimer = Math.max(e.slowTimer, 0.4);
         e.spotlightDebuffTimer = Math.max(e.spotlightDebuffTimer ?? 0, spotlightDebuffDuration);
+        if (e.camouflaged) this.revealStealthEnemy(e);
       }
       if (e.stunTimer > 0) {
         e.stunTimer -= dt;
@@ -4700,6 +5110,7 @@ export class GameEngine {
         if (!guard) {
           e.engagedByGuardId = null;
         } else {
+          this.tickVampiricHeal(e, dt);
           e.attackTimer -= dt;
           if (e.attackTimer <= 0) {
             e.attackTimer = 1.05;
@@ -4716,6 +5127,9 @@ export class GameEngine {
               guard.respawnTimer = (st?.guardRespawn ?? 8) * this.getGuardRespawnMult();
               e.engagedByGuardId = null;
               this.spawnBurst(guard.x, guard.y, '#94a3b8', 8, 60);
+              if (e.eliteAffix === 'vampiric') {
+                this.triggerVampiricHeal(e);
+              }
             }
           }
           alive.push(e);
@@ -4737,6 +5151,7 @@ export class GameEngine {
           e.engagedByGuardId = null;
         }
         e.engagedByHero = true;
+        if (e.camouflaged) this.revealStealthEnemy(e);
       }
 
       if (e.engagedByHero) {
@@ -4750,6 +5165,7 @@ export class GameEngine {
         ) {
           e.engagedByHero = false;
         } else {
+          this.tickVampiricHeal(e, dt);
           e.attackTimer -= dt;
           if (e.attackTimer <= 0) {
             e.attackTimer = 1.0;
@@ -4761,6 +5177,9 @@ export class GameEngine {
               this.hero.hitFlash = 1;
               this.heroRegenIdle = 0;
               if (this.hero.hp <= 0) {
+                if (e.eliteAffix === 'vampiric') {
+                  this.triggerVampiricHeal(e);
+                }
                 this.handleHeroDefeated();
               }
             }
@@ -4795,7 +5214,8 @@ export class GameEngine {
         Math.hypot(e.x - this.stageGadget.x, e.y - this.stageGadget.y) <= this.stageGadget.radius
           ? 0.58
           : 0;
-      const effectiveSlow = Math.min(0.85, Math.max(e.slowFactor, roadblockSlow));
+      const maxSlow = e.kind === 'tanker' ? 0.28 : 0.85;
+      const effectiveSlow = Math.min(maxSlow, Math.max(e.slowFactor, roadblockSlow));
       const glitchMult = (e.glitchedTimer ?? 0) > 0 ? 0.55 : 1;
 
       const speed =
@@ -4958,6 +5378,23 @@ export class GameEngine {
     }
   }
 
+  private triggerVampiricHeal(e: Enemy): void {
+    if (e.hp <= 0 || e.hp >= e.maxHp) return;
+    const vampHeal = Math.max(1, Math.round(e.maxHp * 0.18));
+    e.hp = Math.min(e.maxHp, e.hp + vampHeal);
+    this.spawnBurst(e.x, e.y - 14, '#e879f9', 8, 70);
+    this.addFloatText(e.x, e.y - 34, `+${vampHeal}`, '#e879f9', 0.98);
+  }
+
+  private tickVampiricHeal(e: Enemy, dt: number): void {
+    if (e.eliteAffix !== 'vampiric') return;
+    e.vampTimer = (e.vampTimer ?? 5.5) - dt;
+    if (e.vampTimer <= 0) {
+      e.vampTimer = 5.5;
+      this.triggerVampiricHeal(e);
+    }
+  }
+
   private handleHeroDefeated(): void {
     const h = this.hero;
     const respawnSecs = Math.max(4, Math.round(12 * this.getHeroRespawnMult() * 10) / 10);
@@ -5029,12 +5466,18 @@ export class GameEngine {
       const stat = getTowerStat(tw.type, tw.level, tw.branch);
       const effectiveRange = this.getEffectiveTowerRange(tw);
       const ocDmgMult = tw.overclocked ? 1.35 : 1;
+      const towerRelicDmgMult = this.getTowerDamageMult();
+      const towerCdMult = this.getTowerCdMult();
 
       if (tw.type === 'beacon') {
         // Lv1 marks drones (+15%); Lv2+ marks ALL enemies (+15%); Lv3A pulses AoE slow & +25% mark!
+        // Any active Beacon also exposes Undercover Moles inside its range!
         const inRange: Enemy[] = [];
         for (const en of this.enemies) {
           if (Math.hypot(en.x - tw.x, en.y - tw.y) <= effectiveRange) {
+            if (en.camouflaged) {
+              this.revealStealthEnemy(en);
+            }
             inRange.push(en);
             if (tw.level === 1) {
               if (en.kind === 'drone' || en.isFlying) {
@@ -5051,12 +5494,12 @@ export class GameEngine {
           const pulseRate = policyRate * internRate * (tw.overclocked ? 1 / 0.85 : 1);
           tw.auraPulseTimer = Math.max(0, (tw.auraPulseTimer ?? 1.2) - dt * pulseRate);
           if (tw.auraPulseTimer <= 0 && inRange.length > 0) {
-            tw.auraPulseTimer = stat.cooldown;
+            tw.auraPulseTimer = stat.cooldown * towerCdMult;
             tw.recoil = 1;
             tw.shotsFired++;
             const pulseDmg = Math.max(
               1,
-              Math.round(stat.damage * this.getAlgoDamageMult() * ocDmgMult)
+              Math.round(stat.damage * this.getAlgoDamageMult() * ocDmgMult * towerRelicDmgMult)
             );
             for (const en of [...inRange]) {
               en.slowFactor = Math.max(en.slowFactor, 0.25);
@@ -5095,9 +5538,10 @@ export class GameEngine {
       const critBonus = tw.beaconCritBonus ?? 0;
       const priority: TargetPriority = tw.targetPriority ?? 'first';
       // Honor tower targetPriority ('first' | 'strong' | 'weak') — NEVER targets Golden VIPs!
-      // Artillery cannot target flying enemies!
+      // Artillery cannot target flying enemies; ranged towers skip camouflaged Undercover Moles!
       let best: Enemy | null = null;
       for (const e of this.enemies) {
+        if (e.camouflaged) continue;
         if (tw.type === 'artillery' && e.isFlying) continue;
         if (Math.hypot(e.x - tw.x, e.y - tw.y) > effectiveRange) continue;
         if (!best) {
@@ -5132,10 +5576,14 @@ export class GameEngine {
           }
         }
         const cdFactor = isGatling ? Math.max(0.52, 1 - tw.rampStacks * 0.06) : 1;
-        tw.cooldownTimer = stat.cooldown * cdFactor * (botSaleActive ? 0.83 : 1);
+        tw.cooldownTimer = stat.cooldown * cdFactor * (botSaleActive ? 0.83 : 1) * towerCdMult;
 
         const baseDmg = Math.round(
-          stat.damage * algoMult * ocDmgMult * (this.hasPolicy('fake_trademark') ? 1.3 : 1)
+          stat.damage *
+            algoMult *
+            ocDmgMult *
+            towerRelicDmgMult *
+            (this.hasPolicy('fake_trademark') ? 1.3 : 1)
         );
         const critChance = (isSniper ? 0.32 : 0) + critBonus;
         const crit = critChance > 0 && Math.random() < critChance;
@@ -5163,10 +5611,10 @@ export class GameEngine {
         if (isSniper) sfx.sniper();
         else sfx.arrow();
       } else if (tw.type === 'mage') {
-        tw.cooldownTimer = stat.cooldown;
+        tw.cooldownTimer = stat.cooldown * towerCdMult;
         const isStarFunnel = tw.level === 3 && tw.branch === 'a';
         const isArc = tw.level === 3 && tw.branch === 'b';
-        const mageDmg = Math.round(stat.damage * algoMult * ocDmgMult);
+        const mageDmg = Math.round(stat.damage * algoMult * ocDmgMult * towerRelicDmgMult);
         const mageSlowDur = stat.slowDuration
           ? stat.slowDuration * (this.hasPolicy('ring_light_filter') ? 1.4 : 1)
           : undefined;
@@ -5180,7 +5628,7 @@ export class GameEngine {
             let next: Enemy | null = null;
             let bestJump = 145;
             for (const cand of this.enemies) {
-              if (hit.includes(cand)) continue;
+              if (hit.includes(cand) || cand.camouflaged) continue;
               const d = Math.hypot(cand.x - cur.x, cand.y - cur.y);
               if (d < bestJump) {
                 bestJump = d;
@@ -5198,7 +5646,7 @@ export class GameEngine {
           if (conductive) {
             let bestExtraDist = 125;
             for (const cand of this.enemies) {
-              if (hit.includes(cand)) continue;
+              if (hit.includes(cand) || cand.camouflaged) continue;
               const d = Math.hypot(cand.x - cur.x, cand.y - cur.y);
               if (d <= bestExtraDist) {
                 bestExtraDist = d;
@@ -5263,11 +5711,11 @@ export class GameEngine {
           sfx.magic();
         }
       } else if (tw.type === 'artillery') {
-        tw.cooldownTimer = stat.cooldown;
+        tw.cooldownTimer = stat.cooldown * towerCdMult;
         const isYolo = tw.level === 3 && tw.branch === 'a';
         const isShock = tw.level === 3 && tw.branch === 'b';
         const shells = isYolo ? 3 : 1;
-        const artBaseDmg = Math.round(stat.damage * ocDmgMult);
+        const artBaseDmg = Math.round(stat.damage * ocDmgMult * towerRelicDmgMult);
         const crit = critBonus > 0 && Math.random() < critBonus;
 
         // Gather extra nearby ground targets in range so YOLO 3-shell volley blankets the pack
@@ -5275,6 +5723,7 @@ export class GameEngine {
           ? this.enemies.filter(
               (e) =>
                 !e.isFlying &&
+                !e.camouflaged &&
                 e.id !== best.id &&
                 Math.hypot(e.x - tw.x, e.y - tw.y) <= effectiveRange + 20
             )
@@ -5447,6 +5896,7 @@ export class GameEngine {
     if (!tgt && p.kind === 'magic') {
       let bestD = 65;
       for (const cand of this.enemies) {
+        if (cand.camouflaged) continue;
         const d = Math.hypot(cand.x - p.targetX, cand.y - p.targetY);
         if (d < bestD) {
           bestD = d;
@@ -5488,7 +5938,7 @@ export class GameEngine {
       let extra: Enemy | null = null;
       let bestDist = 125;
       for (const cand of this.enemies) {
-        if (cand.id === tgtId || cand.hp <= 0) continue;
+        if (cand.id === tgtId || cand.hp <= 0 || cand.camouflaged) continue;
         const d = Math.hypot(cand.x - tgtX, cand.y - tgtY);
         if (d <= bestDist) {
           bestDist = d;
@@ -5532,7 +5982,7 @@ export class GameEngine {
       }
     }
     if (p.siphonGold) {
-      this.gold += p.siphonGold;
+      this.addEarnedGold(p.siphonGold);
       this.recordTowerGold(p.sourceTowerId, p.siphonGold);
       this.spawnFlyingCoins(tgtX, tgtY - 18, p.siphonGold, 1);
       this.addFloatText(tgtX, tgtY - 30, t(this.lang, 'float.starGold', { g: p.siphonGold }), '#facc15', 1.0);
@@ -5540,7 +5990,7 @@ export class GameEngine {
       this.callbacks.onHudDirty();
     }
     if (p.invoiceChance && Math.random() < p.invoiceChance) {
-      this.gold += 3;
+      this.addEarnedGold(3);
       this.spawnFlyingCoins(tgtX, tgtY - 18, 3, 1);
       this.addFloatText(tgtX, tgtY - 34, t(this.lang, 'float.aiInvoice'), '#22d3ee', 0.96);
       sfx.coin();
@@ -5551,7 +6001,7 @@ export class GameEngine {
       let chainTarget: Enemy | null = null;
       let bestChainDist = 145;
       for (const cand of this.enemies) {
-        if (cand.id === tgtId || cand.hp <= 0) continue;
+        if (cand.id === tgtId || cand.hp <= 0 || cand.camouflaged) continue;
         const d = Math.hypot(cand.x - tgtX, cand.y - tgtY);
         if (d <= bestChainDist) {
           bestChainDist = d;
@@ -5668,12 +6118,110 @@ export class GameEngine {
       const headlineGoldMult = this.activeHeadline?.id === 'viral_surge' ? 1.35 : 1;
       const dailyDroneGoldMult =
         this.activeDaily?.mutator === 'drone_swarm' && e.kind === 'drone' ? 1.4 : 1;
+      const relicGoldMult = this.relicId === 'glass_cannon' ? 1.2 : 1;
+      const mutatorGoldMult = this.funMutators.has('double_gold') ? 2 : 1;
+      const mutatorDroneGoldMult =
+        this.funMutators.has('all_air') && e.kind === 'drone' ? 1.3 : 1;
       const reward = Math.max(
         1,
-        Math.round(baseReward * ironMult * headlineGoldMult * dailyDroneGoldMult)
+        Math.round(
+          baseReward *
+            ironMult *
+            headlineGoldMult *
+            dailyDroneGoldMult *
+            relicGoldMult *
+            mutatorGoldMult *
+            mutatorDroneGoldMult
+        )
       );
-      this.gold += reward;
+      this.addEarnedGold(reward);
       this.stats.enemiesBlocked++;
+
+      // Live Hype Combo Counter (4.2s decay window, milestones at 10 / 25 / 50 / +25)
+      this.comboCount++;
+      this.comboTimer = 4.2;
+      if (this.comboCount > (this.stats.maxCombo ?? 0)) {
+        this.stats.maxCombo = this.comboCount;
+      }
+      if (this.comboCount >= 25) {
+        this.unlockAchievement('combo_king');
+      }
+      let comboBonus = 0;
+      let comboTier = 0;
+      if (this.comboCount === 10) {
+        comboBonus = 15;
+        comboTier = 1;
+      } else if (this.comboCount === 25) {
+        comboBonus = 35;
+        comboTier = 2;
+      } else if (this.comboCount >= 50 && this.comboCount % 25 === 0) {
+        comboBonus = 60;
+        comboTier = 3 + Math.floor((this.comboCount - 50) / 25);
+      }
+      if (comboBonus > 0) {
+        this.addEarnedGold(comboBonus);
+        this.pushComedyEffect({
+          kind: 'comboMilestone',
+          x: e.x,
+          y: e.y - 24,
+          radius: 76,
+          life: 1.0,
+          maxLife: 1.0,
+        });
+        this.spawnFlyingCoins(e.x, e.y - 18, comboBonus, comboTier >= 2 ? 5 : 3);
+        this.addFloatText(
+          e.x,
+          e.y - 46,
+          t(this.lang, 'float.comboBonus', { n: this.comboCount, g: comboBonus }),
+          comboTier >= 2 ? '#e879f9' : '#fde047',
+          1.26
+        );
+        this.spawnBurst(e.x, e.y - 18, comboTier >= 2 ? '#e879f9' : '#fde047', 16, 120);
+        (sfx as unknown as { comboMilestone?: (tier?: number) => void }).comboMilestone?.(comboTier);
+      }
+
+      // Scandal Billboard Truck ('tanker') pop-out: bursts open and spills 3 fast Copycat Devs!
+      if (e.kind === 'tanker') {
+        this.screenShake = Math.max(this.screenShake, 7);
+        this.pushComedyEffect({
+          kind: 'truckBurst',
+          x: e.x,
+          y: e.y - 14,
+          radius: 86,
+          life: 1.0,
+          maxLife: 1.0,
+        });
+        this.spawnBurst(e.x, e.y - 14, '#fb923c', 22, 145);
+        (sfx as unknown as { truckCrash?: () => void }).truckCrash?.();
+        this.addFloatText(e.x, e.y - 42, t(this.lang, 'float.truckPop'), '#fb923c', 1.22);
+        this.stats.trucksDestroyed = (this.stats.trucksDestroyed ?? 0) + 1;
+        const career = loadCareerStats();
+        const unsavedTrucks = Math.max(
+          0,
+          (this.stats.trucksDestroyed ?? 0) - this.careerRecordedTrucks
+        );
+        if (career.trucksDestroyed + unsavedTrucks >= 3) {
+          this.unlockAchievement('truck_wrecker');
+        }
+        const stagePath = this.getStage().sampledPaths[e.lane];
+        const maxSpawnDist = Math.max(20, stagePath.totalLength - 18);
+        const popOffsets = [
+          { d: -12, side: -14 },
+          { d: 0, side: 0 },
+          { d: 8, side: 14 },
+        ];
+        for (const po of popOffsets) {
+          const runner = this.createEnemyInstance('fork', e.lane);
+          runner.dist = Math.max(10, Math.min(maxSpawnDist, e.dist + po.d));
+          runner.laneOffset = po.side;
+          const rPos = sampleStagePathAt(this.stageId, runner.lane, runner.dist, runner.laneOffset);
+          runner.x = rPos.x;
+          runner.y = rPos.y;
+          this.enemies.push(runner);
+          this.spawnBurst(runner.x, runner.y - 10, '#facc15', 6, 70);
+        }
+      }
+
       // Hype Beacon Lv.3B (Venture Vault): +$4 dividend whenever an enemy dies inside its radius!
       let vaultTriggered = false;
       for (const b of this.towers) {
@@ -5685,7 +6233,7 @@ export class GameEngine {
           (b.frozenTimer ?? 0) <= 0 &&
           Math.hypot(e.x - b.x, e.y - b.y) <= this.getEffectiveTowerRange(b)
         ) {
-          this.gold += 4;
+          this.addEarnedGold(4);
           this.recordTowerGold(b.id, 4);
           this.stats.beaconGoldEarned = (this.stats.beaconGoldEarned ?? 0) + 4;
           this.spawnFlyingCoins(b.x, b.y - 26, 4, 1);
@@ -6108,21 +6656,25 @@ export class GameEngine {
         saveStageBestRecord(this.stageId, this.waveIndex, this.getStars());
       }
       if (this.hasPolicy('shell_company')) {
-        this.gold += 18;
+        const shellGold = this.funMutators.has('double_gold') ? 36 : 18;
+        this.addEarnedGold(shellGold);
         this.leakAlarm = Math.max(0, this.leakAlarm - 4);
         const castle = this.getStage().castlePos;
-        this.spawnFlyingCoins(castle.x - 36, castle.y - 36, 18, 2);
-        this.addFloatText(castle.x - 36, castle.y - 56, '+$18', '#fde047', 1.12);
+        this.spawnFlyingCoins(castle.x - 36, castle.y - 36, shellGold, 2);
+        this.addFloatText(castle.x - 36, castle.y - 56, `+$${shellGold}`, '#fde047', 1.12);
       }
 
       // Hype Beacon wave-end dividend ($12 Lv1, $20 Lv2/Lv3A, $42 Lv3B * mastery * overclock)
       let beaconPaidAny = false;
       const beaconMastery = this.getBeaconMasteryMult();
+      const waveCashMult = this.funMutators.has('double_gold') ? 2 : 1;
       for (const tw of this.towers) {
         if (tw.type === 'beacon') {
           const baseCash = tw.level === 1 ? 12 : tw.level === 3 && tw.branch === 'b' ? 42 : 20;
-          const payout = Math.round(baseCash * beaconMastery * (tw.overclocked ? 1.5 : 1));
-          this.gold += payout;
+          const payout = Math.round(
+            baseCash * beaconMastery * (tw.overclocked ? 1.5 : 1) * waveCashMult
+          );
+          this.addEarnedGold(payout);
           this.recordTowerGold(tw.id, payout);
           this.stats.beaconGoldEarned = (this.stats.beaconGoldEarned ?? 0) + payout;
           this.spawnFlyingCoins(tw.x, tw.y - 28, payout, payout >= 40 ? 4 : 2);
@@ -6144,17 +6696,19 @@ export class GameEngine {
       if (!this.endlessMode && this.waveIndex >= totalCampaignWaves) {
         this.victoryShown = true;
         saveHeroWin(this.heroId);
-        if (this.ironMode) {
-          saveStageIronCleared(this.stageId);
-          this.unlockAchievement('iron_mogul');
-        }
-        if (this.bossRushMode) {
-          saveStageBossRushCleared(this.stageId);
-          this.unlockAchievement('boss_rush_king');
-        }
-        if (this.activeDaily) {
-          markTodayDailyCleared();
-          this.unlockAchievement('daily_streak');
+        if (!this.isSandboxRun()) {
+          if (this.ironMode) {
+            saveStageIronCleared(this.stageId);
+            this.unlockAchievement('iron_mogul');
+          }
+          if (this.bossRushMode) {
+            saveStageBossRushCleared(this.stageId);
+            this.unlockAchievement('boss_rush_king');
+          }
+          if (this.activeDaily) {
+            markTodayDailyCleared();
+            this.unlockAchievement('daily_streak');
+          }
         }
         if (this.stats.vipsScared === 0) {
           this.unlockAchievement('zero_vip_harm');
@@ -6197,7 +6751,8 @@ export class GameEngine {
       } else {
         if (this.endlessMode && this.waveIndex > totalCampaignWaves) {
           const career = loadCareerStats();
-          if (this.waveIndex > career.bestEndlessWave) {
+          if (this.waveIndex > career.maxEndlessWave) {
+            career.maxEndlessWave = this.waveIndex;
             career.bestEndlessWave = this.waveIndex;
             saveCareerStats(career);
           }

@@ -485,6 +485,32 @@ function isHoloGuard(guard: Guard): boolean {
   return (guard.variant as string) === 'holo';
 }
 
+type LocalEliteAffix = 'swift' | 'armored' | 'vampiric';
+
+function isEnemyStealth(enemy: Enemy): boolean {
+  return (enemy.kind as string) === 'stealth';
+}
+
+function isEnemyTanker(enemy: Enemy): boolean {
+  return (enemy.kind as string) === 'tanker';
+}
+
+function isEnemyCamouflaged(enemy: Enemy): boolean {
+  return Boolean((enemy as { camouflaged?: boolean }).camouflaged);
+}
+
+function getEnemyEliteAffix(enemy: Enemy): LocalEliteAffix | null {
+  const val = (enemy as { eliteAffix?: string }).eliteAffix;
+  return val === 'swift' || val === 'armored' || val === 'vampiric' ? val : null;
+}
+
+function getEngineCombo(engine: GameEngine): { count: number; timer: number } {
+  const raw = engine as unknown as { comboCount?: number; comboTimer?: number };
+  const count = typeof raw.comboCount === 'number' && Number.isFinite(raw.comboCount) ? Math.floor(raw.comboCount) : 0;
+  const timer = typeof raw.comboTimer === 'number' && Number.isFinite(raw.comboTimer) ? Math.max(0, raw.comboTimer) : 0;
+  return { count, timer };
+}
+
 // Defensive readers for Round 3 gameplay engine VFX streams
 function getFlyingCoins(engine: GameEngine): FlyingCoin[] {
   return Array.isArray(engine.flyingCoins) ? engine.flyingCoins : [];
@@ -1041,6 +1067,8 @@ export class GameRenderer {
   private seenTowerLevels = new Map<number, number>();
   private seenTowerOverclock = new Set<number>();
   private towerPops = new Map<number, TowerPopAnim>();
+  private prevComboCount = 0;
+  private comboPopTimer = 0;
 
   // Victory fireworks & Defeat ember stage-end FX state (ticks on wall clock so modals stay alive)
   private stageFxMode: 'none' | 'victory' | 'defeat' = 'none';
@@ -2063,12 +2091,29 @@ export class GameRenderer {
       this.seenTowerLevels.clear();
       this.seenTowerOverclock.clear();
       this.towerPops.clear();
+      this.prevComboCount = 0;
+      this.comboPopTimer = 0;
       this.lastEngineTime = engine.time;
       return;
     }
 
     const dt = Math.max(0, Math.min(0.05, engine.time - this.lastEngineTime));
     this.lastEngineTime = engine.time;
+
+    // Track live Hype Combo streak increments for elastic pill pop-in feedback
+    const curCombo = getEngineCombo(engine);
+    if (curCombo.count >= 3 && curCombo.timer > 0) {
+      if (curCombo.count > this.prevComboCount) {
+        const isMilestone = curCombo.count === 10 || curCombo.count === 25 || (curCombo.count >= 50 && curCombo.count % 25 === 0);
+        this.comboPopTimer = isMilestone ? 0.36 : 0.2;
+      }
+      this.prevComboCount = curCombo.count;
+    } else {
+      this.prevComboCount = 0;
+    }
+    if (this.comboPopTimer > 0) {
+      this.comboPopTimer = Math.max(0, this.comboPopTimer - wallDt);
+    }
 
     // Track active bosses for dramatic delayed damage trails on Boss HP banner
     const activeBossIds = new Set<number>();
@@ -2147,9 +2192,13 @@ export class GameRenderer {
                 : snap.kind === 'judge' || (snap.kind as string) === 'shark'
                   ? 96
                   : 92
-            : snap.kind === 'auditor' || snap.kind === 'veteran' || snap.kind === 'lawyer'
-              ? 54
-              : 46;
+            : (snap.kind as string) === 'tanker'
+              ? 78
+              : (snap.kind as string) === 'stealth'
+                ? 48
+                : snap.kind === 'auditor' || snap.kind === 'veteran' || snap.kind === 'lawyer'
+                  ? 54
+                  : 46;
           this.dyingUnits.push({
             x: snap.x,
             y: snap.y,
@@ -2612,6 +2661,9 @@ export class GameRenderer {
 
     // Sleek Kingdom Rush-style Wave Intro Banner Ribbon
     this.drawWaveBanner(engine);
+
+    // Live Hype Combo Streak Pill (upper-right safe area below HUD controls)
+    this.drawComboStreakBadge(engine);
 
     // Victory celebratory fireworks & Defeat ruined-fortress embers/smoke behind Result modals
     this.drawStageEndFx(engine);
@@ -14267,6 +14319,10 @@ export class GameRenderer {
     const isFlying = isEnemyFlying(e);
     const isOrbital = (e.kind as string) === 'orbital';
     const isAlgo = (e.kind as string) === 'algo';
+    const isStealth = isEnemyStealth(e);
+    const isTanker = isEnemyTanker(e);
+    const isCamouflaged = isEnemyCamouflaged(e);
+    const eliteAffix = getEnemyEliteAffix(e);
     const burnTimer = getEnemyBurnTimer(e);
     const markedTimer = getEnemyMarkedTimer(e);
     const glitchedTimer = getEnemyGlitchedTimer(e);
@@ -14289,15 +14345,16 @@ export class GameRenderer {
     // Stage 3/4/7/8: Subtle rim light behind every chibi enemy so outlines pop crisply on dark roads
     const curRoadTheme = getRoadTheme(engine.getStage());
     if (
-      curRoadTheme === 'furnace' ||
-      curRoadTheme === 'studio' ||
-      curRoadTheme === 'moon' ||
-      curRoadTheme === 'meta'
+      !isCamouflaged &&
+      (curRoadTheme === 'furnace' ||
+        curRoadTheme === 'studio' ||
+        curRoadTheme === 'moon' ||
+        curRoadTheme === 'meta')
     ) {
       this.drawFurnaceUnitRim(
-        e.radius * (e.isBoss ? 1.15 : 1.05),
-        e.radius * (e.isBoss ? 1.35 : 1.18),
-        (e.isBoss ? -34 : -18) + flyLift,
+        e.radius * (e.isBoss ? 1.15 : isTanker ? 1.25 : 1.05),
+        e.radius * (e.isBoss ? 1.35 : isTanker ? 1.22 : 1.18),
+        (e.isBoss ? -34 : isTanker ? -26 : -18) + flyLift,
         curRoadTheme === 'studio' ? 'gold' : 'blue'
       );
     }
@@ -14317,11 +14374,189 @@ export class GameRenderer {
       ctx.ellipse(0, 6, e.radius * 1.12, e.radius * 0.5, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+    } else if (isTanker) {
+      // Heavy Scandal Billboard Truck undercarriage shadow + glowing red-amber billboard glare beneath its wheels!
+      const glarePulse = 0.82 + 0.18 * Math.sin(t * 9.5 + e.id * 1.7);
+      const tankerGlare = this.getGlowSprite('tanker-billboard-glare', 96, [
+        [0, 'rgba(251, 146, 60, 0.46)'],
+        [0.45, 'rgba(239, 68, 68, 0.30)'],
+        [0.78, 'rgba(245, 158, 11, 0.14)'],
+        [1, 'rgba(15, 23, 42, 0)'],
+      ]);
+      if (tankerGlare) {
+        ctx.save();
+        ctx.globalAlpha = glarePulse;
+        ctx.drawImage(
+          tankerGlare,
+          -e.radius * 1.85,
+          5 - e.radius * 0.86,
+          e.radius * 3.7,
+          e.radius * 1.72
+        );
+        ctx.restore();
+      }
+
+      // Dark wheel shadow footprint
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.52)';
+      ctx.beginPath();
+      ctx.ellipse(0, 5, e.radius * 1.32, e.radius * 0.54, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing red-amber billboard LED underglow reflection beneath wheels
+      ctx.fillStyle = `rgba(239, 68, 68, ${0.22 * glarePulse})`;
+      ctx.strokeStyle = `rgba(251, 191, 36, ${0.68 * glarePulse})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 5, e.radius * 1.36, e.radius * 0.58, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     } else {
-      ctx.fillStyle = e.isBoss ? 'rgba(15, 23, 42, 0.5)' : 'rgba(15, 23, 42, 0.35)';
+      ctx.fillStyle = isCamouflaged
+        ? 'rgba(15, 23, 42, 0.16)'
+        : e.isBoss
+          ? 'rgba(15, 23, 42, 0.5)'
+          : 'rgba(15, 23, 42, 0.35)';
       ctx.beginPath();
       ctx.ellipse(0, 4, e.radius * 0.98, e.radius * 0.49, 0, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Elite Enemy Affix vivid glowing ground aura ring (swift: electric cyan, armored: metallic gold-silver, vampiric: crimson-violet)
+    if (eliteAffix) {
+      const ePulse = 0.84 + 0.16 * Math.sin(t * 7.2 + e.id * 1.3);
+      const auraRx = e.radius * (isTanker ? 1.48 : 1.32);
+      const auraRy = e.radius * (isTanker ? 0.66 : 0.65);
+
+      if (eliteAffix === 'swift') {
+        const swiftGlow = this.getGlowSprite('elite-aura-swift', 96, [
+          [0, 'rgba(34, 211, 238, 0.42)'],
+          [0.5, 'rgba(6, 182, 212, 0.22)'],
+          [1, 'rgba(8, 51, 68, 0)'],
+        ]);
+        if (swiftGlow) {
+          ctx.save();
+          ctx.globalAlpha = ePulse;
+          ctx.drawImage(swiftGlow, -auraRx * 1.35, 4 - auraRy * 1.45, auraRx * 2.7, auraRy * 2.9);
+          ctx.restore();
+        }
+        ctx.fillStyle = `rgba(6, 182, 212, ${0.22 * ePulse})`;
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, auraRx, auraRy, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(165, 243, 252, 0.92)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([7, 5]);
+        ctx.lineDashOffset = -t * 42;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, auraRx * 0.84, auraRy * 0.84, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        for (let i = 0; i < 3; i++) {
+          const a = t * 3.1 + (i * Math.PI * 2) / 3;
+          this.drawFourPointStar(Math.cos(a) * auraRx, 4 + Math.sin(a) * auraRy, 3.6, '#67e8f9');
+        }
+      } else if (eliteAffix === 'armored') {
+        const armorGlow = this.getGlowSprite('elite-aura-armored', 96, [
+          [0, 'rgba(254, 240, 138, 0.40)'],
+          [0.52, 'rgba(203, 213, 225, 0.24)'],
+          [1, 'rgba(30, 41, 59, 0)'],
+        ]);
+        if (armorGlow) {
+          ctx.save();
+          ctx.globalAlpha = ePulse;
+          ctx.drawImage(armorGlow, -auraRx * 1.35, 4 - auraRy * 1.45, auraRx * 2.7, auraRy * 2.9);
+          ctx.restore();
+        }
+        ctx.fillStyle = `rgba(148, 163, 184, ${0.24 * ePulse})`;
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, auraRx, auraRy, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, auraRx * 0.84, auraRy * 0.84, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        for (let i = 0; i < 4; i++) {
+          const a = t * 1.05 + (i * Math.PI) / 2;
+          const rx = Math.cos(a) * auraRx;
+          const ry = 4 + Math.sin(a) * auraRy;
+          ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#f1f5f9';
+          ctx.strokeStyle = '#475569';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(rx, ry, 2.7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else {
+        // vampiric: vivid crimson-violet aura + rising siphon droplets
+        const vampGlow = this.getGlowSprite('elite-aura-vampiric', 96, [
+          [0, 'rgba(244, 63, 94, 0.42)'],
+          [0.52, 'rgba(168, 85, 247, 0.24)'],
+          [1, 'rgba(59, 7, 100, 0)'],
+        ]);
+        if (vampGlow) {
+          ctx.save();
+          ctx.globalAlpha = ePulse;
+          ctx.drawImage(vampGlow, -auraRx * 1.35, 4 - auraRy * 1.45, auraRx * 2.7, auraRy * 2.9);
+          ctx.restore();
+        }
+        ctx.fillStyle = `rgba(136, 19, 55, ${0.28 * ePulse})`;
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, auraRx, auraRy, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.9)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 5]);
+        ctx.lineDashOffset = t * 24;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, auraRx * 0.84, auraRy * 0.84, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        for (let i = 0; i < 3; i++) {
+          const pf = (t * 1.35 + i * 0.33 + e.id * 0.19) % 1;
+          const vx = Math.cos(i * 2.1 + t * 1.8 + e.id) * auraRx * 0.82;
+          const vy = 2 - pf * 24;
+          ctx.fillStyle = i % 2 === 0 ? `rgba(251, 113, 133, ${1 - pf})` : `rgba(216, 180, 254, ${1 - pf})`;
+          ctx.beginPath();
+          ctx.arc(vx, vy, 2.3 * (1 - pf * 0.35), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Undercover Mole Camouflage: subtle pulsing cyan stealth dashed silhouette ring at feet
+    if (isCamouflaged) {
+      const stealthPulse = 0.65 + 0.35 * Math.sin(t * 5.6 + e.id * 1.7);
+      ctx.save();
+      ctx.fillStyle = `rgba(6, 182, 212, ${0.14 * stealthPulse})`;
+      ctx.strokeStyle = `rgba(34, 211, 238, ${0.84 * stealthPulse})`;
+      ctx.lineWidth = 1.9;
+      ctx.setLineDash([6, 5]);
+      ctx.lineDashOffset = -t * 18;
+      ctx.beginPath();
+      ctx.ellipse(0, 4, e.radius * 1.24, e.radius * 0.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     // Distinct Boss ground auras (Blogger, Sniffer, GDPR, Streamer, Judge)
@@ -14927,7 +15162,7 @@ export class GameRenderer {
     const attackCd = e.engagedByHero ? 1.0 : 1.05;
     const lunge = this.computeMeleeLunge(getLungeTimer(e), isMelee && e.stunTimer <= 0, e.attackTimer, attackCd);
     const unitFacing = isMelee ? meleeDir : (e.facing ?? 1);
-    if (isMoving && !engine.paused && !isFlying && !isOrbital && !isAlgo) {
+    if (isMoving && !engine.paused && !isFlying && !isOrbital && !isAlgo && !isCamouflaged) {
       this.emitFootDust(
         `e-${e.id}`,
         e.x,
@@ -14935,7 +15170,7 @@ export class GameRenderer {
         e.walkPhase,
         unitFacing,
         getRoadTheme(engine.getStage()),
-        e.isBoss
+        e.isBoss || isTanker
       );
     }
     const walkKey = `enemy-${e.kind}-walk` as AssetKey;
@@ -14945,38 +15180,59 @@ export class GameRenderer {
     const baseForwardLean = isFlying
       ? unitFacing * 0.075 + Math.sin(t * 6.5 + e.id) * 0.035
       : isMoving
-        ? unitFacing * (e.kind === 'fork' || e.kind === 'troll' ? 0.07 : e.isBoss ? 0.025 : 0.04)
+        ? unitFacing *
+          (isTanker
+            ? 0.014
+            : isStealth
+              ? 0.055
+              : e.kind === 'fork' || e.kind === 'troll'
+                ? 0.07
+                : e.isBoss
+                  ? 0.025
+                  : 0.04)
         : 0;
-    const walkLean = baseForwardLean + (isMoving && !isFlying ? Math.sin(e.walkPhase) * (e.isBoss ? 0.025 : 0.035) : 0);
+    const walkLean =
+      baseForwardLean +
+      (isMoving && !isFlying ? Math.sin(e.walkPhase) * (isTanker ? 0.014 : e.isBoss ? 0.025 : 0.035) : 0);
+    const truckRumble = isTanker && !engine.paused ? Math.sin(t * 24 + e.id) * 0.75 : 0;
     const hop = isFlying || isOrbital || isAlgo
       ? 0
-      : isMoving
-        ? stridePulse *
-          (walkFrame
-            ? e.isBoss
-              ? 2.2
-              : e.kind === 'fork' || e.kind === 'troll'
-                ? 4.0
-                : 2.8
-            : e.isBoss
-              ? 3
-              : 5)
-        : 0;
+      : isTanker
+        ? (isMoving ? stridePulse * 1.15 : 0) + truckRumble
+        : isMoving
+          ? stridePulse *
+            (walkFrame
+              ? e.isBoss
+                ? 2.2
+                : e.kind === 'fork' || e.kind === 'troll'
+                  ? 4.0
+                  : 2.8
+              : e.isBoss
+                ? 3
+                : 5)
+          : 0;
     const hitSquash = e.hitFlash > 0.3 ? 1 + (e.hitFlash - 0.3) * 0.14 : 1;
     const runSquashX = isFlying
       ? 1 + Math.sin(t * 14 + e.id) * 0.02
-      : isMoving
-        ? (e.isBoss ? 1.035 : 1.03) - stridePulse * 0.055
-        : 1 - idleBreath * 0.5;
+      : isTanker
+        ? 1 + (isMoving ? Math.sin(e.walkPhase * 2) * 0.015 : 0)
+        : isMoving
+          ? (e.isBoss ? 1.035 : 1.03) - stridePulse * 0.055
+          : 1 - idleBreath * 0.5;
     const runSquashY = isFlying
       ? 1 - Math.sin(t * 14 + e.id) * 0.02
-      : isMoving
-        ? (e.isBoss ? 0.965 : 0.97) + stridePulse * 0.06
-        : 1 + idleBreath;
+      : isTanker
+        ? 1 - (isMoving ? Math.sin(e.walkPhase * 2) * 0.015 : 0)
+        : isMoving
+          ? (e.isBoss ? 0.965 : 0.97) + stridePulse * 0.06
+          : 1 + idleBreath;
 
     ctx.save();
-    ctx.translate(meleeDir * lunge * (e.isBoss ? 12 : 8.5), flyLift - hop - lunge * 2);
-    ctx.rotate(walkLean + meleeDir * lunge * (e.isBoss ? 0.1 : 0.15));
+    if (isCamouflaged) {
+      ctx.globalAlpha *= 0.42;
+    }
+    ctx.translate(meleeDir * lunge * (e.isBoss ? 12 : isTanker ? 10 : 8.5), flyLift - hop - lunge * 2);
+    ctx.rotate(walkLean + meleeDir * lunge * (e.isBoss ? 0.1 : isTanker ? 0.07 : 0.15));
     ctx.scale(
       runSquashX * hitSquash * (1 + lunge * 0.06),
       runSquashY * (1 / hitSquash) * (1 - lunge * 0.03)
@@ -14991,11 +15247,15 @@ export class GameRenderer {
           : e.kind === 'judge' || (e.kind as string) === 'shark'
             ? 96
             : 92
-      : isFlying
-        ? 50
-        : e.kind === 'auditor' || e.kind === 'veteran' || e.kind === 'lawyer'
-          ? 54
-          : 46;
+      : isTanker
+        ? 78
+        : isFlying
+          ? 50
+          : isStealth
+            ? 48
+            : e.kind === 'auditor' || e.kind === 'veteran' || e.kind === 'lawyer'
+              ? 54
+              : 46;
     if (walkFrame) {
       const refHt = img && img.width > 0 ? (img.height / img.width) * spriteW : spriteW * 1.15;
       const cellDraw = Math.round(refHt * (256 / 212));
@@ -15171,6 +15431,80 @@ export class GameRenderer {
         ctx.beginPath();
         ctx.ellipse(0, -68, 22, 6, 0, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (isStealth) {
+        // Stylized Undercover Mole spy trenchcoat + fedora fallback silhouette
+        ctx.fillStyle = flash ? '#ffffff' : '#1e293b';
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-12, 2);
+        ctx.lineTo(-9, -24);
+        ctx.lineTo(9, -24);
+        ctx.lineTo(12, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Upturned trenchcoat collar & glowing cyan spy sunglasses
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(0, -29, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-5, -31, 11, 3.5);
+        // Classic wide-brim detective fedora hat
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.ellipse(0, -35, 14, 3.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.roundRect(-8, -44, 16, 10, 4);
+        ctx.fill();
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillRect(-8, -37.5, 16, 2.5);
+      } else if (isTanker) {
+        // Imposing Scandal Billboard Truck fallback silhouette (armored cab + blazing LED scandal billboard + heavy wheels!)
+        ctx.fillStyle = flash ? '#ffffff' : '#1e293b';
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(-34, -48, 46, 36, 5);
+        ctx.fill();
+        ctx.stroke();
+        // Glowing red-amber scandal LED billboard screen on truck side
+        const ledGrad = ctx.createLinearGradient(-30, -44, 8, -16);
+        ledGrad.addColorStop(0, '#ef4444');
+        ledGrad.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = flash ? '#ffffff' : ledGrad;
+        ctx.fillRect(-30, -44, 38, 28);
+        // Bold golden "!" alert bar on billboard
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(-13, -40, 4.5, 12);
+        ctx.beginPath();
+        ctx.arc(-10.75, -23, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        // Front armored truck cab + glowing headlight
+        ctx.fillStyle = flash ? '#ffffff' : '#334155';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.roundRect(10, -34, 22, 24, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(18, -30, 11, 8);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(29, -18, 4, 5);
+        // Heavy treaded rubber wheels
+        for (const wx of [-22, -4, 20]) {
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(wx, -6, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
       } else {
         const bossFallback =
           e.kind === 'blogger' ? '#ea580c' : e.kind === 'sniffer' ? '#0891b2' : '#b91c1c';
@@ -15182,7 +15516,28 @@ export class GameRenderer {
     }
     ctx.restore();
 
-    // Signature enemy accents: Troll cyan phone-screen glow & Lawyer warm golden briefcase glint
+    // Signature enemy accents: Troll cyan phone-screen glow, Lawyer warm golden briefcase glint, & Stealth camo shimmer
+    if (isCamouflaged) {
+      const shimmerPulse = 0.52 + 0.48 * Math.sin(t * 7.4 + e.id * 2.3);
+      ctx.save();
+      ctx.globalAlpha = 0.68 * shimmerPulse;
+      // Subtle floating cyan stealth silhouette contour arcs around translucent body
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 5]);
+      ctx.lineDashOffset = -t * 22;
+      ctx.beginPath();
+      ctx.ellipse(0, -20 - hop, e.radius * 0.92, e.radius * 1.25, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      this.drawFourPointStar(
+        Math.cos(t * 2.4 + e.id) * 14,
+        -26 + Math.sin(t * 3.1 + e.id) * 8,
+        3.6 * shimmerPulse,
+        '#a5f3fc'
+      );
+      ctx.restore();
+    }
     if (e.kind === 'troll') {
       const phoneGlow = this.getGlowSprite('troll-phone-cyan', 48, [
         [0, 'rgba(207, 250, 254, 0.72)'],
@@ -15570,7 +15925,7 @@ export class GameRenderer {
       this.drawMeleeSlashArc(meleeDir, e.isBoss ? 26 : 16, (e.isBoss ? -34 : -18) + flyLift, lunge, e.isBoss ? '#fde047' : '#fb923c');
     }
 
-    // Clean HP bar + crisp vector Air / Armor / MR / Rage / LIVE / Spotlight / Marked status readability
+    // Clean HP bar + crisp vector Air / Armor / MR / Elite / Camo / Rage / LIVE / Spotlight / Marked status readability
     const barY =
       (e.isBoss
         ? isAlgo
@@ -15580,8 +15935,10 @@ export class GameRenderer {
             : e.kind === 'judge' || (e.kind as string) === 'shark'
               ? -102
               : -98
-        : -58) + flyLift;
-    const barW = e.isBoss ? 74 : 36;
+        : isTanker
+          ? -76
+          : -58) + flyLift;
+    const barW = e.isBoss ? 74 : isTanker ? 54 : eliteAffix ? 44 : 36;
     const hpColor = e.isBoss
       ? e.kind === 'blogger'
         ? '#f97316'
@@ -15602,8 +15959,82 @@ export class GameRenderer {
         ? '#f97316'
         : isFlying
           ? '#38bdf8'
-          : '#ef4444';
+          : isTanker
+            ? '#f59e0b'
+            : eliteAffix === 'swift'
+              ? '#22d3ee'
+              : eliteAffix === 'vampiric'
+                ? '#e11d48'
+                : '#ef4444';
+    ctx.save();
+    if (isCamouflaged) {
+      ctx.globalAlpha = 0.68;
+    }
     this.drawHealthBar(0, barY, barW, Math.max(0, e.hp / e.maxHp), hpColor);
+    if (eliteAffix) {
+      // Subtle gleaming metallic gold/affix trim around elite HP bar
+      ctx.strokeStyle =
+        eliteAffix === 'swift' ? '#67e8f9' : eliteAffix === 'armored' ? '#fef08a' : '#f472b6';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.roundRect(-barW / 2 - 1, barY - 1, barW + 2, 7.5, 3);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Crisp tiny Elite Crown & Affix Pip perched cleanly right above HP bar so players spot elites instantly!
+    let topBadgeStackY = barY;
+    if (eliteAffix) {
+      const ey = barY - 10;
+      const affixColor =
+        eliteAffix === 'swift' ? '#22d3ee' : eliteAffix === 'armored' ? '#fde047' : '#fb7185';
+      const affixBg =
+        eliteAffix === 'swift' ? '#083344' : eliteAffix === 'armored' ? '#334155' : '#4c0519';
+      const affixIcon: IconName =
+        eliteAffix === 'swift' ? 'wind' : eliteAffix === 'armored' ? 'shield' : 'droplet';
+      ctx.save();
+      // Compact sleek obsidian pill housing [Elite Crown + Affix Pip]
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+      ctx.strokeStyle = affixColor;
+      ctx.lineWidth = 1.35;
+      ctx.beginPath();
+      ctx.roundRect(-16.5, ey - 6.5, 33, 13, 6.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Golden Elite Crown icon
+      drawCanvasIcon(ctx, 'crown', -7.2, ey, 10.5, '#fde047', 2.2, 'rgba(234, 179, 8, 0.45)');
+
+      // Glowing Affix Pip circle + vector emblem
+      ctx.fillStyle = affixBg;
+      ctx.strokeStyle = affixColor;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(7.8, ey, 5.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      drawCanvasIcon(ctx, affixIcon, 7.8, ey, 7.2, affixColor, 2.3);
+      ctx.restore();
+      topBadgeStackY = ey - 6;
+    }
+
+    // Undercover Mole Camouflaged tiny eye-off shimmer badge above HP bar!
+    if (isCamouflaged) {
+      const eyePulse = 0.62 + 0.38 * Math.sin(t * 7.2 + e.id);
+      const cy = topBadgeStackY - 9;
+      ctx.save();
+      ctx.globalAlpha = 0.72 + 0.24 * eyePulse;
+      ctx.fillStyle = 'rgba(8, 51, 68, 0.84)';
+      ctx.strokeStyle = `rgba(34, 211, 238, ${0.95 * eyePulse})`;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.roundRect(-10.5, cy - 6.5, 21, 13, 6.5);
+      ctx.fill();
+      ctx.stroke();
+      drawCanvasIcon(ctx, 'eyeOff', 0, cy, 9.5, '#67e8f9', 2.2);
+      ctx.restore();
+      topBadgeStackY = cy - 6;
+    }
 
     // Hype Beacon Marked target reticle crest perched cleanly above/beside HP bar!
     if (markedTimer > 0) {
@@ -15798,6 +16229,7 @@ export class GameRenderer {
     if (e.enraged) {
       const rageLabel = translate(engine.lang, 'canvas.rage');
       const rageFont = '900 8.5px system-ui, -apple-system, sans-serif';
+      const rageY = topBadgeStackY - 14;
       ctx.save();
       ctx.font = rageFont;
       const rageW = Math.max(28, Math.min(92, Math.ceil(ctx.measureText(rageLabel).width) + 10));
@@ -15805,19 +16237,20 @@ export class GameRenderer {
       ctx.strokeStyle = '#fef08a';
       ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.roundRect(-rageW / 2, barY - 14, rageW, 12, 4);
+      ctx.roundRect(-rageW / 2, rageY, rageW, 12, 4);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(rageLabel, 0, barY - 8, rageW - 6);
+      ctx.fillText(rageLabel, 0, rageY + 6, rageW - 6);
       ctx.restore();
+      topBadgeStackY = rageY;
     }
 
     // Orbiting dizzy golden stars when stunned!
     if (e.stunTimer > 0) {
-      const syBase = barY - (e.enraged ? 20 : 10);
+      const syBase = topBadgeStackY - 10;
       for (let i = 0; i < 3; i++) {
         const a = t * 6.2 + (i * Math.PI * 2) / 3;
         const sx = Math.cos(a) * 14;
@@ -15829,7 +16262,7 @@ export class GameRenderer {
     // Orbiting golden '?' confusion stars above PR-confused paused enemies!
     if (confusedTimer > 0) {
       const confFade = Math.min(1, confusedTimer * 2.4);
-      const cyBase = barY - (e.enraged || e.stunTimer > 0 ? 24 : 13);
+      const cyBase = topBadgeStackY - (e.stunTimer > 0 ? 22 : 13);
       ctx.save();
       ctx.globalAlpha = confFade;
       ctx.font = '900 12px system-ui, -apple-system, sans-serif';
@@ -15855,7 +16288,7 @@ export class GameRenderer {
     }
 
     if (isSelected) {
-      const caretY = barY - (e.enraged || e.stunTimer > 0 || confusedTimer > 0 ? 24 : 8);
+      const caretY = topBadgeStackY - (e.stunTimer > 0 || confusedTimer > 0 ? 24 : 8);
       this.drawSelectionCaret(caretY, t, false);
     }
 
@@ -18306,6 +18739,277 @@ export class GameRenderer {
           }
         }
         ctx.restore();
+      } else if ((fx.kind as string) === 'moleReveal') {
+        // Undercover Mole Exposed: crisp dramatic golden-red "!" exclamation pop + expanding radar detection ping ring!
+        const fade = Math.max(0, 1 - prog);
+        const easeOut = 1 - Math.pow(1 - prog, 3);
+        const maxR = fx.radius ?? 58;
+        const pingR = 12 + easeOut * maxR;
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        // Expanding cyan-gold radar detection ping ring on the ground
+        ctx.strokeStyle = `rgba(34, 211, 238, ${0.92 * fade})`;
+        ctx.fillStyle = `rgba(6, 182, 212, ${0.14 * fade})`;
+        ctx.lineWidth = 3.0 * fade + 0.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, pingR, pingR * 0.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Secondary crisp golden-red alert echo ring + cardinal radar detection ticks
+        if (prog > 0.1) {
+          const echoU = Math.min(1, (prog - 0.1) / 0.9);
+          const echoR = 10 + (1 - Math.pow(1 - echoU, 2.4)) * (maxR * 0.88);
+          const echoFade = Math.max(0, 1 - echoU);
+          ctx.strokeStyle = `rgba(250, 204, 21, ${0.88 * echoFade})`;
+          ctx.lineWidth = 2.1 * echoFade + 0.6;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.ellipse(0, 4, echoR, echoR * 0.5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.9 * fade})`;
+        ctx.lineWidth = 2.0;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2 + prog * 0.55;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * (pingR - 6), 4 + Math.sin(a) * (pingR * 0.5 - 3));
+          ctx.lineTo(Math.cos(a) * (pingR + 5), 4 + Math.sin(a) * (pingR * 0.5 + 2.5));
+          ctx.stroke();
+        }
+
+        // Dramatic elastic-popping golden-red "!" spy alert exclamation emblem overhead!
+        const popScale =
+          prog < 0.22
+            ? 0.35 + (prog / 0.22) * 1.05
+            : prog < 0.36
+              ? 1.4 - ((prog - 0.22) / 0.14) * 0.34
+              : 1.06 - (prog - 0.36) * 0.14;
+        const popAlpha = Math.min(1, fade * 1.45);
+        const popY = -44 - easeOut * 16;
+
+        ctx.save();
+        ctx.translate(0, popY);
+        ctx.scale(popScale, popScale);
+        ctx.globalAlpha = popAlpha;
+
+        // Crisp 8-ray comic alert burst spikes behind "!"
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.86 * popAlpha})`;
+        ctx.lineWidth = 2.1;
+        for (let r = 0; r < 8; r++) {
+          const ang = (r / 8) * Math.PI * 2;
+          const rIn = 11 + easeOut * 5;
+          const rOut = 18 + easeOut * 10;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * rIn, Math.sin(ang) * rIn);
+          ctx.lineTo(Math.cos(ang) * rOut, Math.sin(ang) * rOut);
+          ctx.stroke();
+        }
+
+        // Crisp tapered vector golden-red "!" exclamation mark
+        const bangGrad = ctx.createLinearGradient(0, -18, 0, 14);
+        bangGrad.addColorStop(0, '#fef08a');
+        bangGrad.addColorStop(0.45, '#f97316');
+        bangGrad.addColorStop(1, '#dc2626');
+        ctx.fillStyle = bangGrad;
+        ctx.strokeStyle = '#450a0a';
+        ctx.lineWidth = 3.2;
+        ctx.lineJoin = 'round';
+
+        // Exclamation stem
+        ctx.beginPath();
+        ctx.moveTo(-4.8, -17);
+        ctx.lineTo(4.8, -17);
+        ctx.lineTo(2.8, 3.2);
+        ctx.lineTo(-2.8, 3.2);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.fill();
+
+        // Exclamation dot
+        ctx.beginPath();
+        ctx.arc(0, 10.5, 4.1, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fill();
+
+        // Specular white-gold glint on top edge
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(-2.4, -14.5, 2.2, 6.5);
+        ctx.restore();
+        ctx.restore();
+      } else if ((fx.kind as string) === 'truckBurst') {
+        // Scandal Billboard Truck Explosion: fiery orange-gold chassis blast + flying metallic debris shards & mini "!" sparks!
+        const fade = Math.max(0, 1 - prog);
+        const easeOut = 1 - Math.pow(1 - prog, 2.6);
+        const blastR = fx.radius ?? 68;
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y - 16);
+
+        // Initial intense white-gold thermal core flash
+        if (prog < 0.42) {
+          const flashFade = 1 - prog / 0.42;
+          const coreR = (18 + easeOut * blastR * 0.62) * (0.65 + 0.35 * flashFade);
+          const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, coreR);
+          coreGrad.addColorStop(0, `rgba(255, 255, 255, ${0.95 * flashFade})`);
+          coreGrad.addColorStop(0.38, `rgba(254, 240, 138, ${0.84 * flashFade})`);
+          coreGrad.addColorStop(0.75, `rgba(249, 115, 22, ${0.52 * flashFade})`);
+          coreGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+          ctx.fillStyle = coreGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Expanding fiery orange-gold chassis shockwave rings
+        const ringR = 14 + easeOut * blastR;
+        ctx.strokeStyle = `rgba(251, 146, 60, ${0.95 * fade})`;
+        ctx.lineWidth = 4.2 * fade + 1.0;
+        ctx.beginPath();
+        ctx.ellipse(0, 14, ringR, ringR * 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.9 * fade})`;
+        ctx.lineWidth = 2.2 * fade + 0.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, ringR * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Billowing fiery smoke & amber blast clouds
+        for (let c = 0; c < 5; c++) {
+          const ang = (c / 5) * Math.PI * 2 + 0.35;
+          const cd = 10 + easeOut * (blastR * 0.48 + (c % 2) * 10);
+          const cx = Math.cos(ang) * cd;
+          const cy = Math.sin(ang) * cd * 0.65 - prog * 18;
+          const cr = (13 - prog * 4) * (0.8 + (c % 2) * 0.25);
+          ctx.fillStyle =
+            c % 2 === 0
+              ? `rgba(249, 115, 22, ${0.46 * fade})`
+              : `rgba(71, 85, 105, ${0.44 * fade})`;
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(2, cr), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 8 flying spinning metallic chassis & billboard debris shards on ballistic arcs
+        for (let i = 0; i < 8; i++) {
+          const seed = fx.x * 0.13 + fx.y * 0.07 + i * 19.7;
+          const vx = (hash01(seed + 1.1) - 0.5) * 168;
+          const vy = -65 - hash01(seed + 2.7) * 95;
+          const dx = vx * prog;
+          const dy = vy * prog + 130 * prog * prog;
+          const rot = prog * (i % 2 === 0 ? 1 : -1) * (5 + (i % 3) * 2.5);
+          const sw = 8 + (i % 3) * 3.5;
+          const sh = 4.5 + (i % 2) * 2.2;
+
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, fade * 1.25);
+          ctx.translate(dx, dy);
+          ctx.rotate(rot);
+          ctx.fillStyle =
+            i % 3 === 0 ? '#ef4444' : i % 3 === 1 ? '#94a3b8' : '#f59e0b';
+          ctx.strokeStyle = i % 3 === 1 ? '#fef08a' : '#0f172a';
+          ctx.lineWidth = 1.3;
+          ctx.fillRect(-sw / 2, -sh / 2, sw, sh);
+          ctx.strokeRect(-sw / 2, -sh / 2, sw, sh);
+          ctx.restore();
+        }
+
+        // Radiating golden sparks + 2 mini comic "!" pop sparks heralding the 3 runners spilling out
+        for (let s = 0; s < 6; s++) {
+          const sa = (s / 6) * Math.PI * 2 + prog * 0.7;
+          const sd = 18 + easeOut * (blastR * 0.85);
+          this.drawFourPointStar(
+            Math.cos(sa) * sd,
+            Math.sin(sa) * sd * 0.75 - prog * 14,
+            5.2 * fade + 1.2,
+            s % 2 === 0 ? `rgba(254, 240, 138, ${fade})` : `rgba(255, 255, 255, ${fade})`
+          );
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, fade * 1.3);
+        ctx.font = '900 13px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const side of [-1, 1]) {
+          const bx = side * (16 + easeOut * 28);
+          const by = -20 - easeOut * 26;
+          ctx.strokeStyle = '#7f1d1d';
+          ctx.lineWidth = 2.6;
+          ctx.strokeText('!', bx, by);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillText('!', bx, by);
+        }
+        ctx.restore();
+        ctx.restore();
+      } else if ((fx.kind as string) === 'comboMilestone') {
+        // Hype Combo Milestone Jackpot (10x / 25x / 50x): rising golden-magenta starburst sparkle ring!
+        const fade = Math.max(0, 1 - prog);
+        const easeOut = 1 - Math.pow(1 - prog, 2.5);
+        const targetR = fx.radius ?? 62;
+        const riseY = -prog * 44;
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y - 10);
+
+        // Rotating 12-ray luminous golden starburst behind epicenter
+        ctx.save();
+        ctx.translate(0, riseY * 0.55);
+        ctx.rotate(prog * 1.35);
+        ctx.globalAlpha = Math.sin(prog * Math.PI) * 0.65;
+        for (let r = 0; r < 12; r++) {
+          const ang = (r / 12) * Math.PI * 2;
+          const len = (r % 2 === 0 ? 1.0 : 0.68) * (24 + easeOut * targetR * 0.82);
+          ctx.strokeStyle = r % 2 === 0 ? '#fde047' : '#f0abfc';
+          ctx.lineWidth = r % 2 === 0 ? 2.6 : 1.7;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * 8, Math.sin(ang) * 8);
+          ctx.lineTo(Math.cos(ang) * len, Math.sin(ang) * len);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Primary rising expanding golden jackpot ring
+        const r1 = 16 + easeOut * targetR;
+        ctx.strokeStyle = `rgba(250, 204, 21, ${0.95 * fade})`;
+        ctx.lineWidth = 3.6 * fade + 0.9;
+        ctx.beginPath();
+        ctx.ellipse(0, riseY, r1, r1 * 0.48, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Secondary faster-rising magenta-cyan iridescent sparkle halo
+        const r2 = 12 + easeOut * (targetR * 0.82);
+        ctx.save();
+        ctx.strokeStyle = `rgba(240, 171, 252, ${0.92 * fade})`;
+        ctx.lineWidth = 2.4 * fade + 0.7;
+        ctx.setLineDash([9, 6]);
+        ctx.lineDashOffset = -prog * 42;
+        ctx.beginPath();
+        ctx.ellipse(0, riseY * 1.45 - 8, r2, r2 * 0.44, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 12 spiraling rising starburst sparkles & jackpot confetti stars
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2 + prog * 2.1;
+          const rad = 14 + easeOut * (targetR * (0.72 + (i % 3) * 0.16));
+          const sx = Math.cos(a) * rad;
+          const sy = riseY * (0.9 + (i % 3) * 0.32) + Math.sin(a) * (rad * 0.45) - 6;
+          if (i % 3 === 0) {
+            this.drawFivePointStar(sx, sy, 6.0 * fade + 1.6, '#fef08a', '#92400e');
+          } else if (i % 3 === 1) {
+            this.drawFourPointStar(sx, sy, 6.2 * fade + 1.4, `rgba(240, 171, 252, ${fade})`);
+          } else {
+            this.drawFourPointStar(sx, sy, 5.2 * fade + 1.2, `rgba(103, 232, 249, ${fade})`);
+          }
+        }
+        ctx.restore();
       }
     }
   }
@@ -18672,6 +19376,17 @@ export class GameRenderer {
       });
     }
 
+    // Reserve upper-right Live Hype Combo Streak Pill region when active so bubbles never overlap it
+    const activeCombo = getEngineCombo(engine);
+    if (!engine.gameOver && activeCombo.count >= 3 && activeCombo.timer > 0) {
+      placedBoxes.push({
+        x1: LOGICAL_W - 226,
+        y1: 64,
+        x2: LOGICAL_W - 10,
+        y2: 128,
+      });
+    }
+
     // 1. Always-readable Fake Delete Rug countdown/GB pills (drawn AFTER towers & units!)
     for (const rug of engine.fakeRugs) {
       const frac = Math.min(1, rug.elapsed / rug.duration);
@@ -18827,8 +19542,8 @@ export class GameRenderer {
     }
     for (const e of engine.enemies) {
       if (e.isBoss || !e.bubbleText) continue;
-      const barY = -58 - (isEnemyFlying(e) ? 26 : 0);
-      const bubbleOffset = e.enraged || e.stunTimer > 0 ? 28 : 16;
+      const barY = isEnemyTanker(e) ? -76 : -58 - (isEnemyFlying(e) ? 26 : 0);
+      const bubbleOffset = e.enraged || e.stunTimer > 0 || getEnemyEliteAffix(e) !== null ? 28 : 16;
       this.drawSpeechBubble(e.x, e.y + barY - bubbleOffset, e.bubbleText, '#ffffff', placedBoxes, '#0f172a');
     }
   }
@@ -20209,6 +20924,206 @@ export class GameRenderer {
     if (this.defeatEmbers.length > 180) {
       this.defeatEmbers.shift();
     }
+  }
+
+  private drawComboStreakBadge(engine: GameEngine): void {
+    const { count, timer } = getEngineCombo(engine);
+    if (engine.gameOver || count < 3 || timer <= 0) return;
+
+    const ctx = this.ctx;
+    const t = engine.time > 0 ? engine.time : this.uiAnimTime;
+    const tier: 0 | 1 | 2 = count >= 25 ? 2 : count >= 10 ? 1 : 0;
+    const alpha = Math.min(1, timer / 0.55);
+    if (alpha <= 0.01) return;
+
+    const rawLabel = translate(engine.lang, 'combo.label');
+    const label = rawLabel === 'combo.label' ? (engine.lang.startsWith('zh') ? '连击' : 'COMBO') : rawLabel;
+    const countText = `x${count}`;
+
+    const countFont = '900 20px system-ui, -apple-system, sans-serif';
+    const labelFont = '800 11.5px system-ui, -apple-system, sans-serif';
+    const iconSize = 15;
+
+    ctx.save();
+    ctx.font = countFont;
+    const countW = ctx.measureText(countText).width;
+    ctx.font = labelFont;
+    const labelW = Math.min(86, ctx.measureText(label).width);
+
+    const contentW = iconSize + 6 + countW + 6 + labelW;
+    const pillW = Math.max(122, Math.min(204, Math.ceil(contentW) + 28));
+    const pillH = 44;
+    const baseScale = tier === 2 ? 1.1 : tier === 1 ? 1.05 : 1.0;
+    const popBoost =
+      this.comboPopTimer > 0
+        ? Math.sin(Math.min(1, this.comboPopTimer / 0.22) * Math.PI) * (tier >= 1 ? 0.14 : 0.1)
+        : 0;
+    const scale = baseScale + popBoost;
+
+    // Position cleanly in upper-right safe area below HUD controls (never overlaps top HUD, centered banners, or bottom wave button)
+    const cx = Math.min(LOGICAL_W - 110, LOGICAL_W - 18 - (pillW * baseScale) / 2);
+    const cy = 92;
+
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    const halfW = pillW / 2;
+    const halfH = pillH / 2;
+
+    // Subtle glowing milestone halo behind badge
+    if (tier >= 1) {
+      const glowPulse = 0.78 + 0.22 * Math.sin(t * (tier === 2 ? 9.5 : 6.2));
+      const haloKey = tier === 2 ? 'combo-halo-magenta' : 'combo-halo-gold';
+      const haloSprite = this.getGlowSprite(
+        haloKey,
+        96,
+        tier === 2
+          ? [
+              [0, 'rgba(240, 171, 252, 0.42)'],
+              [0.45, 'rgba(250, 204, 21, 0.24)'],
+              [1, 'rgba(74, 4, 78, 0)'],
+            ]
+          : [
+              [0, 'rgba(254, 240, 138, 0.36)'],
+              [0.5, 'rgba(245, 158, 11, 0.20)'],
+              [1, 'rgba(69, 26, 3, 0)'],
+            ]
+      );
+      if (haloSprite) {
+        ctx.save();
+        ctx.globalAlpha = alpha * glowPulse;
+        ctx.drawImage(haloSprite, -halfW - 22, -halfH - 18, pillW + 44, pillH + 36);
+        ctx.restore();
+      }
+    }
+
+    // Drop shadow
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.56)';
+    ctx.beginPath();
+    ctx.roundRect(-halfW + 1.5, -halfH + 3, pillW, pillH, 13);
+    ctx.fill();
+
+    // Rich dark-glass pill body gradient
+    const bgGrad = ctx.createLinearGradient(0, -halfH, 0, halfH);
+    if (tier === 2) {
+      bgGrad.addColorStop(0, 'rgba(88, 28, 135, 0.94)');
+      bgGrad.addColorStop(0.55, 'rgba(46, 16, 101, 0.94)');
+      bgGrad.addColorStop(1, 'rgba(20, 8, 36, 0.96)');
+    } else if (tier === 1) {
+      bgGrad.addColorStop(0, 'rgba(113, 63, 18, 0.92)');
+      bgGrad.addColorStop(0.55, 'rgba(69, 26, 3, 0.94)');
+      bgGrad.addColorStop(1, 'rgba(24, 15, 10, 0.96)');
+    } else {
+      bgGrad.addColorStop(0, 'rgba(30, 41, 59, 0.90)');
+      bgGrad.addColorStop(1, 'rgba(15, 23, 42, 0.94)');
+    }
+    ctx.fillStyle = bgGrad;
+    ctx.beginPath();
+    ctx.roundRect(-halfW, -halfH, pillW, pillH, 13);
+    ctx.fill();
+
+    // Crisp outer rim stroke
+    const rimGrad = ctx.createLinearGradient(-halfW, -halfH, halfW, halfH);
+    if (tier === 2) {
+      rimGrad.addColorStop(0, '#f5d0fe');
+      rimGrad.addColorStop(0.48, '#fde047');
+      rimGrad.addColorStop(1, '#fb7185');
+    } else if (tier === 1) {
+      rimGrad.addColorStop(0, '#fef9c3');
+      rimGrad.addColorStop(0.5, '#facc15');
+      rimGrad.addColorStop(1, '#f59e0b');
+    } else {
+      rimGrad.addColorStop(0, '#67e8f9');
+      rimGrad.addColorStop(0.6, '#38bdf8');
+      rimGrad.addColorStop(1, '#facc15');
+    }
+    ctx.lineWidth = tier === 2 ? 2.2 : tier === 1 ? 1.9 : 1.5;
+    ctx.strokeStyle = rimGrad;
+    ctx.stroke();
+
+    // Subtle top specular hairline
+    ctx.strokeStyle = tier === 2 ? 'rgba(250, 232, 255, 0.42)' : 'rgba(254, 249, 195, 0.34)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-halfW + 14, -halfH + 1.5);
+    ctx.lineTo(halfW - 14, -halfH + 1.5);
+    ctx.stroke();
+
+    // Row 1: Tier icon + x{count} + localized combo label
+    const rowY = -4.5;
+    let cursorX = -contentW / 2;
+
+    const badgeIcon: IconName = tier === 2 ? 'flame' : tier === 1 ? 'sparkles' : 'zap';
+    const iconColor = tier === 2 ? '#fde047' : tier === 1 ? '#fde047' : '#38bdf8';
+    drawCanvasIcon(ctx, badgeIcon, cursorX + iconSize / 2, rowY, iconSize, iconColor, 2.3);
+    cursorX += iconSize + 6;
+
+    ctx.font = countFont;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    if (tier === 2) {
+      const txtGrad = ctx.createLinearGradient(0, rowY - 10, 0, rowY + 10);
+      txtGrad.addColorStop(0, '#ffffff');
+      txtGrad.addColorStop(0.55, '#fef08a');
+      txtGrad.addColorStop(1, '#f0abfc');
+      ctx.fillStyle = txtGrad;
+    } else if (tier === 1) {
+      ctx.fillStyle = '#fef08a';
+    } else {
+      ctx.fillStyle = '#e0f2fe';
+    }
+    ctx.strokeStyle = 'rgba(2, 6, 23, 0.72)';
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.strokeText(countText, cursorX, rowY + 0.5);
+    ctx.fillText(countText, cursorX, rowY + 0.5);
+    cursorX += countW + 6;
+
+    ctx.font = labelFont;
+    ctx.fillStyle = tier === 2 ? '#f5d0fe' : tier === 1 ? '#fde68a' : '#94a3b8';
+    ctx.fillText(label, cursorX, rowY + 1.5, 86);
+
+    // Row 2: Thin decaying combo timer bar underneath
+    const barW = pillW - 24;
+    const barH = 4;
+    const barX = -barW / 2;
+    const barY = halfH - 9;
+    const timerRatio = Math.max(0, Math.min(1, timer / 4.2));
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 2);
+    ctx.fill();
+
+    if (timerRatio > 0.01) {
+      const fillGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+      if (tier === 2) {
+        fillGrad.addColorStop(0, '#f0abfc');
+        fillGrad.addColorStop(0.55, '#fde047');
+        fillGrad.addColorStop(1, '#fb7185');
+      } else if (tier === 1) {
+        fillGrad.addColorStop(0, '#fef08a');
+        fillGrad.addColorStop(1, '#f59e0b');
+      } else {
+        fillGrad.addColorStop(0, '#38bdf8');
+        fillGrad.addColorStop(1, '#fde047');
+      }
+      ctx.fillStyle = fillGrad;
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, Math.max(3, barW * timerRatio), barH, 2);
+      ctx.fill();
+    }
+
+    // Subtle twinkling milestone corner sparkles for 25x+ blazing magenta-gold fever!
+    if (tier === 2) {
+      const sp1 = 0.45 + 0.55 * Math.abs(Math.sin(t * 7.2));
+      const sp2 = 0.45 + 0.55 * Math.abs(Math.cos(t * 6.4));
+      this.drawFourPointStar(-halfW + 4, -halfH + 4, 4.8 * sp1, '#fef08a');
+      this.drawFourPointStar(halfW - 4, halfH - 5, 4.2 * sp2, '#f0abfc');
+    }
+
+    ctx.restore();
   }
 
   private drawStageEndFx(engine: GameEngine): void {
