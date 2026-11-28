@@ -6347,43 +6347,99 @@ export class GameRenderer {
 
     // 6. Lv.3 Specialization Emblem Plaque positioned cleanly above sprite top (clamped inside viewport)
     if (tw.level === 3) {
-      const badgeMap: Record<string, { icon: IconName; tag: string; bg: string; rim: string }> = {
-        'barracks:a': { icon: 'shieldBan', tag: 'VOUCH', bg: '#7f1d1d', rim: '#f87171' },
-        'barracks:b': { icon: 'bot', tag: '@bot', bg: '#0e7490', rim: '#67e8f9' },
-        'archer:a': { icon: 'flame', tag: '4.0x', bg: '#991b1b', rim: '#fb923c' },
-        'archer:b': { icon: 'scale', tag: 'SNIPE', bg: '#713f12', rim: '#fde047' },
-        'mage:a': { icon: 'star', tag: '30s', bg: '#78350f', rim: '#fde047' },
-        'mage:b': { icon: 'zap', tag: 'ARC', bg: '#4c1d95', rim: '#e879f9' },
-        'artillery:a': { icon: 'bomb', tag: 'YOLO', bg: '#9a3412', rim: '#fb923c' },
-        'artillery:b': { icon: 'wind', tag: 'SHOCK', bg: '#854d0e', rim: '#fef08a' },
+      const badgeMap: Record<string, { icon: IconName; labelKey: string; bg: string; rim: string }> = {
+        'barracks:a': {
+          icon: 'shieldBan',
+          labelKey: 'canvas.badge.barracks.a',
+          bg: '#7f1d1d',
+          rim: '#f87171',
+        },
+        'barracks:b': {
+          icon: 'bot',
+          labelKey: 'canvas.badge.barracks.b',
+          bg: '#0e7490',
+          rim: '#67e8f9',
+        },
+        'archer:a': {
+          icon: 'flame',
+          labelKey: 'canvas.badge.archer.a',
+          bg: '#991b1b',
+          rim: '#fb923c',
+        },
+        'archer:b': {
+          icon: 'scale',
+          labelKey: 'canvas.badge.archer.b',
+          bg: '#713f12',
+          rim: '#fde047',
+        },
+        'mage:a': {
+          icon: 'star',
+          labelKey: 'canvas.badge.mage.a',
+          bg: '#78350f',
+          rim: '#fde047',
+        },
+        'mage:b': {
+          icon: 'zap',
+          labelKey: 'canvas.badge.mage.b',
+          bg: '#4c1d95',
+          rim: '#e879f9',
+        },
+        'artillery:a': {
+          icon: 'bomb',
+          labelKey: 'canvas.badge.artillery.a',
+          bg: '#9a3412',
+          rim: '#fb923c',
+        },
+        'artillery:b': {
+          icon: 'wind',
+          labelKey: 'canvas.badge.artillery.b',
+          bg: '#854d0e',
+          rim: '#fef08a',
+        },
       };
       const meta = badgeMap[`${tw.type}:${tw.branch}`] ?? {
         icon: 'star' as IconName,
-        tag: 'MAX',
+        labelKey: 'ui.max',
         bg: '#581c87',
         rim: '#fde047',
       };
+      const badgeLabel = translate(engine.lang, meta.labelKey);
       const bob = Math.sin(engine.time * 4 + tw.id) * 2;
       const topLocalY = (16 - h) * sizeScale;
+      const badgeH = 18;
       const badgeY = Math.max(-tw.y + 14, topLocalY - 22) + bob;
-      const badgeFont = 'bold 9.5px monospace';
+      const badgeFont = '900 9.5px system-ui, -apple-system, sans-serif';
       const badgeIconSize = 10.5;
       const badgeGap = 3.5;
       ctx.font = badgeFont;
+      const tm = ctx.measureText(badgeLabel);
+      const bboxW =
+        (Number.isFinite(tm.actualBoundingBoxLeft) ? tm.actualBoundingBoxLeft : 0) +
+        (Number.isFinite(tm.actualBoundingBoxRight) ? tm.actualBoundingBoxRight : 0);
+      const textW = Math.max(tm.width, bboxW);
       const badgeW = Math.max(
-        56,
-        Math.ceil(ctx.measureText(meta.tag).width + badgeIconSize + badgeGap) + 12
+        52,
+        Math.min(136, Math.ceil(textW + badgeIconSize + badgeGap) + 16)
       );
+      const badgeCenterX = Math.max(
+        8 + badgeW / 2 - tw.x,
+        Math.min(LOGICAL_W - 8 - badgeW / 2 - tw.x, 0)
+      );
+
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
+      ctx.beginPath();
+      ctx.roundRect(badgeCenterX - badgeW / 2 + 1, badgeY + 1.5, badgeW, badgeH, 6);
+      ctx.fill();
 
       ctx.fillStyle = meta.bg;
       ctx.strokeStyle = meta.rim;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.roundRect(-badgeW / 2, badgeY, badgeW, 17, 6);
+      ctx.roundRect(badgeCenterX - badgeW / 2, badgeY, badgeW, badgeH, 6);
       ctx.fill();
       ctx.stroke();
 
-      this.drawCenteredIconLabel(meta.icon, meta.tag, 0, badgeY + 8.5, {
+      this.drawCenteredIconLabel(meta.icon, badgeLabel, badgeCenterX, badgeY + badgeH / 2, {
         iconSize: badgeIconSize,
         iconColor: meta.rim,
         textColor: '#ffffff',
@@ -6391,6 +6447,7 @@ export class GameRenderer {
         gap: badgeGap,
         strokeWidth: 2.5,
         iconFill: meta.icon === 'star' ? meta.rim : undefined,
+        maxTextWidth: badgeW - badgeIconSize - badgeGap - 12,
       });
     }
 

@@ -18,8 +18,8 @@
   <meta name="twitter:description" content="Survive 3 days after one bad block: keep code checkers out, sweep leaks under the rug, and charm visiting Big-Tech investors. CC0 Parody. Zero tracking." />
   <meta name="twitter:image" content="https://temu3code.com/og-card.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Crect x='3' y='3' width='58' height='58' rx='12' fill='none' stroke='%23facc15' stroke-opacity='0.45' stroke-width='2'/%3E%3Cpath d='M16 50V22h6v6h6v-6h8v6h6v-6h6v28H16z' fill='%231e293b' stroke='%23facc15' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M26 50V39a6 6 0 0 1 12 0v11' fill='%230f172a' stroke='%23fde047' stroke-width='3'/%3E%3Ccircle cx='32' cy='15' r='3.5' fill='%23c084fc'/%3E%3C/svg%3E" />
-  <script type="module" crossorigin src="./assets/index-BnPfivnH.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-4tWoHrg1.css">
+  <script type="module" crossorigin src="./assets/index-BLo0xD7N.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CDEWgLVQ.css">
 </head>
 <body>
   <div id="app">
@@ -51,7 +51,7 @@
         </div>
 
         <div class="hud-center">
-          <div class="hud-alarm" id="alarm-wrap">
+          <div class="hud-alarm" id="alarm-wrap" tabindex="0">
             <div class="alarm-head">
               <span id="alarm-label">Leak Alarm</span>
               <span id="alarm-pct">0%</span>
@@ -97,10 +97,13 @@
       <!-- Rich Selection / Hover Inspector Card -->
       <div id="inspector-card" class="hidden"></div>
 
+      <!-- Instant Rich Dark-Glass HUD Hover/Focus Tooltip -->
+      <div id="hud-tooltip" class="hud-tooltip hidden" role="tooltip"></div>
+
       <!-- Bottom HUD: Hero Pill + Skills Bar + Wave Preview & Call -->
       <footer id="hud-bottom">
         <div class="hud-bottom-left">
-          <button class="hero-pill" id="hero-pill" type="button" title="Lord Theo">
+          <button class="hero-pill" id="hero-pill" type="button" aria-label="Lord Theo">
             <div class="hero-avatar-wrap">
               <img id="hero-avatar" src="./assets/hero-rage.webp" alt="Lord Theo" draggable="false" />
               <span class="hero-lv-badge" id="hero-lv">Lv.1</span>
@@ -130,20 +133,20 @@
             <button class="skill-btn skill-rug" id="skill-rug" type="button">
               <span class="skill-key">2</span>
               <span class="skill-ico ico-amber" data-icon="eraser" data-icon-size="18"></span>
-              <span class="skill-name" data-i18n="skill.rug">Fake Delete</span>
+              <span class="skill-name" data-i18n="skill.rug">Hide Under Rug</span>
               <span class="skill-cd" id="cd-rug"></span>
             </button>
             <button class="skill-btn skill-delete" id="skill-delete" type="button">
               <span class="skill-key">3</span>
               <span class="skill-ico ico-crimson" data-icon="flame" data-icon-size="18"></span>
-              <span class="skill-name" data-i18n="skill.delete">4AM Delete</span>
+              <span class="skill-name" data-i18n="skill.delete">Midnight Delete</span>
               <span class="skill-cd" id="cd-delete"></span>
             </button>
             <div class="skill-divider"></div>
             <button class="skill-btn skill-hero" id="skill-hero" type="button">
               <span class="skill-key">4</span>
               <span class="skill-ico ico-cyan" data-icon="sun" data-icon-size="18"></span>
-              <span class="skill-name" data-i18n="skill.apology">Ring Apology</span>
+              <span class="skill-name" data-i18n="skill.apology">Apology Video</span>
               <span class="skill-cd" id="cd-hero"></span>
             </button>
           </div>
@@ -163,7 +166,7 @@
       <!-- Targeting Hint -->
       <div id="targeting-hint" class="hidden"></div>
 
-      <!-- Non-Blocking In-Game Story Dialogue Cut-In (Wave 1 / 5 / 10) -->
+      <!-- Non-Blocking In-Game Story Dialogue Cut-In (Wave 1 / 3 / 5 / 8 / 10) -->
       <aside id="story-dialogue" class="story-dialogue hidden" role="status" aria-live="polite">
         <div class="story-dlg-avatar-wrap">
           <img id="story-dlg-avatar" src="./assets/hero-rage.webp" alt="" draggable="false" />
@@ -205,6 +208,7 @@
             You hung a "Zero Tracking" sign, hid a data pipe, and blocked one fork author. Survive 3 days.
           </p>
           <div class="stage-picker" id="stage-picker" role="radiogroup" aria-label="Campaign Stage"></div>
+          <div class="stage-teaser" id="stage-teaser"></div>
           <div class="difficulty-picker" id="difficulty-picker" role="radiogroup" aria-label="Difficulty">
             <div class="diff-pills">
               <button class="diff-pill active" data-diff="normal" type="button" role="radio" aria-checked="true">
@@ -220,6 +224,7 @@
                 <span data-i18n="diff.gdpr">Total Meltdown</span>
               </button>
             </div>
+            <div class="diff-tip" id="diff-tip"></div>
           </div>
           <div class="title-actions">
             <button class="primary-btn" id="btn-start-game" type="button" data-i18n="title.play">Play</button>

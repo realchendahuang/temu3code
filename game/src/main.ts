@@ -85,6 +85,7 @@ const hudBottom = document.getElementById('hud-bottom') as HTMLElement;
 const hudPolicies = document.getElementById('hud-policies') as HTMLDivElement;
 const radialMenu = document.getElementById('radial-menu') as HTMLDivElement;
 const inspectorCard = document.getElementById('inspector-card') as HTMLDivElement;
+const hudTooltip = document.getElementById('hud-tooltip') as HTMLDivElement;
 const bannerToast = document.getElementById('banner-toast') as HTMLDivElement;
 const achievementToast = document.getElementById('achievement-toast') as HTMLDivElement;
 const achToastIcon = document.getElementById('ach-toast-icon') as HTMLDivElement;
@@ -173,7 +174,9 @@ const btnPauseStory = document.getElementById('btn-pause-story') as HTMLButtonEl
 const btnReplayStory = document.getElementById('btn-replay-story') as HTMLButtonElement;
 const resultEpilogue = document.getElementById('result-epilogue') as HTMLDivElement;
 const stagePicker = document.getElementById('stage-picker') as HTMLDivElement;
+const stageTeaser = document.getElementById('stage-teaser') as HTMLDivElement;
 const difficultyPicker = document.getElementById('difficulty-picker') as HTMLDivElement;
+const diffTip = document.getElementById('diff-tip') as HTMLDivElement;
 const diffPillBtns = Array.from(difficultyPicker.querySelectorAll<HTMLButtonElement>('.diff-pill'));
 const btnTitleHelp = document.getElementById('btn-title-help') as HTMLButtonElement;
 const btnPauseResume = document.getElementById('btn-pause-resume') as HTMLButtonElement;
@@ -226,6 +229,7 @@ const RTL_TEXT_CONTAINERS: HTMLElement[] = [
   overlayResult,
   storyDialogue,
   inspectorCard,
+  hudTooltip,
   bannerToast,
   achievementToast,
   tutorialCard,
@@ -329,6 +333,7 @@ function toggleLangPopover(anchor: HTMLButtonElement): void {
     closeLangPopover(false);
     return;
   }
+  hideHudTooltip();
   renderLangPopover();
   langPopoverAnchor = anchor;
   langPopover.classList.remove('hidden');
@@ -337,6 +342,146 @@ function toggleLangPopover(anchor: HTMLButtonElement): void {
   btnLangHud.setAttribute('aria-expanded', anchor === btnLangHud ? 'true' : 'false');
   btnLangTitle.setAttribute('aria-expanded', anchor === btnLangTitle ? 'true' : 'false');
   positionLangPopover(anchor);
+}
+
+// ---- Instant Rich Dark-Glass HUD Hover/Focus Tooltip (#hud-tooltip) ----
+
+type HudTooltipPlacement = 'above' | 'below';
+type HudTooltipAccent = 'gold' | 'cyan' | 'purple' | 'crimson';
+
+interface HudTooltipSource {
+  anchor: HTMLElement;
+  placement: HudTooltipPlacement;
+  accent: () => HudTooltipAccent;
+  render: () => string;
+}
+
+let activeHudTooltipSource: HudTooltipSource | null = null;
+let lastHudTooltipAnchor: HTMLElement | null = null;
+let lastHudTooltipHtml = '';
+
+function isAnyModalOverlayOpen(): boolean {
+  return (
+    !overlayTitle.classList.contains('hidden') ||
+    !overlayPrologue.classList.contains('hidden') ||
+    !overlayChapter.classList.contains('hidden') ||
+    !overlayPause.classList.contains('hidden') ||
+    !overlayHelp.classList.contains('hidden') ||
+    !overlayPolicy.classList.contains('hidden') ||
+    !overlayResult.classList.contains('hidden')
+  );
+}
+
+function positionHudTooltip(anchor: HTMLElement, placement: HudTooltipPlacement): void {
+  const stageRect = stageWrap.getBoundingClientRect();
+  const aRect = anchor.getBoundingClientRect();
+  if (stageRect.width <= 0 || stageRect.height <= 0 || aRect.width <= 0 || aRect.height <= 0) {
+    return;
+  }
+
+  const pad = 10;
+  const gap = 10;
+  const availW = Math.max(160, stageRect.width - pad * 2);
+  const compactMob = stageRect.height <= 460 || stageRect.width <= 640;
+  hudTooltip.style.maxWidth = `${Math.round(Math.min(compactMob ? 248 : 300, availW))}px`;
+
+  // Reset to start edge before reading offsetWidth so right-edge anchors never cause narrow wrap bias
+  hudTooltip.style.left = `${pad}px`;
+  hudTooltip.style.top = `${pad}px`;
+  const ttW = hudTooltip.offsetWidth || Math.min(260, availW);
+  const ttH = hudTooltip.offsetHeight || 76;
+
+  const relCenterX = aRect.left - stageRect.left + aRect.width / 2;
+  const relTop = aRect.top - stageRect.top;
+  const relBottom = aRect.bottom - stageRect.top;
+
+  const maxLeft = Math.max(pad, stageRect.width - ttW - pad);
+  const left = Math.max(pad, Math.min(relCenterX - ttW / 2, maxLeft));
+
+  let actualPlacement: HudTooltipPlacement = placement;
+  let top = placement === 'above' ? relTop - ttH - gap : relBottom + gap;
+  if (placement === 'above' && top < pad && relBottom + gap + ttH <= stageRect.height - pad) {
+    top = relBottom + gap;
+    actualPlacement = 'below';
+  } else if (placement === 'below' && top + ttH > stageRect.height - pad && relTop - gap - ttH >= pad) {
+    top = relTop - ttH - gap;
+    actualPlacement = 'above';
+  }
+  const maxTop = Math.max(pad, stageRect.height - ttH - pad);
+  top = Math.max(pad, Math.min(top, maxTop));
+
+  hudTooltip.dataset.placement = actualPlacement;
+  hudTooltip.style.left = `${Math.round(left)}px`;
+  hudTooltip.style.top = `${Math.round(top)}px`;
+}
+
+function showHudTooltip(
+  anchor: HTMLElement,
+  html: string,
+  placement: HudTooltipPlacement,
+  accent: HudTooltipAccent = 'gold'
+): void {
+  if (isAnyModalOverlayOpen()) {
+    hideHudTooltip();
+    return;
+  }
+  const wasHidden = hudTooltip.classList.contains('hidden');
+  const anchorChanged = lastHudTooltipAnchor !== anchor;
+  const htmlChanged = lastHudTooltipHtml !== html;
+
+  hudTooltip.dataset.accent = accent;
+  if (htmlChanged || wasHidden) {
+    hudTooltip.innerHTML = html;
+    lastHudTooltipHtml = html;
+  }
+  lastHudTooltipAnchor = anchor;
+
+  if (wasHidden) {
+    hudTooltip.classList.remove('hidden', 'is-visible');
+    positionHudTooltip(anchor, placement);
+    void hudTooltip.offsetWidth;
+    hudTooltip.classList.add('is-visible');
+  } else if (anchorChanged || htmlChanged) {
+    positionHudTooltip(anchor, placement);
+    if (anchorChanged) {
+      hudTooltip.classList.remove('is-visible');
+      void hudTooltip.offsetWidth;
+      hudTooltip.classList.add('is-visible');
+    }
+  }
+}
+
+function hideHudTooltip(): void {
+  activeHudTooltipSource = null;
+  lastHudTooltipAnchor = null;
+  lastHudTooltipHtml = '';
+  if (hudTooltip.classList.contains('hidden')) return;
+  hudTooltip.classList.remove('is-visible');
+  hudTooltip.classList.add('hidden');
+}
+
+function openHudTooltipSource(source: HudTooltipSource): void {
+  activeHudTooltipSource = source;
+  showHudTooltip(source.anchor, source.render(), source.placement, source.accent());
+}
+
+function refreshActiveHudTooltip(): void {
+  if (!activeHudTooltipSource || hudTooltip.classList.contains('hidden')) return;
+  if (isAnyModalOverlayOpen()) {
+    hideHudTooltip();
+    return;
+  }
+  showHudTooltip(
+    activeHudTooltipSource.anchor,
+    activeHudTooltipSource.render(),
+    activeHudTooltipSource.placement,
+    activeHudTooltipSource.accent()
+  );
+}
+
+function repositionActiveHudTooltip(): void {
+  if (!activeHudTooltipSource || hudTooltip.classList.contains('hidden')) return;
+  positionHudTooltip(activeHudTooltipSource.anchor, activeHudTooltipSource.placement);
 }
 
 // ---- Story Engine: 3-Panel Prologue, Chapter Briefings & Wave Story Cut-Ins ----
@@ -352,17 +497,23 @@ interface WaveCutInDef {
 const WAVE_STORY_CUTINS: Record<StageId, Partial<Record<number, WaveCutInDef>>> = {
   meadow: {
     1: { avatar: './assets/enemy-dev.webp', speakerKey: 'story.speaker.dev', tone: 'info' },
+    3: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
     5: { avatar: './assets/hero-vip.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
+    8: { avatar: './assets/enemy-auditor.webp', speakerKey: 'story.speaker.auditor', tone: 'warn' },
     10: { avatar: './assets/enemy-blogger.webp', speakerKey: 'story.speaker.blogger', tone: 'warn' },
   },
   bridge: {
     1: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
+    3: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
     5: { avatar: './assets/vip-exec.webp', speakerKey: 'story.speaker.vip', tone: 'gold' },
+    8: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
     10: { avatar: './assets/enemy-sniffer.webp', speakerKey: 'story.speaker.sniffer', tone: 'purple' },
   },
   furnace: {
     1: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'purple' },
+    3: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'purple' },
     5: { avatar: './assets/enemy-auditor.webp', speakerKey: 'story.speaker.auditor', tone: 'warn' },
+    8: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
     10: { avatar: './assets/enemy-gdpr.webp', speakerKey: 'story.speaker.gdpr', tone: 'warn' },
   },
 };
@@ -407,6 +558,7 @@ function renderPrologueActionText(): void {
 
 function openPrologueModal(returnTarget: 'launch' | 'title' | 'resume' | 'chapter'): void {
   closeLangPopover(false);
+  hideHudTooltip();
   prologueReturnTarget = returnTarget;
   if (returnTarget === 'resume' && started) {
     pausedBeforePrologue = engine.paused;
@@ -459,6 +611,7 @@ function renderChapterBriefingContent(stageId: StageId): void {
 
 function openChapterBriefing(stageId: StageId): void {
   closeLangPopover(false);
+  hideHudTooltip();
   activeChapterStageId = stageId;
   overlayTitle.classList.add('hidden');
   overlayResult.classList.add('hidden');
@@ -875,12 +1028,23 @@ function getStageStartGold(stageId: StageId, diff: Difficulty): number {
   return Math.max(150, stage.startingGold + delta);
 }
 
-function updateDifficultyTip(_diff: Difficulty = selectedDifficulty): void {
+function updateDifficultyTip(diff: Difficulty = selectedDifficulty): void {
+  const lang = engine.lang;
+  diffTip.dataset.diff = diff;
+  diffTip.textContent = t(lang, `diff.${diff}Tip`, { g: getStageStartGold(selectedStageId, diff) });
   for (const btn of diffPillBtns) {
     const d = btn.dataset.diff as Difficulty | undefined;
     if (!d) continue;
-    btn.title = t(engine.lang, `diff.${d}Tip`, { g: getStageStartGold(selectedStageId, d) });
+    btn.title = t(lang, `diff.${d}Tip`, { g: getStageStartGold(selectedStageId, d) });
   }
+}
+
+function renderStageTeaser(stageId: StageId = selectedStageId): void {
+  const lang = engine.lang;
+  const icoName = STAGE_ICONS[stageId] ?? 'sun';
+  const icoCls = STAGE_ICON_COLORS[stageId] ?? 'ico-gold';
+  stageTeaser.dataset.stage = stageId;
+  stageTeaser.innerHTML = `${iconSvg(icoName, { size: 13, className: icoCls })}<span>${escapeHtml(t(lang, `stage.${stageId}.teaser`))}</span>`;
 }
 
 function isStageCleared(id: StageId): boolean {
@@ -947,6 +1111,7 @@ function renderStagePicker(): void {
   }).join('');
 
   stagePicker.innerHTML = `<div class="stage-grid">${cardsHtml}</div>`;
+  renderStageTeaser(selectedStageId);
 }
 
 function applyStage(id: StageId, persist = true): void {
@@ -958,6 +1123,7 @@ function applyStage(id: StageId, persist = true): void {
       // ignore storage errors
     }
   }
+  hideHudTooltip();
   closeRadialMenu();
   cancelTargeting();
   clearSelectedEntity();
@@ -1016,6 +1182,7 @@ function disarmResetSave(): void {
 
 function restartCurrentStage(showRestartToast = true): void {
   disarmRestart();
+  hideHudTooltip();
   hideStoryDialogue();
   lastResultKind = null;
   overlayResult.classList.add('hidden');
@@ -1152,10 +1319,6 @@ function applyLanguage(): void {
   btnHelp.title = t(lang, 'hud.helpTip');
   btnTitleHelp.title = t(lang, 'hud.helpTip');
   btnTitleHelp.setAttribute('aria-label', t(lang, 'hud.helpTip'));
-  btnSkillSteal.title = t(lang, 'skill.steal');
-  btnSkillRug.title = t(lang, 'skill.rug');
-  btnSkillDelete.title = t(lang, 'skill.delete');
-  btnSkillHero.title = t(lang, 'skill.apology');
 
   renderStagePicker();
   updateTitleBestRecord();
@@ -1225,6 +1388,7 @@ function applyLanguage(): void {
   }
   updateTargetingHint();
   renderTutorialCard();
+  refreshActiveHudTooltip();
 }
 
 // ---- Visual Field Codex & Satirical Achievements Wall inside Help Modal ----
@@ -1252,6 +1416,7 @@ function setHelpTab(tab: 'guide' | 'codex' | 'achievements'): void {
 
 function openHelpModal(tab?: 'guide' | 'codex' | 'achievements'): void {
   disarmRestart();
+  hideHudTooltip();
   if (overlayHelp.classList.contains('hidden')) {
     pausedBeforeHelp = engine.paused;
   }
@@ -1715,6 +1880,7 @@ function renderPolicyChoices(choices: PolicyChoice[]): void {
 function openPolicyDraft(choices: PolicyChoice[]): void {
   if (!choices || choices.length === 0) return;
   disarmRestart();
+  hideHudTooltip();
   openPolicyChoices = choices;
   // Unhide & render BEFORE clearing targeting/menus so any nested refreshHud() sees the modal open and never recurses!
   renderPolicyChoices(choices);
@@ -2060,6 +2226,7 @@ function refreshHud(): void {
   setCd(btnSkillRug, cdRug, engine.skillCds.rug, ui.targetingMode === 'rug');
   setCd(btnSkillDelete, cdDelete, engine.skillCds.delete, ui.targetingMode === 'delete');
   setCd(btnSkillHero, cdHero, !engine.hero.alive ? engine.hero.respawnTimer : engine.skillCds.apology);
+  refreshActiveHudTooltip();
 
   // Speed, pause, restart, music & mute UI
   btnSpeed.textContent = `${engine.speedMultiplier}x`;
@@ -3375,6 +3542,7 @@ function renderResultModalContent(kind: 'victory' | 'defeat' | 'endless_over'): 
 function showResultModal(kind: 'victory' | 'defeat' | 'endless_over'): void {
   lastResultKind = kind;
   disarmRestart();
+  hideHudTooltip();
   closeRadialMenu();
   cancelTargeting();
   clearSelectedEntity();
@@ -3489,6 +3657,7 @@ canvas.addEventListener('pointerdown', (ev) => {
     waveTooltipPinned = false;
     wavePreviewTooltip.classList.add('hidden');
   }
+  hideHudTooltip();
   if (pinnedPolicyBadgeId !== null) {
     pinnedPolicyBadgeId = null;
     lastPoliciesCacheKey = '';
@@ -3718,6 +3887,27 @@ stagePicker.addEventListener('click', (ev) => {
   audioExt.inspect?.();
   applyStage(stageId, true);
 });
+stagePicker.addEventListener('pointerover', (ev) => {
+  if (ev.pointerType === 'touch' || !(ev.target instanceof Element)) return;
+  const card = ev.target.closest<HTMLButtonElement>('.stage-card');
+  const stageId = card?.dataset.stage as StageId | undefined;
+  if (stageId && STAGE_ORDER.includes(stageId)) {
+    renderStageTeaser(stageId);
+  }
+});
+stagePicker.addEventListener('focusin', (ev) => {
+  if (!(ev.target instanceof Element)) return;
+  const card = ev.target.closest<HTMLButtonElement>('.stage-card');
+  const stageId = card?.dataset.stage as StageId | undefined;
+  if (stageId && STAGE_ORDER.includes(stageId)) {
+    renderStageTeaser(stageId);
+  }
+});
+stagePicker.addEventListener('pointerleave', () => renderStageTeaser(selectedStageId));
+stagePicker.addEventListener('focusout', (ev) => {
+  if (ev.relatedTarget instanceof Node && stagePicker.contains(ev.relatedTarget)) return;
+  renderStageTeaser(selectedStageId);
+});
 
 // ---- Difficulty Selector on Title Screen ----
 for (const btn of diffPillBtns) {
@@ -3772,6 +3962,7 @@ achievementsContent.addEventListener('click', (ev) => {
 
 // Provide snappy error SFX if user clicks a disabled skill button on CD
 skillsBar.addEventListener('pointerdown', (ev) => {
+  hideHudTooltip();
   if (!started || engine.gameOver || !overlayPolicy.classList.contains('hidden')) return;
   if (ev.target === skillsBar) {
     const btns = skillsBar.querySelectorAll<HTMLButtonElement>('.skill-btn:disabled');
@@ -3785,6 +3976,186 @@ skillsBar.addEventListener('pointerdown', (ev) => {
   }
 });
 
+// ---- Instant Rich Dark-Glass HUD Hover/Focus Tooltip Wiring ----
+type SkillTooltipKey = 'steal' | 'rug' | 'delete' | 'apology';
+interface SkillTooltipSpec {
+  btn: HTMLButtonElement;
+  key: SkillTooltipKey;
+  hotkey: '1' | '2' | '3' | '4';
+  icon: IconName;
+  iconCls: string;
+  accent: HudTooltipAccent;
+  getCd: () => number;
+}
+
+const SKILL_TOOLTIP_SPECS: SkillTooltipSpec[] = [
+  {
+    btn: btnSkillSteal,
+    key: 'steal',
+    hotkey: '1',
+    icon: 'database',
+    iconCls: 'ico-purple',
+    accent: 'purple',
+    getCd: () => engine.skillCds.steal,
+  },
+  {
+    btn: btnSkillRug,
+    key: 'rug',
+    hotkey: '2',
+    icon: 'eraser',
+    iconCls: 'ico-amber',
+    accent: 'gold',
+    getCd: () => engine.skillCds.rug,
+  },
+  {
+    btn: btnSkillDelete,
+    key: 'delete',
+    hotkey: '3',
+    icon: 'flame',
+    iconCls: 'ico-crimson',
+    accent: 'crimson',
+    getCd: () => engine.skillCds.delete,
+  },
+  {
+    btn: btnSkillHero,
+    key: 'apology',
+    hotkey: '4',
+    icon: 'sun',
+    iconCls: 'ico-cyan',
+    accent: 'cyan',
+    getCd: () => (!engine.hero.alive ? Math.max(engine.skillCds.apology, engine.hero.respawnTimer) : engine.skillCds.apology),
+  },
+];
+
+function renderSkillTooltipHtml(spec: SkillTooltipSpec): string {
+  const lang = engine.lang;
+  const cd = spec.getCd();
+  const name = t(lang, `skill.${spec.key}`);
+  const story = t(lang, `skill.${spec.key}.story`);
+  const effect = t(lang, `skill.${spec.key}.effect`);
+  const cdPill =
+    cd <= 0
+      ? `<span class="hud-tt-cd is-ready">${escapeHtml(t(lang, 'hud.skillCdReady'))}</span>`
+      : `<span class="hud-tt-cd is-cooling" dir="ltr">${Math.ceil(cd)}s</span>`;
+  return `
+    <div class="hud-tt-head">
+      <span class="hud-tt-ico ${spec.iconCls}">${iconSvg(spec.icon, { size: 15 })}</span>
+      <span class="hud-tt-title">${escapeHtml(name)}</span>
+      <span class="hud-tt-key" dir="ltr">[${spec.hotkey}]</span>
+      ${cdPill}
+    </div>
+    <p class="hud-tt-story">${escapeHtml(story)}</p>
+    <p class="hud-tt-effect">${escapeHtml(effect)}</p>
+  `;
+}
+
+function renderHeroTooltipHtml(): string {
+  const lang = engine.lang;
+  const h = engine.hero;
+  const stancePill = !h.alive
+    ? `<span class="hud-tt-cd is-hero-dead" dir="ltr">${escapeHtml(t(lang, 'hero.stanceDead', { s: Math.max(1, Math.ceil(h.respawnTimer)) }))}</span>`
+    : h.stance === 'vip'
+      ? `<span class="hud-tt-cd is-hero-vip">${escapeHtml(t(lang, 'hero.stanceVip'))}</span>`
+      : h.stance === 'rage'
+        ? `<span class="hud-tt-cd is-hero-rage">${escapeHtml(t(lang, 'hero.stanceRage'))}</span>`
+        : `<span class="hud-tt-cd is-hero-idle">${escapeHtml(t(lang, 'hero.stanceIdle'))}</span>`;
+  const heroIco: IconName = h.stance === 'vip' ? 'briefcase' : 'megaphone';
+  const heroIcoCls = h.stance === 'vip' ? 'ico-gold' : h.stance === 'rage' ? 'ico-crimson' : 'ico-cyan';
+  return `
+    <div class="hud-tt-head">
+      <span class="hud-tt-ico ${heroIcoCls}">${iconSvg(heroIco, { size: 15 })}</span>
+      <span class="hud-tt-title" dir="ltr">Theo · Lv.${h.level}</span>
+      ${stancePill}
+    </div>
+    <p class="hud-tt-story">${escapeHtml(t(lang, 'hud.heroTipStory'))}</p>
+    <p class="hud-tt-effect">${escapeHtml(t(lang, 'hero.clickHint'))}</p>
+  `;
+}
+
+function renderAlarmTooltipHtml(): string {
+  const lang = engine.lang;
+  const pct = Math.round(engine.leakAlarm);
+  const danger = pct >= 70;
+  return `
+    <div class="hud-tt-head">
+      <span class="hud-tt-ico ${danger ? 'ico-crimson' : 'ico-purple'}">${iconSvg('alertTriangle', { size: 15 })}</span>
+      <span class="hud-tt-title">${escapeHtml(t(lang, 'hud.alarm'))}</span>
+      <span class="hud-tt-cd ${danger ? 'is-danger' : 'is-alarm'}" dir="ltr">${pct}%</span>
+    </div>
+    <p class="hud-tt-effect">${escapeHtml(t(lang, 'hud.alarmTip'))}</p>
+  `;
+}
+
+function bindHudTooltipSource(source: HudTooltipSource): void {
+  source.anchor.addEventListener('pointerenter', (ev) => {
+    if (ev.pointerType === 'touch') return;
+    openHudTooltipSource(source);
+  });
+  source.anchor.addEventListener('focus', () => {
+    openHudTooltipSource(source);
+  });
+  source.anchor.addEventListener('pointerleave', () => {
+    if (activeHudTooltipSource?.anchor === source.anchor) hideHudTooltip();
+  });
+  source.anchor.addEventListener('blur', () => {
+    if (activeHudTooltipSource?.anchor === source.anchor) hideHudTooltip();
+  });
+  source.anchor.addEventListener('pointerdown', () => {
+    hideHudTooltip();
+  });
+}
+
+const skillTooltipSources: HudTooltipSource[] = SKILL_TOOLTIP_SPECS.map((spec) => ({
+  anchor: spec.btn,
+  placement: 'above',
+  accent: () => spec.accent,
+  render: () => renderSkillTooltipHtml(spec),
+}));
+
+for (const source of skillTooltipSources) {
+  bindHudTooltipSource(source);
+}
+
+// Disabled <button> elements on CD swallow direct pointerenter in Chromium/WebKit;
+// hit-test from .skills-bar so hovering a cooling-down skill still displays its live amber CD pill.
+skillsBar.addEventListener('pointermove', (ev) => {
+  if (ev.pointerType === 'touch' || isAnyModalOverlayOpen()) return;
+  let matched: HudTooltipSource | null = null;
+  for (const source of skillTooltipSources) {
+    const r = source.anchor.getBoundingClientRect();
+    if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) {
+      matched = source;
+      break;
+    }
+  }
+  if (matched) {
+    if (activeHudTooltipSource?.anchor !== matched.anchor || hudTooltip.classList.contains('hidden')) {
+      openHudTooltipSource(matched);
+    }
+  } else if (activeHudTooltipSource && skillTooltipSources.some((s) => s.anchor === activeHudTooltipSource?.anchor)) {
+    hideHudTooltip();
+  }
+});
+skillsBar.addEventListener('pointerleave', () => {
+  if (activeHudTooltipSource && skillTooltipSources.some((s) => s.anchor === activeHudTooltipSource?.anchor)) {
+    hideHudTooltip();
+  }
+});
+
+bindHudTooltipSource({
+  anchor: heroPill,
+  placement: 'above',
+  accent: () => (engine.hero.stance === 'vip' ? 'gold' : engine.hero.stance === 'rage' ? 'crimson' : 'cyan'),
+  render: renderHeroTooltipHtml,
+});
+
+bindHudTooltipSource({
+  anchor: alarmWrap,
+  placement: 'below',
+  accent: () => (engine.leakAlarm >= 70 ? 'crimson' : 'purple'),
+  render: renderAlarmTooltipHtml,
+});
+
 // ---- Buttons ----
 heroPill.addEventListener('click', (ev) => {
   ev.stopPropagation();
@@ -3795,6 +4166,7 @@ heroPill.addEventListener('click', (ev) => {
 
 function launchSelectedStage(): void {
   disarmRestart();
+  hideHudTooltip();
   hideStoryDialogue();
   started = true;
   lastResultKind = null;
@@ -3907,6 +4279,7 @@ window.addEventListener('resize', () => {
   if (!langPopover.classList.contains('hidden') && langPopoverAnchor) {
     positionLangPopover(langPopoverAnchor);
   }
+  repositionActiveHudTooltip();
 });
 
 btnTutSkip.addEventListener('click', (ev) => {
@@ -3947,6 +4320,7 @@ function setPausedMenu(open: boolean): void {
   engine.paused = open;
   overlayPause.classList.toggle('hidden', !open);
   if (open) {
+    hideHudTooltip();
     closeLangPopover(false);
     closeRadialMenu();
     cancelTargeting();
@@ -4182,6 +4556,7 @@ document.getElementById('btn-retry')!.addEventListener('click', () => {
 
 btnStageSelect.addEventListener('click', () => {
   disarmRestart();
+  hideHudTooltip();
   hideStoryDialogue();
   started = false;
   lastResultKind = null;
@@ -4268,6 +4643,7 @@ window.addEventListener('keydown', (ev) => {
       return;
     }
     disarmRestart();
+    hideHudTooltip();
     cancelTargeting();
     closeRadialMenu();
     clearSelectedEntity();
