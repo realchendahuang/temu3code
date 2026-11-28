@@ -101,8 +101,68 @@ const VALID_ACHIEVEMENT_IDS = new Set<AchievementId>(ACHIEVEMENTS.map((a) => a.i
 const VALID_HERO_IDS = new Set<HeroId>(HERO_ORDER);
 const VALID_RELIC_IDS = new Set<RelicId>(RELICS.map((r) => r.id));
 const VALID_MUTATOR_IDS = new Set<FunMutatorId>(FUN_MUTATORS.map((m) => m.id));
-const ACT_II_STAGES = new Set<StageId>(['court', 'yacht', 'moon', 'meta', 'casino', 'olympus']);
+const ACT_II_STAGES = new Set<StageId>([
+  'court',
+  'yacht',
+  'moon',
+  'meta',
+  'casino',
+  'olympus',
+  'arctic',
+  'blackhole',
+]);
+const ENDGAME_PERFECT_STAGES = new Set<StageId>([
+  'meta',
+  'casino',
+  'olympus',
+  'arctic',
+  'blackhole',
+]);
 const ELITE_AFFIXES: readonly EliteAffix[] = ['swift', 'armored', 'vampiric'];
+
+const SAVE_CODE_PREFIX = 'T3K1:';
+const PROGRESS_STORAGE_KEYS: readonly string[] = [
+  STORAGE_KEY,
+  'temu3_kingdom_best_bridge_v1',
+  'temu3_kingdom_best_furnace_v1',
+  'temu3_kingdom_best_studio_v1',
+  'temu3_kingdom_best_court_v1',
+  'temu3_kingdom_best_yacht_v1',
+  'temu3_kingdom_best_moon_v1',
+  'temu3_kingdom_best_meta_v1',
+  'temu3_kingdom_best_casino_v1',
+  'temu3_kingdom_best_olympus_v1',
+  'temu3_kingdom_best_arctic_v1',
+  'temu3_kingdom_best_blackhole_v1',
+  STAR_UPGRADE_STORAGE_KEY,
+  RELIC_STORAGE_KEY,
+  ACHIEVEMENTS_STORAGE_KEY,
+  CAREER_STORAGE_KEY,
+  IRON_STORAGE_KEY,
+  HERO_WINS_STORAGE_KEY,
+  BOSSRUSH_STORAGE_KEY,
+  DAILY_STORAGE_KEY,
+];
+const PREF_STORAGE_KEYS: readonly string[] = [
+  'temu3_kingdom_lang',
+  'temu3_kingdom_tutorial_v1',
+  'temu3_kingdom_prologue_v1',
+  'temu3_kingdom_difficulty',
+  'temu3_kingdom_stage_v1',
+  'temu3_kingdom_hero_v1',
+  'temu3_kingdom_iron_mode_v1',
+  'temu3_kingdom_boss_rush_v1',
+  'temu3_kingdom_audio_v1',
+];
+const SAVE_WHITELIST_KEYS: readonly string[] = [
+  ...PROGRESS_STORAGE_KEYS,
+  ...PREF_STORAGE_KEYS,
+];
+const SAVE_WHITELIST_SET = new Set<string>(SAVE_WHITELIST_KEYS);
+const SAVE_JSON_KEYS = new Set<string>([
+  ...PROGRESS_STORAGE_KEYS.filter((k) => k !== RELIC_STORAGE_KEY),
+  'temu3_kingdom_audio_v1',
+]);
 
 export function loadUnlockedAchievements(): AchievementId[] {
   try {
@@ -420,7 +480,7 @@ export function getTotalEarnedStars(): number {
 }
 
 export function getApexStars(): number {
-  return Math.min(6, Math.max(0, getTotalEarnedStars() - 24));
+  return Math.min(12, Math.max(0, getTotalEarnedStars() - 24));
 }
 
 export function getSpentStars(state?: StarUpgradeState): number {
@@ -623,30 +683,123 @@ export function markTodayDailyCleared(): DailySaveState {
   return next;
 }
 
+function utf8ToBase64(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  if (typeof btoa === 'function') {
+    return btoa(bin);
+  }
+  const nodeBuf = (
+    globalThis as unknown as {
+      Buffer?: { from: (b: Uint8Array) => { toString: (enc: string) => string } };
+    }
+  ).Buffer;
+  if (nodeBuf) {
+    return nodeBuf.from(bytes).toString('base64');
+  }
+  throw new Error('Base64 encoder unavailable');
+}
+
+function base64ToUtf8(b64: string): string {
+  let bytes: Uint8Array;
+  if (typeof atob === 'function') {
+    const bin = atob(b64);
+    bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+  } else {
+    const nodeBuf = (
+      globalThis as unknown as {
+        Buffer?: { from: (s: string, enc: string) => Uint8Array };
+      }
+    ).Buffer;
+    if (!nodeBuf) {
+      throw new Error('Base64 decoder unavailable');
+    }
+    bytes = new Uint8Array(nodeBuf.from(b64, 'base64'));
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+export function exportSaveCode(): string {
+  const data: Record<string, string> = {};
+  try {
+    if (typeof localStorage !== 'undefined') {
+      for (const key of SAVE_WHITELIST_KEYS) {
+        const val = localStorage.getItem(key);
+        if (typeof val === 'string') {
+          data[key] = val;
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  const payload = JSON.stringify({ v: 1, d: data });
+  return `${SAVE_CODE_PREFIX}${utf8ToBase64(payload)}`;
+}
+
+export function importSaveCode(raw: string): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    if (typeof raw !== 'string') return false;
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith(SAVE_CODE_PREFIX) || trimmed.length > 200_000) {
+      return false;
+    }
+    const encoded = trimmed.slice(SAVE_CODE_PREFIX.length).replace(/\s+/g, '');
+    if (encoded.length === 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) {
+      return false;
+    }
+    const decoded = base64ToUtf8(encoded);
+    const parsed: unknown = JSON.parse(decoded);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return false;
+    }
+    const obj = parsed as { v?: unknown; d?: unknown };
+    if (obj.v !== 1 || !obj.d || typeof obj.d !== 'object' || Array.isArray(obj.d)) {
+      return false;
+    }
+    const entries = Object.entries(obj.d as Record<string, unknown>);
+    const validated: Array<[string, string]> = [];
+    for (const [k, v] of entries) {
+      if (!SAVE_WHITELIST_SET.has(k)) {
+        return false;
+      }
+      if (typeof v !== 'string' || v.length > 65_536) {
+        return false;
+      }
+      if (SAVE_JSON_KEYS.has(k)) {
+        JSON.parse(v);
+      } else if (k === RELIC_STORAGE_KEY && !VALID_RELIC_IDS.has(v as RelicId)) {
+        return false;
+      }
+      validated.push([k, v]);
+    }
+    for (const key of PROGRESS_STORAGE_KEYS) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // ignore per-key storage errors
+      }
+    }
+    for (const [k, v] of validated) {
+      localStorage.setItem(k, v);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function resetAllLocalProgress(): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    const keysToRemove = [
-      STORAGE_KEY,
-      'temu3_kingdom_best_bridge_v1',
-      'temu3_kingdom_best_furnace_v1',
-      'temu3_kingdom_best_studio_v1',
-      'temu3_kingdom_best_court_v1',
-      'temu3_kingdom_best_yacht_v1',
-      'temu3_kingdom_best_moon_v1',
-      'temu3_kingdom_best_meta_v1',
-      'temu3_kingdom_best_casino_v1',
-      'temu3_kingdom_best_olympus_v1',
-      STAR_UPGRADE_STORAGE_KEY,
-      RELIC_STORAGE_KEY,
-      ACHIEVEMENTS_STORAGE_KEY,
-      CAREER_STORAGE_KEY,
-      IRON_STORAGE_KEY,
-      HERO_WINS_STORAGE_KEY,
-      BOSSRUSH_STORAGE_KEY,
-      DAILY_STORAGE_KEY,
-    ];
-    for (const key of keysToRemove) {
+    for (const key of PROGRESS_STORAGE_KEYS) {
       try {
         localStorage.removeItem(key);
       } catch {
@@ -697,6 +850,7 @@ export class GameEngine {
   public movePing: { x: number; y: number; timer: number } | null = null;
   public stageGadget: StageGadgetState | null = null;
   public internShieldUsed = false;
+  public parachuteUsed = false;
 
   public towers: Tower[] = [];
   public guards: Guard[] = [];
@@ -768,6 +922,8 @@ export class GameEngine {
   private careerRecordedMoles = 0;
   private careerRecordedTrucks = 0;
   private proBonoVipCounter = 0;
+  private waveDamageTaken = 0;
+  private totalDamageTaken = 0;
   private callbacks: EngineCallbacks;
 
   constructor(callbacks: EngineCallbacks) {
@@ -900,6 +1056,32 @@ export class GameEngine {
         activeTimer: 0,
         maxActive: 3.5,
         radius: 240,
+      };
+    }
+    if (this.stageId === 'arctic') {
+      return {
+        kind: 'freeze',
+        x: 565,
+        y: 355,
+        cost: 50,
+        cd: 0,
+        maxCd: 24,
+        activeTimer: 0,
+        maxActive: 4.2,
+        radius: 235,
+      };
+    }
+    if (this.stageId === 'blackhole') {
+      return {
+        kind: 'vortex',
+        x: 565,
+        y: 355,
+        cost: 65,
+        cd: 0,
+        maxCd: 27,
+        activeTimer: 0,
+        maxActive: 4.5,
+        radius: 250,
       };
     }
     return null;
@@ -1070,8 +1252,25 @@ export class GameEngine {
     );
   }
 
+  private getOverclockSurgeMult(): number {
+    if (!this.hasPolicy('overclock_surge')) return 1;
+    let count = 0;
+    for (const tw of this.towers) {
+      if (tw.overclocked) count++;
+    }
+    return 1 + count * 0.06;
+  }
+
   private getTowerDamageMult(): number {
-    return (this.relicId === 'glass_cannon' ? 1.25 : 1) * this.getApexDamageMult();
+    return (
+      (this.relicId === 'glass_cannon' ? 1.25 : 1) *
+      this.getApexDamageMult() *
+      this.getOverclockSurgeMult()
+    );
+  }
+
+  private getTowerDebuffDuration(baseSeconds: number): number {
+    return this.relicId === 'mirror_shield' ? baseSeconds * 0.5 : baseSeconds;
   }
 
   private getTowerCdMult(): number {
@@ -1301,7 +1500,26 @@ export class GameEngine {
           v.payout += 20;
         }
       }
+    } else if (id === 'overclock_surge') {
+      for (const tw of this.towers) {
+        if (tw.type === 'barracks') {
+          this.syncBarracksGuards(tw);
+        }
+      }
+    } else if (id === 'combo_banker') {
+      if (this.comboTimer > 0) {
+        this.comboTimer = Math.min(6.7, this.comboTimer + 2.5);
+      }
+    } else if (id === 'zero_day_patch') {
+      if (this.stageGadget) {
+        this.stageGadget.cost = Math.max(5, Math.round(this.stageGadget.cost * 0.7));
+        this.stageGadget.maxCd = Math.max(4, this.stageGadget.maxCd * 0.75);
+        if (this.stageGadget.cd > 0) {
+          this.stageGadget.cd = Math.min(this.stageGadget.maxCd, this.stageGadget.cd * 0.75);
+        }
+      }
     }
+    this.checkPolicyMogulAchievement();
 
     const label = t(this.lang, `policy.${chosen.id}.title`);
     this.callbacks.onToast(
@@ -1384,8 +1602,8 @@ export class GameEngine {
   }
 
   private getPendingDraftMilestone(completedWave: number): number | null {
-    const milestones = this.bossRushMode ? [1, 3, 5] : [3, 6, 9];
-    const endlessStart = this.bossRushMode ? 11 : 14;
+    const milestones = this.bossRushMode ? [1, 3, 5, 8, 10] : [3, 6, 9];
+    const endlessStart = this.bossRushMode ? 13 : 14;
     for (let w = endlessStart; w <= completedWave; w += 4) {
       milestones.push(w);
     }
@@ -1440,6 +1658,7 @@ export class GameEngine {
     this.movePing = null;
     this.stageGadget = this.createInitialStageGadget();
     this.internShieldUsed = false;
+    this.parachuteUsed = false;
 
     this.towers = [];
     this.guards = [];
@@ -1501,6 +1720,8 @@ export class GameEngine {
     this.careerRecordedMoles = 0;
     this.careerRecordedTrucks = 0;
     this.proBonoVipCounter = 0;
+    this.waveDamageTaken = 0;
+    this.totalDamageTaken = 0;
 
     this.skillCds = { steal: 0, rug: 0, delete: 0, apology: 0 };
     this.hero = this.createInitialHero();
@@ -1672,12 +1893,39 @@ export class GameEngine {
     if (eightDayCleared) {
       this.unlockAchievement('eight_day_god');
     }
-    const tenDayCleared = STAGE_ORDER.every((id) => {
+    const tenDayIds: StageId[] = [
+      'meadow',
+      'bridge',
+      'furnace',
+      'studio',
+      'court',
+      'yacht',
+      'moon',
+      'meta',
+      'casino',
+      'olympus',
+    ];
+    const tenDayCleared = tenDayIds.every((id) => {
       const rec = loadStageBestRecord(id);
       return rec !== null && rec.wave >= 10 && rec.stars >= 1;
     });
     if (tenDayCleared) {
       this.unlockAchievement('ten_day_legend');
+    }
+    const twelveDayCleared = STAGE_ORDER.every((id) => {
+      const rec = loadStageBestRecord(id);
+      return rec !== null && rec.wave >= 10 && rec.stars >= 1;
+    });
+    if (twelveDayCleared) {
+      this.unlockAchievement('twelve_day_complete');
+    }
+  }
+
+  private checkPolicyMogulAchievement(): void {
+    const policyCount = this.activePolicies.length;
+    const ocCount = this.stats.overclocksBought ?? 0;
+    if (policyCount >= 6 || (policyCount >= 4 && ocCount >= 3)) {
+      this.unlockAchievement('policy_mogul');
     }
   }
 
@@ -1716,8 +1964,12 @@ export class GameEngine {
   }
 
   public checkStarCollectorAchievement(): void {
-    if (getTotalEarnedStars() >= 10 && getTotalUpgradeLevels(this.starUpgrades) >= 3) {
+    const totalStars = getTotalEarnedStars();
+    if (totalStars >= 10 && getTotalUpgradeLevels(this.starUpgrades) >= 3) {
       this.unlockAchievement('star_collector');
+    }
+    if (totalStars >= 36) {
+      this.unlockAchievement('apex_36');
     }
   }
 
@@ -1880,6 +2132,7 @@ export class GameEngine {
     const def = this.getNextWaveDef();
     this.waveIndex = def.waveNumber;
     this.waveActive = true;
+    this.waveDamageTaken = 0;
     this.betweenWaveTimer = 0;
     this.autoWaveDelay = 0;
     this.spawnQueue = def.events.map((e) => ({ ...e }));
@@ -1957,7 +2210,11 @@ export class GameEngine {
                       ? 'toast.bossIncomingDealer'
                       : def.events.some((ev) => ev.entityType === 'titan')
                         ? 'toast.bossIncomingTitan'
-                        : 'toast.bossIncoming';
+                        : def.events.some((ev) => ev.entityType === 'taxman')
+                          ? 'toast.bossIncomingTaxman'
+                          : def.events.some((ev) => ev.entityType === 'omega')
+                            ? 'toast.bossIncomingOmega'
+                            : 'toast.bossIncoming';
       this.callbacks.onToast(t(this.lang, bossToastKey), 'warn');
     } else {
       this.callbacks.onToast(
@@ -2184,6 +2441,13 @@ export class GameEngine {
     if (tw.type === 'barracks') {
       this.syncBarracksGuards(tw);
     }
+    if (this.hasPolicy('overclock_surge')) {
+      for (const other of this.towers) {
+        if (other.type === 'barracks' && other.id !== tw.id) {
+          this.syncBarracksGuards(other);
+        }
+      }
+    }
     this.refreshBeaconAuras();
     this.stats.overclocksBought = (this.stats.overclocksBought ?? 0) + 1;
     this.pushComedyEffect({
@@ -2203,6 +2467,7 @@ export class GameEngine {
     if ((this.stats.overclocksBought ?? 0) >= 2) {
       this.unlockAchievement('overclock_lord');
     }
+    this.checkPolicyMogulAchievement();
     this.callbacks.onHudDirty();
     return true;
   }
@@ -2236,6 +2501,13 @@ export class GameEngine {
     }
     tw.guardIds = [];
     this.towers.splice(idx, 1);
+    if (tw.overclocked && this.hasPolicy('overclock_surge')) {
+      for (const other of this.towers) {
+        if (other.type === 'barracks') {
+          this.syncBarracksGuards(other);
+        }
+      }
+    }
     this.refreshBeaconAuras();
     this.addFloatText(tw.x, tw.y - 24, `+$${refund}`, '#facc15', 1.1);
     this.spawnBurst(tw.x, tw.y, '#94a3b8', 10, 70);
@@ -3450,6 +3722,140 @@ export class GameEngine {
       this.spawnBurst(g.x, g.y, '#38bdf8', 22, 165);
       this.addFloatText(g.x, g.y - 68, t(this.lang, 'gadget.zeus.active'), '#38bdf8', 1.28);
       this.callbacks.onToast(t(this.lang, 'gadget.zeus.toast'), 'good');
+    } else if (g.kind === 'freeze') {
+      // 'freeze' (Day 11 Tax Glacier Cryo-Asset Freeze)
+      this.screenShake = Math.max(this.screenShake, 10);
+      this.leakAlarm = Math.max(0, this.leakAlarm - 15);
+      const extFreezeSfx = sfx as unknown as { cryoFreeze?: () => void };
+      if (extFreezeSfx.cryoFreeze) extFreezeSfx.cryoFreeze();
+      else sfx.apology();
+
+      for (const e of this.enemies) {
+        if (Math.hypot(e.x - g.x, e.y - g.y) <= g.radius + e.radius * 0.4) {
+          if (e.camouflaged) {
+            this.revealStealthEnemy(e);
+          }
+          if (!e.isBoss) {
+            e.stunTimer = Math.max(e.stunTimer, 3.6);
+          } else {
+            e.slowTimer = Math.max(e.slowTimer, 4.0);
+            e.slowFactor = Math.max(e.slowFactor, 0.6);
+          }
+          e.brittleTimer = Math.max(e.brittleTimer ?? 0, 5.0);
+          e.arcticToasted = true;
+          this.spawnBurst(e.x, e.y - (e.isFlying ? 24 : 12), '#67e8f9', 6, 70);
+        }
+      }
+
+      for (const v of this.vips) {
+        if (
+          !v.fleeing &&
+          !v.arcticToasted &&
+          Math.hypot(v.x - g.x, v.y - g.y) <= g.radius
+        ) {
+          v.arcticToasted = true;
+          this.addEarnedGold(45);
+          this.spawnFlyingCoins(v.x, v.y - 18, 45, 4);
+          this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.freezeVip'), '#fde047', 1.24);
+          this.spawnBurst(v.x, v.y - 14, '#67e8f9', 10, 85);
+        }
+      }
+
+      this.pushComedyEffect({
+        kind: 'cryoNova',
+        x: g.x,
+        y: g.y,
+        radius: g.radius,
+        life: 1.45,
+        maxLife: 1.45,
+      });
+      this.pushParticle({
+        x: g.x,
+        y: g.y,
+        vx: 0,
+        vy: 0,
+        size: g.radius,
+        color: '#67e8f9',
+        life: 0.56,
+        maxLife: 0.56,
+        ring: true,
+      });
+      this.spawnBurst(g.x, g.y, '#67e8f9', 28, 160);
+      this.spawnBurst(g.x, g.y, '#e0f2fe', 16, 125);
+      this.addFloatText(g.x, g.y - 68, t(this.lang, 'gadget.freeze.active'), '#67e8f9', 1.28);
+      this.callbacks.onToast(t(this.lang, 'gadget.freeze.toast'), 'good');
+    } else if (g.kind === 'vortex') {
+      // 'vortex' (Day 12 Singularity Gravity Vortex)
+      this.screenShake = Math.max(this.screenShake, 14);
+      const extVortexSfx = sfx as unknown as { vortexCollapse?: () => void };
+      if (extVortexSfx.vortexCollapse) extVortexSfx.vortexCollapse();
+      else sfx.deleteSlam();
+
+      for (const e of [...this.enemies]) {
+        if (Math.hypot(e.x - g.x, e.y - g.y) <= g.radius + e.radius * 0.4) {
+          if (e.camouflaged) {
+            this.revealStealthEnemy(e);
+          }
+          const rewind = e.isBoss ? 40 : 105;
+          e.dist = Math.max(10, e.dist - rewind);
+          const pos = sampleStagePathAt(this.stageId, e.lane, e.dist, e.laneOffset);
+          e.x = pos.x;
+          e.y = pos.y;
+          if (e.engagedByGuardId !== null) {
+            this.releaseGuardFromEnemy(e.engagedByGuardId, e.id);
+            e.engagedByGuardId = null;
+          }
+          if (e.engagedByHero) {
+            e.engagedByHero = false;
+            if (this.hero.engagedEnemyId === e.id) this.hero.engagedEnemyId = null;
+          }
+          e.vortexToasted = true;
+          this.damageEnemy(e, 210, 'true');
+        }
+      }
+
+      if (this.leakPuddles.length > 0) {
+        for (const lp of this.leakPuddles) {
+          this.spawnBurst(lp.x, lp.y, '#e879f9', 8, 85);
+        }
+        this.leakPuddles = [];
+      }
+      this.leakAlarm = Math.max(0, this.leakAlarm - 20);
+
+      for (const v of this.vips) {
+        if (!v.fleeing && !v.vortexToasted) {
+          v.vortexToasted = true;
+          this.addEarnedGold(50);
+          this.spawnFlyingCoins(v.x, v.y - 18, 50, 5);
+          this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.vortexVip'), '#fde047', 1.24);
+          this.spawnBurst(v.x, v.y - 14, '#e879f9', 10, 90);
+          this.spawnBurst(v.x, v.y - 14, '#fde047', 8, 80);
+        }
+      }
+
+      this.pushComedyEffect({
+        kind: 'vortexPull',
+        x: g.x,
+        y: g.y,
+        radius: g.radius,
+        life: 1.55,
+        maxLife: 1.55,
+      });
+      this.pushParticle({
+        x: g.x,
+        y: g.y,
+        vx: 0,
+        vy: 0,
+        size: g.radius,
+        color: '#e879f9',
+        life: 0.6,
+        maxLife: 0.6,
+        ring: true,
+      });
+      this.spawnBurst(g.x, g.y, '#e879f9', 26, 170);
+      this.spawnBurst(g.x, g.y, '#facc15', 20, 150);
+      this.addFloatText(g.x, g.y - 68, t(this.lang, 'gadget.vortex.active'), '#e879f9', 1.3);
+      this.callbacks.onToast(t(this.lang, 'gadget.vortex.toast'), 'good');
     }
 
     this.callbacks.onHudDirty();
@@ -3630,7 +4036,11 @@ export class GameEngine {
                         ? 4.2
                         : kind === 'titan'
                           ? 4.4
-                          : 4.5,
+                          : kind === 'taxman'
+                            ? 4.2
+                            : kind === 'omega'
+                              ? 4.2
+                              : 4.5,
       spotlightDebuffTimer: 0,
       clipTimer: kind === 'troll' ? 3.8 : undefined,
       healAuraTimer: kind === 'lawyer' ? 3.6 : undefined,
@@ -3649,6 +4059,9 @@ export class GameEngine {
       camouflaged: kind === 'stealth' ? true : undefined,
       eliteAffix,
       vampTimer: eliteAffix === 'vampiric' ? 5.5 : undefined,
+      brittleTimer: 0,
+      arcticToasted: false,
+      vortexToasted: false,
     };
   }
 
@@ -3667,7 +4080,9 @@ export class GameEngine {
         kind === 'orbital' ||
         kind === 'algo' ||
         kind === 'dealer' ||
-        kind === 'titan'
+        kind === 'titan' ||
+        kind === 'taxman' ||
+        kind === 'omega'
       ) {
         (sfx as unknown as { playVoice?: (s: string) => void }).playVoice?.(kind);
       }
@@ -3708,6 +4123,8 @@ export class GameEngine {
       beaconBoostedIds: [],
       killswitchToasted: false,
       zeusBlessed: false,
+      arcticToasted: false,
+      vortexToasted: false,
       fleeing: false,
       fleeTimer: 0,
       walkPhase: Math.random() * 6,
@@ -4134,6 +4551,39 @@ export class GameEngine {
         this.callbacks.onHudDirty();
       }
 
+      // Day 11 Tax Glacier Cryo-Freeze tax-free tip: each VIP inside pays +$45 once!
+      if (
+        this.stageGadget &&
+        this.stageGadget.kind === 'freeze' &&
+        this.stageGadget.activeTimer > 0 &&
+        !v.arcticToasted &&
+        Math.hypot(v.x - this.stageGadget.x, v.y - this.stageGadget.y) <= this.stageGadget.radius
+      ) {
+        v.arcticToasted = true;
+        this.addEarnedGold(45);
+        this.spawnFlyingCoins(v.x, v.y - 18, 45, 4);
+        this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.freezeVip'), '#fde047', 1.24);
+        this.spawnBurst(v.x, v.y - 14, '#67e8f9', 10, 85);
+        sfx.coin();
+        this.callbacks.onHudDirty();
+      }
+
+      // Day 12 Singularity Gravity Vortex cosmic dividend: each VIP pays +$50 once!
+      if (
+        this.stageGadget &&
+        this.stageGadget.kind === 'vortex' &&
+        this.stageGadget.activeTimer > 0 &&
+        !v.vortexToasted
+      ) {
+        v.vortexToasted = true;
+        this.addEarnedGold(50);
+        this.spawnFlyingCoins(v.x, v.y - 18, 50, 5);
+        this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.vortexVip'), '#fde047', 1.24);
+        this.spawnBurst(v.x, v.y - 14, '#e879f9', 10, 85);
+        sfx.coin();
+        this.callbacks.onHudDirty();
+      }
+
       // Hype Beacon Lv.3B (Venture Vault): +$25 Valuation Multiplier once per VIP per Vault!
       for (const tw of this.towers) {
         if (
@@ -4201,6 +4651,52 @@ export class GameEngine {
               this.hero.hp = this.hero.maxHp;
               this.spawnBurst(this.hero.x, this.hero.y - 16, '#4ade80', 14, 90);
             }
+          }
+        }
+        if (this.hasPolicy('vip_bodyguards')) {
+          const frontGround = this.enemies
+            .filter((en) => !en.isFlying && en.hp > 0)
+            .sort((a, b) => b.dist - a.dist)[0];
+          const spawnLane: 0 | 1 = frontGround ? frontGround.lane : v.lane;
+          const lanePath = stage.sampledPaths[spawnLane];
+          const anchorDist = frontGround
+            ? Math.max(40, Math.min(lanePath.totalLength - 60, frontGround.dist + 44))
+            : Math.max(120, lanePath.totalLength - 180);
+          const anchor = sampleStagePathAt(this.stageId, spawnLane, anchorDist, 0);
+          const bgHp = Math.round((125 + this.hero.level * 16) * this.getGuardHpMult());
+          const bgDmg = Math.round((13 + this.hero.level * 2) * this.getTowerDamageMult());
+          const bgOffsets = [
+            { x: -18, y: -12 },
+            { x: 18, y: 12 },
+          ];
+          for (const off of bgOffsets) {
+            const gx = Math.max(40, Math.min(castle.x - 50, anchor.x + off.x));
+            const gy = Math.max(75, Math.min(660, anchor.y + off.y));
+            this.guards.push({
+              id: this.nextId++,
+              towerId: null,
+              x: gx,
+              y: gy,
+              homeX: gx,
+              homeY: gy,
+              hp: bgHp,
+              maxHp: bgHp,
+              damage: bgDmg,
+              armor: 0.2,
+              attackTimer: 0,
+              attackCooldown: 0.82,
+              engagedEnemyId: null,
+              respawnTimer: 0,
+              alive: true,
+              facing: -1,
+              walkPhase: Math.random() * 6,
+              hitFlash: 0,
+              lungeTimer: 0,
+              tempLife: 14,
+              variant: 'fan',
+              salutingVip: false,
+            });
+            this.spawnBurst(gx, gy - 10, '#fde047', 8, 70);
           }
         }
         this.redCarpetTimer = 3.8;
@@ -4944,6 +5440,8 @@ export class GameEngine {
     const summonedDuringTick: Enemy[] = [];
     const burnKilled: Enemy[] = [];
     const bossPhasesFromBurn: Enemy[] = [];
+    const pendingMirrorZapTargets: Array<Enemy | null> = [];
+    let pendingParachuteRug = false;
     let pendingLeakAlarm = 0;
     const spotlightActive =
       this.stageGadget !== null &&
@@ -4956,6 +5454,14 @@ export class GameEngine {
     const killswitchActive =
       this.stageGadget !== null &&
       this.stageGadget.kind === 'killswitch' &&
+      this.stageGadget.activeTimer > 0;
+    const freezeActive =
+      this.stageGadget !== null &&
+      this.stageGadget.kind === 'freeze' &&
+      this.stageGadget.activeTimer > 0;
+    const vortexActive =
+      this.stageGadget !== null &&
+      this.stageGadget.kind === 'vortex' &&
       this.stageGadget.activeTimer > 0;
     const spotlightDebuffDuration = this.hasPolicy('ring_light_filter') ? 2.8 : 2.0;
 
@@ -4973,6 +5479,32 @@ export class GameEngine {
       }
       if (e.glitchedTimer && e.glitchedTimer > 0) {
         e.glitchedTimer = Math.max(0, e.glitchedTimer - dt);
+      }
+      if (e.brittleTimer && e.brittleTimer > 0) {
+        e.brittleTimer = Math.max(0, e.brittleTimer - dt);
+      }
+      if (
+        freezeActive &&
+        this.stageGadget &&
+        !e.arcticToasted &&
+        Math.hypot(e.x - this.stageGadget.x, e.y - this.stageGadget.y) <= this.stageGadget.radius
+      ) {
+        e.arcticToasted = true;
+        e.brittleTimer = Math.max(e.brittleTimer ?? 0, 3.5);
+        e.slowFactor = Math.max(e.slowFactor, 0.45);
+        e.slowTimer = Math.max(e.slowTimer, 2.0);
+        if (e.camouflaged) this.revealStealthEnemy(e);
+      }
+      if (
+        vortexActive &&
+        this.stageGadget &&
+        !e.vortexToasted &&
+        Math.hypot(e.x - this.stageGadget.x, e.y - this.stageGadget.y) <= this.stageGadget.radius
+      ) {
+        e.vortexToasted = true;
+        e.slowFactor = Math.max(e.slowFactor, 0.45);
+        e.slowTimer = Math.max(e.slowTimer, 2.0);
+        if (e.camouflaged) this.revealStealthEnemy(e);
       }
       if (
         killswitchActive &&
@@ -5122,10 +5654,11 @@ export class GameEngine {
         }
       }
 
-      // Bespoke Boss active skills: Blogger, Sniffer, GDPR, Streamer, Judge
+      // Bespoke Boss active skills: all 12 Series Bosses
       if (e.isBoss) {
         e.bossAuraTimer -= dt;
         if (e.bossAuraTimer <= 0) {
+          let bossCastAura = true;
           if (e.kind === 'blogger') {
             e.bossAuraTimer = 6.5;
             this.pushComedyEffect({
@@ -5167,7 +5700,7 @@ export class GameEngine {
             }
             if (bestTower) {
               e.bossAuraTimer = 6.0;
-              bestTower.jamTimer = 3.2;
+              bestTower.jamTimer = this.getTowerDebuffDuration(3.2);
               this.pushComedyEffect({
                 kind: 'jamBeam',
                 x: e.x,
@@ -5189,6 +5722,7 @@ export class GameEngine {
               );
             } else {
               e.bossAuraTimer = 0.6;
+              bossCastAura = false;
             }
           } else if (e.kind === 'streamer') {
             e.bossAuraTimer = 6.2;
@@ -5321,7 +5855,7 @@ export class GameEngine {
               }
             }
             if (bestTower) {
-              bestTower.frozenTimer = 3.5;
+              bestTower.frozenTimer = this.getTowerDebuffDuration(3.5);
               this.pushComedyEffect({
                 kind: 'orbitalFreeze',
                 x: e.x,
@@ -5380,7 +5914,10 @@ export class GameEngine {
               }
             }
             if (bestTower) {
-              bestTower.jamTimer = Math.max(bestTower.jamTimer ?? 0, 2.8);
+              bestTower.jamTimer = Math.max(
+                bestTower.jamTimer ?? 0,
+                this.getTowerDebuffDuration(2.8)
+              );
               this.pushComedyEffect({
                 kind: 'algoScramble',
                 x: e.x,
@@ -5459,7 +5996,10 @@ export class GameEngine {
               }
             }
             if (bestTower) {
-              bestTower.diceDebuffTimer = Math.max(bestTower.diceDebuffTimer ?? 0, 4.0);
+              bestTower.diceDebuffTimer = Math.max(
+                bestTower.diceDebuffTimer ?? 0,
+                this.getTowerDebuffDuration(4.0)
+              );
               this.pushComedyEffect({
                 kind: 'dealerDice',
                 x: e.x,
@@ -5532,7 +6072,10 @@ export class GameEngine {
               }
             }
             if (bestTower) {
-              bestTower.frozenTimer = Math.max(bestTower.frozenTimer ?? 0, 3.0);
+              bestTower.frozenTimer = Math.max(
+                bestTower.frozenTimer ?? 0,
+                this.getTowerDebuffDuration(3.0)
+              );
               this.pushComedyEffect({
                 kind: 'zeusBolt',
                 x: bestTower.x,
@@ -5584,6 +6127,169 @@ export class GameEngine {
             }
             e.bubbleText = t(this.lang, 'bubble.titanPhase2');
             e.bubbleTimer = 2.6;
+          } else if (e.kind === 'taxman') {
+            e.bossAuraTimer = 6.0;
+            this.screenShake = Math.max(this.screenShake, 8);
+            const extTaxSfx = sfx as unknown as { taxZap?: () => void };
+            if (extTaxSfx.taxZap) extTaxSfx.taxZap();
+            else sfx.alarmSiren();
+
+            let bestTower: Tower | null = null;
+            let bestDist = Infinity;
+            for (const tw of this.towers) {
+              if ((tw.frozenTimer ?? 0) > 0) continue;
+              const d = Math.hypot(tw.x - e.x, tw.y - e.y);
+              if (d < bestDist) {
+                bestDist = d;
+                bestTower = tw;
+              }
+            }
+            if (!bestTower) {
+              for (const tw of this.towers) {
+                const d = Math.hypot(tw.x - e.x, tw.y - e.y);
+                if (d < bestDist) {
+                  bestDist = d;
+                  bestTower = tw;
+                }
+              }
+            }
+            const castle = this.getStage().castlePos;
+            if (bestTower) {
+              bestTower.frozenTimer = Math.max(
+                bestTower.frozenTimer ?? 0,
+                this.getTowerDebuffDuration(3.2)
+              );
+              this.pushComedyEffect({
+                kind: 'taxBeam',
+                x: e.x,
+                y: e.y - 28,
+                toX: bestTower.x,
+                toY: bestTower.y - 22,
+                radius: 48,
+                life: 0.9,
+                maxLife: 0.9,
+              });
+              this.spawnBurst(bestTower.x, bestTower.y - 22, '#67e8f9', 14, 90);
+              this.addFloatText(
+                bestTower.x,
+                bestTower.y - 44,
+                t(this.lang, 'float.orbitalFreeze'),
+                '#67e8f9',
+                1.15
+              );
+            } else {
+              this.pushComedyEffect({
+                kind: 'taxBeam',
+                x: e.x,
+                y: e.y - 28,
+                toX: castle.x - 18,
+                toY: castle.y - 34,
+                radius: 48,
+                life: 0.9,
+                maxLife: 0.9,
+              });
+            }
+            this.gold = Math.max(0, this.gold - 20);
+            this.addFloatText(e.x, e.y - 46, t(this.lang, 'float.taxmanTax'), '#67e8f9', 1.18);
+            const taxSummons: Array<{ kind: EnemyKind; back: number; side: number }> = [
+              { kind: 'tanker', back: 36, side: -14 },
+              { kind: 'stealth', back: 56, side: 14 },
+            ];
+            for (const spec of taxSummons) {
+              const m = this.createEnemyInstance(spec.kind, e.lane);
+              m.dist = Math.max(10, e.dist - spec.back);
+              m.laneOffset = spec.side;
+              const pos = sampleStagePathAt(this.stageId, m.lane, m.dist, m.laneOffset);
+              m.x = pos.x;
+              m.y = pos.y;
+              summonedDuringTick.push(m);
+              this.spawnBurst(m.x, m.y - 12, '#67e8f9', 8, 75);
+            }
+            e.bubbleText = t(this.lang, 'bubble.taxmanTax');
+            e.bubbleTimer = 2.6;
+            this.callbacks.onHudDirty();
+          } else if (e.kind === 'omega') {
+            e.bossAuraTimer = 6.0;
+            this.screenShake = Math.max(this.screenShake, 10);
+            const extOmegaSfx = sfx as unknown as { vortexCollapse?: () => void };
+            if (extOmegaSfx.vortexCollapse) extOmegaSfx.vortexCollapse();
+            else sfx.alarmSiren();
+
+            this.pushComedyEffect({
+              kind: 'vortexPull',
+              x: e.x,
+              y: e.y - 18,
+              radius: 180,
+              life: 1.0,
+              maxLife: 1.0,
+            });
+            for (const g of this.guards) {
+              if (g.alive && Math.hypot(g.x - e.x, g.y - e.y) <= 180) {
+                g.stunTimer = Math.max(g.stunTimer ?? 0, 1.8);
+                g.hitFlash = 1;
+              }
+            }
+            let bestTower: Tower | null = null;
+            let bestDist = Infinity;
+            for (const tw of this.towers) {
+              if ((tw.jamTimer ?? 0) > 0) continue;
+              const d = Math.hypot(tw.x - e.x, tw.y - e.y);
+              if (d < bestDist) {
+                bestDist = d;
+                bestTower = tw;
+              }
+            }
+            if (!bestTower) {
+              for (const tw of this.towers) {
+                const d = Math.hypot(tw.x - e.x, tw.y - e.y);
+                if (d < bestDist) {
+                  bestDist = d;
+                  bestTower = tw;
+                }
+              }
+            }
+            if (bestTower) {
+              bestTower.jamTimer = Math.max(
+                bestTower.jamTimer ?? 0,
+                this.getTowerDebuffDuration(3.0)
+              );
+              this.pushComedyEffect({
+                kind: 'algoScramble',
+                x: e.x,
+                y: e.y - 30,
+                toX: bestTower.x,
+                toY: bestTower.y - 24,
+                radius: 48,
+                life: 0.9,
+                maxLife: 0.9,
+              });
+              this.spawnBurst(bestTower.x, bestTower.y - 22, '#e879f9', 14, 90);
+              this.addFloatText(
+                bestTower.x,
+                bestTower.y - 44,
+                t(this.lang, 'float.algoScramble'),
+                '#e879f9',
+                1.16
+              );
+            }
+            const omegaSummons: Array<{ kind: EnemyKind; back: number; side: number }> = [
+              { kind: 'drone', back: 28, side: -16 },
+              { kind: 'drone', back: 48, side: 16 },
+              { kind: 'stealth', back: 62, side: -14 },
+              { kind: 'lawyer', back: 76, side: 14 },
+            ];
+            for (const spec of omegaSummons) {
+              const m = this.createEnemyInstance(spec.kind, e.lane);
+              m.dist = Math.max(10, e.dist - spec.back);
+              m.laneOffset = spec.side;
+              const pos = sampleStagePathAt(this.stageId, m.lane, m.dist, m.laneOffset);
+              m.x = pos.x;
+              m.y = pos.y;
+              summonedDuringTick.push(m);
+              this.spawnBurst(m.x, m.y - (m.isFlying ? 24 : 12), '#e879f9', 8, 75);
+            }
+            e.bubbleText = t(this.lang, 'bubble.omegaPhase2');
+            e.bubbleTimer = 2.6;
           } else {
             e.bossAuraTimer = 6.0;
             this.pushParticle({
@@ -5605,6 +6311,9 @@ export class GameEngine {
             }
             e.bubbleText = t(this.lang, 'bubble.gdprArticle83');
             e.bubbleTimer = 2.6;
+          }
+          if (bossCastAura && this.relicId === 'mirror_shield') {
+            pendingMirrorZapTargets.push(e);
           }
         }
       }
@@ -5809,10 +6518,36 @@ export class GameEngine {
         // Breached the Castle!
         this.cleanupEnemyTracking(e.id);
         this.lives = Math.max(0, this.lives - e.lifeCost);
+        this.waveDamageTaken += e.lifeCost;
+        this.totalDamageTaken += e.lifeCost;
+        if (this.relicId === 'mirror_shield') {
+          pendingMirrorZapTargets.push(null);
+        }
         this.screenShake = Math.max(this.screenShake, e.isBoss ? 16 : 8);
         const castle = stage.castlePos;
         this.addFloatText(castle.x - 30, castle.y - 24, `-${e.lifeCost} ${t(this.lang, 'stat.hp')}`, '#ef4444', 1.3);
-        if (!this.ironMode && this.lives <= 0 && this.hasPolicy('blame_intern') && !this.internShieldUsed) {
+        if (
+          !this.ironMode &&
+          this.lives <= 0 &&
+          this.relicId === 'golden_parachute' &&
+          !this.parachuteUsed
+        ) {
+          this.parachuteUsed = true;
+          this.lives = Math.min(this.maxLives, 6);
+          this.screenShake = Math.max(this.screenShake, 12);
+          pendingParachuteRug = true;
+          this.spawnBurst(castle.x - 24, castle.y - 16, '#fde047', 22, 130);
+          this.addFloatText(
+            castle.x - 40,
+            castle.y - 56,
+            t(this.lang, 'float.parachuteSave'),
+            '#fde047',
+            1.32
+          );
+          this.callbacks.onToast(t(this.lang, 'float.parachuteSave'), 'good');
+          sfx.vipSuccess();
+          this.callbacks.onHudDirty();
+        } else if (!this.ironMode && this.lives <= 0 && this.hasPolicy('blame_intern') && !this.internShieldUsed) {
           this.internShieldUsed = true;
           this.lives = 5;
           this.screenShake = Math.max(this.screenShake, 12);
@@ -5867,6 +6602,10 @@ export class GameEngine {
     }
     this.enemies = alive;
 
+    if (pendingParachuteRug && !this.gameOver) {
+      this.triggerParachuteRugSweep();
+    }
+
     for (const bk of burnKilled) {
       this.damageEnemy(bk, 999, 'true');
     }
@@ -5876,11 +6615,119 @@ export class GameEngine {
       }
     }
 
+    if (pendingMirrorZapTargets.length > 0 && !this.gameOver) {
+      for (const preferred of pendingMirrorZapTargets) {
+        this.fireMirrorShieldZap(preferred);
+      }
+    }
+
     // Apply puddle-inspection alarm AFTER finalizing `this.enemies` so any triggered raid appends safely
     if (pendingLeakAlarm > 0) {
       this.addLeakAlarm(pendingLeakAlarm);
       this.callbacks.onHudDirty();
     }
+  }
+
+  private triggerParachuteRugSweep(): void {
+    const castle = this.getStage().castlePos;
+    const rugSpot = closestStageRoadSample(this.stageId, castle.x - 115, castle.y);
+    const rx = rugSpot.x;
+    const ry = rugSpot.y;
+    const sweepRadius = 135;
+
+    const trapped: Enemy[] = [];
+    const remaining: Enemy[] = [];
+    for (const en of this.enemies) {
+      if (!en.isBoss && !en.isFlying && trapped.length < 8 && Math.hypot(en.x - rx, en.y - ry) <= sweepRadius) {
+        if (en.camouflaged) {
+          this.revealStealthEnemy(en);
+        }
+        if (en.engagedByGuardId !== null) {
+          this.releaseGuardFromEnemy(en.engagedByGuardId, en.id);
+          en.engagedByGuardId = null;
+        }
+        if (en.engagedByHero) {
+          en.engagedByHero = false;
+          if (this.hero.engagedEnemyId === en.id) this.hero.engagedEnemyId = null;
+        }
+        trapped.push(en);
+      } else {
+        if (Math.hypot(en.x - castle.x, en.y - castle.y) <= 240) {
+          en.stunTimer = Math.max(en.stunTimer, 1.8);
+          en.dist = Math.max(10, en.dist - (en.isBoss ? 45 : 95));
+          const pos = sampleStagePathAt(this.stageId, en.lane, en.dist, en.laneOffset);
+          en.x = pos.x;
+          en.y = pos.y;
+        }
+        remaining.push(en);
+      }
+    }
+    this.enemies = remaining;
+
+    const beforePuddles = this.leakPuddles.length;
+    this.leakPuddles = this.leakPuddles.filter((p) => Math.hypot(p.x - rx, p.y - ry) > sweepRadius + 24);
+    const cleaned = beforePuddles - this.leakPuddles.length;
+    this.leakAlarm = Math.max(0, this.leakAlarm - (25 + cleaned * 6));
+
+    this.fakeRugs.push({
+      id: this.nextId++,
+      x: rx,
+      y: ry,
+      radius: 56,
+      elapsed: 0,
+      duration: 25,
+      trapped,
+      cleanedPuddles: cleaned,
+    });
+    this.spawnBurst(rx, ry, '#fbbf24', 18, 110);
+    sfx.rugSweep();
+    this.callbacks.onHudDirty();
+  }
+
+  private fireMirrorShieldZap(preferredTarget: Enemy | null): void {
+    if (this.enemies.length === 0) return;
+    let target: Enemy | null = null;
+    if (preferredTarget && preferredTarget.hp > 0 && this.enemies.includes(preferredTarget)) {
+      target = preferredTarget;
+    } else {
+      for (const cand of this.enemies) {
+        if (cand.hp <= 0) continue;
+        if (!target) {
+          target = cand;
+          continue;
+        }
+        if (cand.isBoss !== target.isBoss) {
+          if (cand.isBoss) target = cand;
+          continue;
+        }
+        if (cand.hp > target.hp || (cand.hp === target.hp && cand.dist > target.dist)) {
+          target = cand;
+        }
+      }
+    }
+    if (!target) return;
+    if (target.camouflaged) {
+      this.revealStealthEnemy(target);
+    }
+    const castle = this.getStage().castlePos;
+    const tx = target.x;
+    const ty = target.y - (target.isFlying ? 28 : 16);
+    this.pushComedyEffect({
+      kind: 'mirrorZap',
+      x: castle.x - 24,
+      y: castle.y - 46,
+      toX: tx,
+      toY: ty,
+      radius: 44,
+      life: 0.72,
+      maxLife: 0.72,
+    });
+    const extMirrorSfx = sfx as unknown as { mirrorZap?: () => void };
+    if (extMirrorSfx.mirrorZap) extMirrorSfx.mirrorZap();
+    else sfx.magic();
+    this.spawnBurst(tx, ty, '#67e8f9', 12, 95);
+    this.addFloatText(tx, target.y - 44, t(this.lang, 'float.mirrorZap'), '#67e8f9', 1.18);
+    this.damageEnemy(target, 180, 'true');
   }
 
   private triggerVampiricHeal(e: Enemy): void {
@@ -5968,6 +6815,17 @@ export class GameEngine {
         continue;
       }
       if (tw.type === 'barracks') continue;
+
+      if (
+        this.hasPolicy('stealth_floodlight') &&
+        (tw.type === 'archer' || tw.type === 'mage')
+      ) {
+        for (const en of this.enemies) {
+          if (en.camouflaged && Math.hypot(en.x - tw.x, en.y - tw.y) <= 120) {
+            this.revealStealthEnemy(en);
+          }
+        }
+      }
 
       const policyRate = this.hasPolicy('rage_overclock') ? 1.16 : 1;
       const internRate =
@@ -6639,8 +7497,20 @@ export class GameEngine {
     if ((e.glitchedTimer ?? 0) > 0) {
       dmg = Math.max(1, Math.round(dmg * 1.25));
     }
+    if ((e.brittleTimer ?? 0) > 0) {
+      dmg = Math.max(1, Math.round(dmg * 1.35));
+    }
     if (this.hasPolicy('ring_light_filter') && e.slowTimer > 0 && e.slowFactor > 0) {
       dmg = Math.max(1, Math.round(dmg * 1.15));
+    }
+    if (
+      this.hasPolicy('stealth_floodlight') &&
+      e.kind === 'stealth' &&
+      !e.camouflaged &&
+      srcTw &&
+      (srcTw.type === 'archer' || srcTw.type === 'mage')
+    ) {
+      dmg = Math.max(1, Math.round(dmg * 1.2));
     }
     if (srcTw && (e.isFlying || e.isBoss) && this.starUpgrades.anti_air > 0) {
       if (srcTw.type === 'archer' || srcTw.type === 'mage') {
@@ -6694,9 +7564,10 @@ export class GameEngine {
       this.addEarnedGold(reward);
       this.stats.enemiesBlocked++;
 
-      // Live Hype Combo Counter (4.2s decay window, milestones at 10 / 25 / 50 / +25)
+      // Live Hype Combo Counter (4.2s decay window, 6.7s with Combo Banker; milestones at 10 / 25 / 50 / +25)
       this.comboCount++;
-      this.comboTimer = 4.2;
+      const hasComboBanker = this.hasPolicy('combo_banker');
+      this.comboTimer = hasComboBanker ? 6.7 : 4.2;
       if (this.comboCount > (this.stats.maxCombo ?? 0)) {
         this.stats.maxCombo = this.comboCount;
       }
@@ -6716,6 +7587,9 @@ export class GameEngine {
         comboTier = 3 + Math.floor((this.comboCount - 50) / 25);
       }
       if (comboBonus > 0) {
+        if (hasComboBanker) {
+          comboBonus *= 2;
+        }
         this.addEarnedGold(comboBonus);
         this.pushComedyEffect({
           kind: 'comboMilestone',
@@ -6735,6 +7609,30 @@ export class GameEngine {
         );
         this.spawnBurst(e.x, e.y - 18, comboTier >= 2 ? '#e879f9' : '#fde047', 16, 120);
         (sfx as unknown as { comboMilestone?: (tier?: number) => void }).comboMilestone?.(comboTier);
+      }
+
+      if (e.kind === 'drone' && this.hasPolicy('drone_bounty')) {
+        const bounty = this.funMutators.has('double_gold') ? 36 : 18;
+        this.addEarnedGold(bounty);
+        this.spawnFlyingCoins(e.x, e.y - 26, bounty, 2);
+        this.addFloatText(e.x, e.y - 44, `+$${bounty}`, '#38bdf8', 1.08);
+        for (const other of this.enemies) {
+          if (Math.hypot(other.x - e.x, other.y - e.y) <= 95) {
+            other.slowTimer = Math.max(other.slowTimer, 2.2);
+            other.slowFactor = Math.max(other.slowFactor, 0.38);
+          }
+        }
+        this.pushParticle({
+          x: e.x,
+          y: e.y - 12,
+          vx: 0,
+          vy: 0,
+          size: 95,
+          color: '#38bdf8',
+          life: 0.36,
+          maxLife: 0.36,
+          ring: true,
+        });
       }
 
       // Scandal Billboard Truck ('tanker') pop-out: bursts open and spills 3 fast Copycat Devs!
@@ -6862,7 +7760,11 @@ export class GameEngine {
                       ? '#f59e0b'
                       : boss.kind === 'titan'
                         ? '#38bdf8'
-                        : '#60a5fa';
+                        : boss.kind === 'taxman'
+                          ? '#67e8f9'
+                          : boss.kind === 'omega'
+                            ? '#f59e0b'
+                            : '#60a5fa';
     this.spawnBurst(boss.x, boss.y - 16, accentColor, 26, 155);
     this.spawnBurst(boss.x, boss.y - 16, '#fde047', 16, 120);
     this.pushParticle({
@@ -7139,6 +8041,67 @@ export class GameEngine {
         { kind: 'drone', bubbleKey: 'float.droneFlash', back: 72, side: 16 },
         { kind: 'stealth', bubbleKey: 'bubble.auditorLeak', back: 92, side: 0 }
       );
+    } else if (boss.kind === 'taxman') {
+      const castle = this.getStage().castlePos;
+      (sfx as unknown as { taxZap?: () => void }).taxZap?.();
+      this.pushComedyEffect({
+        kind: 'taxBeam',
+        x: boss.x,
+        y: boss.y - 26,
+        toX: castle.x - 18,
+        toY: castle.y - 34,
+        radius: 185,
+        life: 1.0,
+        maxLife: 1.0,
+      });
+      boss.bossShieldTimer = 4.2;
+      boss.bubbleText = t(this.lang, 'bubble.taxmanPhase2');
+      boss.bubbleTimer = 3.6;
+      this.addLeakAlarm(10);
+      this.addFloatText(
+        boss.x,
+        boss.y - 54,
+        t(this.lang, 'float.taxmanPhase2'),
+        '#67e8f9',
+        1.4
+      );
+      this.callbacks.onToast(t(this.lang, 'toast.bossIncomingTaxman'), 'warn');
+      escortsToSpawn.push(
+        { kind: 'lawyer', bubbleKey: 'bubble.lawyerHeal', back: 28, side: -16 },
+        { kind: 'lawyer', bubbleKey: 'bubble.lawyerHeal', back: 48, side: 16 },
+        { kind: 'drone', bubbleKey: 'float.droneFlash', back: 64, side: -14 },
+        { kind: 'drone', bubbleKey: 'float.droneFlash', back: 82, side: 14 },
+        { kind: 'stealth', bubbleKey: 'bubble.auditorLeak', back: 100, side: 0 }
+      );
+    } else if (boss.kind === 'omega') {
+      (sfx as unknown as { vortexCollapse?: () => void }).vortexCollapse?.();
+      this.pushComedyEffect({
+        kind: 'vortexPull',
+        x: boss.x,
+        y: boss.y - 20,
+        radius: 210,
+        life: 1.15,
+        maxLife: 1.15,
+      });
+      boss.bossShieldTimer = 5.0;
+      boss.bubbleText = t(this.lang, 'bubble.omegaPhase2');
+      boss.bubbleTimer = 3.8;
+      this.addLeakAlarm(14);
+      this.addFloatText(
+        boss.x,
+        boss.y - 56,
+        t(this.lang, 'float.omegaPhase2'),
+        '#fde047',
+        1.44
+      );
+      this.callbacks.onToast(t(this.lang, 'toast.bossIncomingOmega'), 'warn');
+      escortsToSpawn.push(
+        { kind: 'tanker', bubbleKey: 'bubble.auditEscort', back: 30, side: 0 },
+        { kind: 'drone', bubbleKey: 'float.droneFlash', back: 48, side: -16 },
+        { kind: 'drone', bubbleKey: 'float.droneFlash', back: 68, side: 16 },
+        { kind: 'lawyer', bubbleKey: 'bubble.lawyerHeal', back: 86, side: -14 },
+        { kind: 'lawyer', bubbleKey: 'bubble.lawyerHeal', back: 104, side: 14 }
+      );
     } else {
       boss.bubbleText = t(this.lang, 'bubble.gdprPhase2');
       boss.bubbleTimer = 3.2;
@@ -7299,6 +8262,22 @@ export class GameEngine {
         this.spawnFlyingCoins(castle.x - 36, castle.y - 36, shellGold, 2);
         this.addFloatText(castle.x - 36, castle.y - 56, `+$${shellGold}`, '#fde047', 1.12);
       }
+      if (this.relicId === 'golden_parachute' && this.waveDamageTaken === 0) {
+        const perfectGold = this.funMutators.has('double_gold') ? 56 : 28;
+        this.addEarnedGold(perfectGold);
+        this.leakAlarm = Math.max(0, this.leakAlarm - 6);
+        const castle = this.getStage().castlePos;
+        this.spawnFlyingCoins(castle.x - 42, castle.y - 44, perfectGold, 3);
+        this.addFloatText(
+          castle.x - 42,
+          castle.y - 72,
+          t(this.lang, 'float.perfectWave'),
+          '#fde047',
+          1.2
+        );
+        this.spawnBurst(castle.x - 32, castle.y - 24, '#fde047', 12, 95);
+        sfx.coin();
+      }
 
       // Hype Beacon wave-end dividend ($12 Lv1, $20 Lv2/Lv3A, $42 Lv3B * mastery * overclock)
       let beaconPaidAny = false;
@@ -7376,12 +8355,26 @@ export class GameEngine {
         if (this.stageId === 'olympus') {
           this.unlockAchievement('olympus_god');
         }
+        if (this.stageId === 'arctic') {
+          this.unlockAchievement('arctic_vault');
+        }
+        if (this.stageId === 'blackhole') {
+          this.unlockAchievement('singularity_lord');
+        }
+        if (
+          ENDGAME_PERFECT_STAGES.has(this.stageId) &&
+          this.lives >= this.maxLives &&
+          this.totalDamageTaken === 0
+        ) {
+          this.unlockAchievement('perfect_wave_streak');
+        }
         if (this.heroId === 'vc_whale') {
           this.unlockAchievement('whale_tycoon');
         }
         if (loadHeroWins().length >= 3) {
           this.unlockAchievement('hero_trio');
         }
+        this.checkPolicyMogulAchievement();
         this.checkTrilogyLordAchievement();
         this.checkStarCollectorAchievement();
         this.stats.mvpTower = this.getMvpTower();

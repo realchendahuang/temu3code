@@ -24,6 +24,7 @@ import {
   Database,
   Dice5,
   Dices,
+  Download,
   Droplet,
   Dumbbell,
   Eraser,
@@ -51,6 +52,7 @@ import {
   MousePointerClick,
   Music,
   Newspaper,
+  Orbit,
   Pause,
   Plane,
   Play,
@@ -77,6 +79,7 @@ import {
   Trees,
   Trophy,
   Truck,
+  Upload,
   UserCheck,
   Volume2,
   VolumeX,
@@ -176,7 +179,10 @@ export type IconName =
   | 'dices'
   | 'dice5'
   | 'cloudLightning'
-  | 'fastForward';
+  | 'fastForward'
+  | 'download'
+  | 'upload'
+  | 'orbit';
 
 const ICON_NODES: Record<IconName, LucideIconNode> = {
   shield: Shield,
@@ -265,6 +271,9 @@ const ICON_NODES: Record<IconName, LucideIconNode> = {
   dice5: Dice5,
   cloudLightning: CloudLightning,
   fastForward: FastForward,
+  download: Download,
+  upload: Upload,
+  orbit: Orbit,
 };
 
 const svgInnerCache = new Map<IconName, string>();

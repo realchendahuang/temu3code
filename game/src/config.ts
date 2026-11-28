@@ -114,6 +114,8 @@ export const RELICS: RelicDef[] = [
   { id: 'kevlar_suit', icon: 'shieldCheck', accent: 'amber' },
   { id: 'overtime_coffee', icon: 'flame', accent: 'emerald' },
   { id: 'glass_cannon', icon: 'zap', accent: 'crimson' },
+  { id: 'mirror_shield', icon: 'shield', accent: 'cyan' },
+  { id: 'golden_parachute', icon: 'lifeBuoy', accent: 'gold' },
 ];
 
 export const FUN_MUTATORS: Array<{ id: FunMutatorId; icon: IconName }> = [
@@ -277,6 +279,54 @@ export const POLICY_POOL: PolicyChoice[] = [
     titleEn: 'Charity PR Stunt',
     descZh: '每有 2 位大厂金主进门，城堡回 +1 口碑且老板回满血。',
     descEn: 'Every 2nd VIP reaching the gate restores +1 Reputation and heals Theo to full.',
+  },
+  {
+    id: 'drone_bounty',
+    icon: 'plane',
+    titleZh: '无人机悬赏令',
+    titleEn: 'Drone Bounty',
+    descZh: '击落偷拍无人机额外赏 $18，并减速下方 95px 内敌人 2.2s。',
+    descEn: 'Drone kills grant +$18 bonus cash and slow enemies within 95px for 2.2s.',
+  },
+  {
+    id: 'overclock_surge',
+    icon: 'zap',
+    titleZh: '超频共振网',
+    titleEn: 'Overclock Surge',
+    descZh: '每座满级超频塔令全图所有防御塔伤害 +6%。',
+    descEn: 'Each Lv.4 Overclocked tower grants +6% global tower damage.',
+  },
+  {
+    id: 'combo_banker',
+    icon: 'coins',
+    titleZh: '连击复利银行',
+    titleEn: 'Combo Banker',
+    descZh: '连击维持时间延长 +2.5s，连击里程碑现金奖励翻倍。',
+    descEn: 'Combo window lasts +2.5s longer and Combo Milestone cash pays 2x.',
+  },
+  {
+    id: 'stealth_floodlight',
+    icon: 'search',
+    titleZh: '全图防偷拍探照',
+    titleEn: 'Stealth Floodlight',
+    descZh: '热评塔与流量魔塔自动照出 120px 内卧底记者，对其伤害 +20%。',
+    descEn: 'Hot-Take and Hype towers reveal Stealth Moles within 120px and deal +20% DMG to them.',
+  },
+  {
+    id: 'vip_bodyguards',
+    icon: 'shieldCheck',
+    titleZh: '金主随行保镖',
+    titleEn: 'VIP Bodyguards',
+    descZh: '每位大厂金主进门都在前线召唤 2 名临时粉丝保镖助战 14s。',
+    descEn: 'Every VIP reaching the gate deploys 2 temporary Fan Guards for 14s.',
+  },
+  {
+    id: 'zero_day_patch',
+    icon: 'power',
+    titleZh: '热更新外挂补丁',
+    titleEn: 'Zero-Day Patch',
+    descZh: '所有地图机关费用立减 30%，冷却时间缩短 25%。',
+    descEn: 'All Map Gadgets cost -30% less and recharge -25% faster.',
   },
 ];
 
@@ -446,10 +496,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'boss_rush_king',
     icon: 'swords',
-    titleZh: '十大 Boss 车轮战之王',
+    titleZh: '十二大 Boss 车轮战之王',
     titleEn: 'Boss Rush Champion',
-    descZh: '在 Boss 车轮战模式下连破全部 10 大 Boss。',
-    descEn: 'Defeat all 10 Series Bosses back-to-back in Boss Rush mode.',
+    descZh: '在 Boss 车轮战模式下连破全部 12 大 Boss。',
+    descEn: 'Defeat all 12 Series Bosses back-to-back in Boss Rush mode.',
   },
   {
     id: 'daily_streak',
@@ -554,6 +604,54 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     titleEn: 'Whale Tycoon',
     descZh: '使用投资大佬赢得任意一局胜利。',
     descEn: 'Win a run playing as VC Whale.',
+  },
+  {
+    id: 'arctic_vault',
+    icon: 'snowflake',
+    titleZh: '冰川避税大师',
+    titleEn: 'Arctic Vault',
+    descZh: '挺过第十一天：极地避税，击退全球税务总督。',
+    descEn: 'Clear Day 11: Tax Glacier and defeat the Global Tax Marshal.',
+  },
+  {
+    id: 'singularity_lord',
+    icon: 'sparkles',
+    titleZh: '奇点主宰者',
+    titleEn: 'Singularity Lord',
+    descZh: '挺过第十二天：黑洞奇点，正面击败纪元清算者。',
+    descEn: 'Clear Day 12: Singularity and defeat The Singularity.',
+  },
+  {
+    id: 'twelve_day_complete',
+    icon: 'crown',
+    titleZh: '十二日完整传奇',
+    titleEn: '12-Day Complete Legend',
+    descZh: '打通全部三幕十二天关卡，铸就完整公关传奇。',
+    descEn: 'Clear ALL 12 Days across all 3 Acts of Temu3 Kingdom.',
+  },
+  {
+    id: 'apex_36',
+    icon: 'star',
+    titleZh: '三十六星登峰造极',
+    titleEn: 'Apex 36 Stars',
+    descZh: '集齐全部 36 / 36 颗战役星星。',
+    descEn: 'Collect all 36 / 36 Campaign Stars.',
+  },
+  {
+    id: 'policy_mogul',
+    icon: 'layers',
+    titleZh: '董事会大鳄',
+    titleEn: 'Policy Mogul',
+    descZh: '单局叠满 4+ 政策且 3+ 超频，或激活 6+ 政策。',
+    descEn: 'Stack 4+ Policies & 3+ Overclocks, or 6+ Policies in one run.',
+  },
+  {
+    id: 'perfect_wave_streak',
+    icon: 'shieldCheck',
+    titleZh: '终局零漏防线',
+    titleEn: 'Untouchable Endgame',
+    descZh: '在第八至十二天任意一关以零掉血通关。',
+    descEn: 'Clear any Day 8-12 stage with 0 Reputation lost.',
   },
 ];
 
@@ -1078,6 +1176,34 @@ export const ENEMY_ARCHETYPES: Record<EnemyKind, EnemyArchetype> = {
     nameZh: '云端造物主',
     nameEn: 'Cloud Titan',
   },
+  taxman: {
+    kind: 'taxman',
+    hp: 8400,
+    speed: 24,
+    armor: 0.48,
+    magicResist: 0.44,
+    reward: 800,
+    lifeCost: 20,
+    radius: 38,
+    attackDamage: 66,
+    isBoss: true,
+    nameZh: '全球税务总督',
+    nameEn: 'Global Tax Marshal',
+  },
+  omega: {
+    kind: 'omega',
+    hp: 10000,
+    speed: 25,
+    armor: 0.48,
+    magicResist: 0.48,
+    reward: 1000,
+    lifeCost: 25,
+    radius: 40,
+    attackDamage: 74,
+    isBoss: true,
+    nameZh: '纪元清算者',
+    nameEn: 'The Singularity',
+  },
 };
 
 function makeSeq(
@@ -1252,6 +1378,8 @@ const ENDLESS_BOSS_CYCLE: readonly EnemyKind[] = [
   'algo',
   'dealer',
   'titan',
+  'taxman',
+  'omega',
 ];
 
 export function generateEndlessWave(waveNumber: number): WaveDef {
@@ -1312,7 +1440,7 @@ export function generateEndlessWave(waveNumber: number): WaveDef {
 }
 
 // =========================================================================
-// Multi-Stage Campaign Configuration (10-Day 3-Act PR Survival Trilogy)
+// Multi-Stage Campaign Configuration (12-Day 3-Act Complete PR Survival Saga)
 // =========================================================================
 
 export interface StageEntryMarker {
@@ -1335,7 +1463,9 @@ export interface StageConfig {
     | 'map-moon'
     | 'map-meta'
     | 'map-casino'
-    | 'map-olympus';
+    | 'map-olympus'
+    | 'map-arctic'
+    | 'map-blackhole';
   nameZh: string;
   nameEn: string;
   descZh: string;
@@ -1358,7 +1488,9 @@ export interface StageConfig {
     | 'moon'
     | 'meta'
     | 'casino'
-    | 'olympus';
+    | 'olympus'
+    | 'arctic'
+    | 'blackhole';
   startingGold: number;
 }
 
@@ -3381,13 +3513,513 @@ const OLYMPUS_CAMPAIGN_WAVES: WaveDef[] = [
   },
 ];
 
+// Stage 11: Arctic Tax Glacier Vault — Aurora-lit glacial bridges converging at central Cryo-Freeze Vault Seal (565, 355)!
+const ARCTIC_RAW_PATHS: [Vec2[], Vec2[]] = [
+  // Lane 0: North Glacier (active from Wave 1!)
+  [
+    { x: -30, y: 166 },
+    { x: 170, y: 166 },
+    { x: 360, y: 255 },
+    { x: 565, y: 355 },
+    { x: 730, y: 202 },
+    { x: 918, y: 215 },
+    { x: 1022, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+  // Lane 1: Vault Trench (active from Wave 1!)
+  [
+    { x: -30, y: 548 },
+    { x: 170, y: 548 },
+    { x: 360, y: 455 },
+    { x: 565, y: 355 },
+    { x: 730, y: 508 },
+    { x: 918, y: 492 },
+    { x: 1022, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+];
+
+const ARCTIC_SAMPLED_PATHS: [SampledPath, SampledPath] = [
+  buildSmoothPath(ARCTIC_RAW_PATHS[0]),
+  buildSmoothPath(ARCTIC_RAW_PATHS[1]),
+];
+
+const ARCTIC_TOWER_PADS: TowerPad[] = [
+  { id: 'a1', x: 190, y: 290, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 190, 178) },
+  { id: 'a2', x: 190, y: 428, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 190, 538) },
+  { id: 'a3', x: 378, y: 142, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 360, 255) },
+  { id: 'a4', x: 378, y: 568, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 360, 455) },
+  { id: 'a5', x: 565, y: 224, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 565, 355) },
+  { id: 'a6', x: 565, y: 488, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 565, 355) },
+  { id: 'a7', x: 835, y: 355, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 835, 208) },
+  { id: 'a8', x: 835, y: 118, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 835, 208) },
+  { id: 'a9', x: 835, y: 594, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 835, 500) },
+  { id: 'a10', x: 1024, y: 232, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 1022, 350) },
+];
+
+const ARCTIC_CAMPAIGN_WAVES: WaveDef[] = [
+  {
+    waveNumber: 1,
+    titleZh: '极光破冰：查税先锋踩着冰桥杀到金库！',
+    titleEn: 'Icebreaker Audit: Dual Glacier Opening!',
+    events: makeSeq([
+      [0.3, 0, 'dev', 5, 0.96],
+      [0.7, 1, 'troll', 5, 0.92],
+      [2.6, 0, 'drone', 4, 0.95],
+      [3.6, 1, 'stealth', 3, 1.45],
+      [5.0, 0, 'vip', 1, 1],
+      [6.4, 1, 'fork', 7, 0.78],
+      [8.2, 0, 'troll', 6, 0.82],
+    ]),
+  },
+  {
+    waveNumber: 2,
+    titleZh: '极地巡航侦察：冰原机群与卧底突袭',
+    titleEn: 'Polar Recon: Arctic Drones & Moles',
+    events: makeSeq([
+      [0.3, 0, 'drone', 5, 0.88],
+      [0.8, 1, 'drone', 5, 0.92],
+      [1.4, 1, 'troll', 6, 0.84],
+      [2.8, 0, 'stealth', 4, 1.35],
+      [4.6, 1, 'vip', 1, 1],
+      [6.2, 0, 'lawyer', 3, 1.7],
+      [7.4, 1, 'fork', 8, 0.7],
+      [9.4, 0, 'tanker', 1, 1],
+      [11.6, 0, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 3,
+    titleZh: '冰库合流警报：一键冻结资产打脆全场！',
+    titleEn: 'Vault Choke: Trigger Asset Freeze!',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 5, 1.35],
+      [0.7, 1, 'veteran', 5, 1.35],
+      [1.6, 1, 'lawyer', 3, 1.65],
+      [2.5, 0, 'drone', 5, 0.82],
+      [3.4, 1, 'stealth', 4, 1.3],
+      [5.0, 0, 'vip', 1, 1],
+      [6.4, 1, 'drone', 5, 0.82],
+      [8.4, 0, 'tanker', 1, 1],
+      [9.6, 1, 'tanker', 1, 1],
+      [11.2, 1, 'vip', 1, 1],
+      [12.6, 0, 'auditor', 5, 1.28],
+    ]),
+  },
+  {
+    waveNumber: 4,
+    titleZh: '冰川重装查账：破冰车队 × 律政护航',
+    titleEn: 'Glacier Convoy: Armored Trucks & Lawyers',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 5, 1.28],
+      [0.6, 1, 'veteran', 5, 1.28],
+      [1.8, 0, 'lawyer', 4, 1.5],
+      [2.8, 0, 'drone', 6, 0.74],
+      [3.6, 0, 'stealth', 4, 1.22],
+      [5.6, 1, 'vip', 1, 1],
+      [6.8, 1, 'lawyer', 4, 1.5],
+      [7.8, 1, 'drone', 6, 0.74],
+      [9.4, 0, 'tanker', 2, 2.2],
+      [10.8, 1, 'tanker', 1, 1],
+      [12.0, 0, 'vip', 1, 1],
+      [13.4, 0, 'troll', 11, 0.5],
+    ]),
+  },
+  {
+    waveNumber: 5,
+    titleZh: '免税红毯大游行：三条极光金主齐进库！',
+    titleEn: 'Tax-Haven Parade: Triple VIP Vault Run!',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [0.8, 0, 'drone', 6, 0.68],
+      [1.0, 1, 'troll', 11, 0.5],
+      [2.6, 1, 'stealth', 5, 1.18],
+      [5.0, 1, 'vip', 1, 1],
+      [6.2, 0, 'lawyer', 4, 1.44],
+      [6.6, 1, 'auditor', 6, 1.15],
+      [8.6, 1, 'drone', 6, 0.68],
+      [9.4, 0, 'tanker', 2, 2.2],
+      [10.6, 1, 'tanker', 2, 2.2],
+      [11.6, 0, 'vip', 1, 1],
+      [12.8, 0, 'veteran', 6, 1.12],
+      [13.6, 1, 'lawyer', 4, 1.44],
+    ]),
+  },
+  {
+    waveNumber: 6,
+    titleZh: '暴风雪饱和强攻：陆空潜三线合围',
+    titleEn: 'Blizzard Blitz: Air, Stealth & Heavy Push',
+    events: makeSeq([
+      [0.2, 0, 'drone', 7, 0.6],
+      [0.6, 1, 'drone', 7, 0.6],
+      [1.2, 0, 'fork', 12, 0.46],
+      [1.6, 1, 'troll', 12, 0.46],
+      [2.8, 0, 'stealth', 5, 1.12],
+      [3.4, 1, 'stealth', 5, 1.15],
+      [5.4, 0, 'vip', 1, 1],
+      [6.4, 0, 'auditor', 6, 1.12],
+      [6.8, 1, 'veteran', 6, 1.12],
+      [8.0, 0, 'lawyer', 5, 1.38],
+      [9.6, 0, 'tanker', 2, 2.0],
+      [10.8, 1, 'tanker', 2, 2.0],
+      [12.4, 1, 'vip', 1, 1],
+      [13.8, 1, 'lawyer', 5, 1.34],
+    ]),
+  },
+  {
+    waveNumber: 7,
+    titleZh: '离岸稽查风暴：满编律政铁壁 × 宣传车阵',
+    titleEn: 'Offshore Audit: Legal Wall & Truck Fleet',
+    events: makeSeq([
+      [0.3, 0, 'lawyer', 5, 1.34],
+      [0.5, 1, 'lawyer', 5, 1.34],
+      [1.4, 0, 'auditor', 7, 1.06],
+      [1.6, 1, 'veteran', 7, 1.06],
+      [2.4, 1, 'stealth', 6, 1.1],
+      [3.2, 0, 'drone', 8, 0.58],
+      [6.2, 0, 'vip', 1, 1],
+      [7.4, 1, 'drone', 8, 0.58],
+      [8.4, 0, 'troll', 13, 0.44],
+      [9.8, 0, 'tanker', 2, 1.95],
+      [10.8, 1, 'tanker', 2, 1.95],
+      [13.0, 1, 'vip', 1, 1],
+      [14.2, 0, 'veteran', 6, 1.02],
+      [14.6, 1, 'auditor', 6, 1.02],
+    ]),
+  },
+  {
+    waveNumber: 8,
+    titleZh: '极寒封锁线：全军压境抢冻结金库！',
+    titleEn: 'Sub-Zero Siege: All-Out Glacier Push!',
+    events: makeSeq([
+      [0.2, 0, 'troll', 13, 0.42],
+      [0.6, 1, 'troll', 13, 0.42],
+      [2.0, 0, 'drone', 8, 0.55],
+      [2.4, 1, 'drone', 8, 0.55],
+      [3.0, 0, 'stealth', 6, 1.05],
+      [3.6, 1, 'stealth', 5, 1.08],
+      [5.0, 0, 'vip', 1, 1],
+      [6.0, 0, 'lawyer', 5, 1.28],
+      [6.4, 1, 'lawyer', 5, 1.28],
+      [7.2, 0, 'auditor', 7, 1.02],
+      [7.6, 1, 'veteran', 7, 1.02],
+      [9.4, 0, 'tanker', 2, 1.9],
+      [10.6, 1, 'tanker', 2, 1.9],
+      [12.8, 1, 'vip', 1, 1],
+      [14.2, 0, 'veteran', 7, 0.98],
+      [14.6, 1, 'auditor', 7, 0.98],
+    ]),
+  },
+  {
+    waveNumber: 9,
+    titleZh: '财年决算前夜：三路金主护航 + 税务总攻',
+    titleEn: 'Fiscal Eve: Triple VIPs & Tax Avalanche',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [0.9, 0, 'auditor', 7, 0.98],
+      [1.1, 1, 'veteran', 7, 0.98],
+      [2.0, 0, 'lawyer', 6, 1.22],
+      [2.4, 1, 'lawyer', 6, 1.22],
+      [2.8, 0, 'stealth', 6, 1.02],
+      [3.2, 1, 'stealth', 6, 1.02],
+      [3.8, 0, 'drone', 9, 0.52],
+      [4.2, 1, 'drone', 9, 0.52],
+      [6.6, 1, 'vip', 1, 1],
+      [8.0, 0, 'fork', 14, 0.4],
+      [8.4, 1, 'troll', 14, 0.42],
+      [9.8, 0, 'tanker', 3, 1.85],
+      [11.0, 1, 'tanker', 2, 1.9],
+      [13.2, 0, 'vip', 1, 1],
+      [14.4, 0, 'lawyer', 6, 1.2],
+      [14.8, 1, 'auditor', 7, 0.96],
+      [15.2, 0, 'veteran', 7, 0.96],
+    ]),
+  },
+  {
+    waveNumber: 10,
+    titleZh: '第十一天决战：全球税务总督查封冰库！',
+    titleEn: 'DAY 11 BOSS: Global Tax Marshal Audits All!',
+    events: makeSeq([
+      [0.4, 0, 'taxman', 1, 1],
+      [1.4, 0, 'drone', 8, 0.58],
+      [1.8, 1, 'drone', 8, 0.58],
+      [2.4, 0, 'lawyer', 5, 1.3],
+      [2.8, 1, 'lawyer', 5, 1.3],
+      [3.4, 0, 'stealth', 6, 1.05],
+      [3.8, 1, 'stealth', 6, 1.05],
+      [4.4, 0, 'auditor', 7, 1.04],
+      [4.8, 1, 'veteran', 7, 1.04],
+      [7.2, 1, 'vip', 1, 1],
+      [9.0, 0, 'troll', 13, 0.42],
+      [9.8, 1, 'drone', 8, 0.56],
+      [11.0, 0, 'tanker', 2, 1.9],
+      [12.0, 1, 'tanker', 2, 1.9],
+      [13.8, 0, 'auditor', 6, 1.0],
+      [15.0, 0, 'vip', 1, 1],
+      [16.4, 1, 'lawyer', 5, 1.25],
+      [17.2, 1, 'veteran', 7, 0.98],
+    ]),
+  },
+];
+
+// Stage 12: Cosmic Event-Horizon Singularity — Obsidian starfield bridges converging at central Gravity Vortex (565, 355)!
+const BLACKHOLE_RAW_PATHS: [Vec2[], Vec2[]] = [
+  // Lane 0: North Horizon (active from Wave 1!)
+  [
+    { x: -30, y: 166 },
+    { x: 165, y: 166 },
+    { x: 355, y: 255 },
+    { x: 565, y: 355 },
+    { x: 735, y: 200 },
+    { x: 920, y: 215 },
+    { x: 1022, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+  // Lane 1: South Rift (active from Wave 1!)
+  [
+    { x: -30, y: 548 },
+    { x: 165, y: 548 },
+    { x: 355, y: 455 },
+    { x: 565, y: 355 },
+    { x: 735, y: 510 },
+    { x: 920, y: 492 },
+    { x: 1022, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+];
+
+const BLACKHOLE_SAMPLED_PATHS: [SampledPath, SampledPath] = [
+  buildSmoothPath(BLACKHOLE_RAW_PATHS[0]),
+  buildSmoothPath(BLACKHOLE_RAW_PATHS[1]),
+];
+
+const BLACKHOLE_TOWER_PADS: TowerPad[] = [
+  { id: 'h1', x: 190, y: 290, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 190, 178) },
+  { id: 'h2', x: 190, y: 428, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 190, 538) },
+  { id: 'h3', x: 378, y: 142, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 355, 255) },
+  { id: 'h4', x: 378, y: 568, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 355, 455) },
+  { id: 'h5', x: 565, y: 224, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 565, 355) },
+  { id: 'h6', x: 565, y: 488, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 565, 355) },
+  { id: 'h7', x: 835, y: 355, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 835, 208) },
+  { id: 'h8', x: 835, y: 118, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 835, 208) },
+  { id: 'h9', x: 835, y: 594, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 835, 500) },
+  { id: 'h10', x: 1024, y: 232, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 1022, 350) },
+];
+
+const BLACKHOLE_CAMPAIGN_WAVES: WaveDef[] = [
+  {
+    waveNumber: 1,
+    titleZh: '视界开启：全宇宙来踢馆的先遣队齐涌！',
+    titleEn: 'Event Horizon Opens: Cosmic Vanguard!',
+    events: makeSeq([
+      [0.3, 0, 'dev', 5, 0.92],
+      [0.7, 1, 'troll', 6, 0.88],
+      [2.2, 0, 'drone', 4, 0.9],
+      [3.2, 1, 'stealth', 3, 1.35],
+      [4.8, 0, 'vip', 1, 1],
+      [6.2, 1, 'fork', 8, 0.72],
+      [8.0, 0, 'troll', 6, 0.78],
+      [9.4, 1, 'tanker', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 2,
+    titleZh: '引力波侦察：超光速无人机与暗影卧底',
+    titleEn: 'Gravity Recon: Rift Drones & Shadow Moles',
+    events: makeSeq([
+      [0.3, 0, 'drone', 6, 0.82],
+      [0.7, 1, 'drone', 5, 0.86],
+      [1.4, 1, 'troll', 7, 0.8],
+      [2.6, 0, 'stealth', 4, 1.25],
+      [4.6, 1, 'vip', 1, 1],
+      [6.0, 0, 'lawyer', 4, 1.6],
+      [7.2, 1, 'fork', 9, 0.66],
+      [9.2, 0, 'tanker', 1, 1],
+      [10.2, 1, 'tanker', 1, 1],
+      [11.6, 0, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 3,
+    titleZh: '吸积盘合流：引爆引力黑洞吸退全场！',
+    titleEn: 'Accretion Choke: Unleash Gravity Vortex!',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 5, 1.28],
+      [0.7, 1, 'veteran', 5, 1.28],
+      [1.6, 1, 'lawyer', 4, 1.55],
+      [2.4, 0, 'drone', 6, 0.76],
+      [3.2, 1, 'stealth', 5, 1.22],
+      [5.0, 0, 'vip', 1, 1],
+      [6.4, 1, 'drone', 6, 0.76],
+      [8.2, 0, 'tanker', 2, 2.2],
+      [9.6, 1, 'tanker', 1, 1],
+      [11.2, 1, 'vip', 1, 1],
+      [12.6, 0, 'auditor', 5, 1.22],
+    ]),
+  },
+  {
+    waveNumber: 4,
+    titleZh: '时空扭曲钳击：重装宣传车 × 律政护盾',
+    titleEn: 'Spacetime Pincer: Truck Fleet & Lawyers',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 6, 1.22],
+      [0.6, 1, 'veteran', 6, 1.22],
+      [1.6, 0, 'lawyer', 4, 1.44],
+      [2.6, 0, 'drone', 6, 0.7],
+      [3.4, 0, 'stealth', 5, 1.15],
+      [5.6, 1, 'vip', 1, 1],
+      [6.6, 1, 'lawyer', 4, 1.44],
+      [7.6, 1, 'drone', 6, 0.7],
+      [9.2, 0, 'tanker', 2, 2.1],
+      [10.4, 1, 'tanker', 2, 2.1],
+      [12.0, 0, 'vip', 1, 1],
+      [13.4, 0, 'troll', 12, 0.46],
+    ]),
+  },
+  {
+    waveNumber: 5,
+    titleZh: '宇宙股东红毯：三条奇点金主发疯打赏！',
+    titleEn: 'Cosmic Shareholders: Triple Singularity VIPs!',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [0.8, 0, 'drone', 7, 0.64],
+      [1.0, 1, 'troll', 12, 0.46],
+      [2.4, 1, 'stealth', 5, 1.12],
+      [5.0, 1, 'vip', 1, 1],
+      [6.0, 0, 'lawyer', 5, 1.38],
+      [6.4, 1, 'auditor', 6, 1.1],
+      [8.4, 1, 'drone', 7, 0.64],
+      [9.2, 0, 'tanker', 2, 2.0],
+      [10.4, 1, 'tanker', 2, 2.0],
+      [11.6, 0, 'vip', 1, 1],
+      [12.8, 0, 'veteran', 7, 1.06],
+      [13.6, 1, 'lawyer', 5, 1.38],
+    ]),
+  },
+  {
+    waveNumber: 6,
+    titleZh: '黑洞潮汐风暴：全维度饱和冲锋',
+    titleEn: 'Tidal Storm: Full-Spectrum Saturation',
+    events: makeSeq([
+      [0.2, 0, 'drone', 8, 0.56],
+      [0.6, 1, 'drone', 8, 0.56],
+      [1.2, 0, 'fork', 13, 0.44],
+      [1.6, 1, 'troll', 13, 0.44],
+      [2.6, 0, 'stealth', 6, 1.08],
+      [3.2, 1, 'stealth', 5, 1.1],
+      [5.4, 0, 'vip', 1, 1],
+      [6.2, 0, 'auditor', 7, 1.08],
+      [6.6, 1, 'veteran', 7, 1.08],
+      [7.8, 0, 'lawyer', 5, 1.32],
+      [9.4, 0, 'tanker', 2, 1.9],
+      [10.6, 1, 'tanker', 2, 1.9],
+      [12.4, 1, 'vip', 1, 1],
+      [13.8, 1, 'lawyer', 5, 1.28],
+    ]),
+  },
+  {
+    waveNumber: 7,
+    titleZh: '星际清算法庭：满编律师团 × 宣传车方阵',
+    titleEn: 'Galactic Tribunal: Legal & Truck Armada',
+    events: makeSeq([
+      [0.3, 0, 'lawyer', 6, 1.28],
+      [0.5, 1, 'lawyer', 6, 1.28],
+      [1.4, 0, 'auditor', 7, 1.02],
+      [1.6, 1, 'veteran', 7, 1.02],
+      [2.2, 1, 'stealth', 6, 1.05],
+      [3.0, 0, 'drone', 8, 0.54],
+      [6.2, 0, 'vip', 1, 1],
+      [7.2, 1, 'drone', 8, 0.54],
+      [8.2, 0, 'troll', 14, 0.42],
+      [9.6, 0, 'tanker', 3, 1.85],
+      [10.6, 1, 'tanker', 2, 1.9],
+      [13.0, 1, 'vip', 1, 1],
+      [14.2, 0, 'veteran', 7, 0.98],
+      [14.6, 1, 'auditor', 7, 0.98],
+    ]),
+  },
+  {
+    waveNumber: 8,
+    titleZh: '视界崩溃倒计时：陆空潜全线压上！',
+    titleEn: 'Horizon Collapse: All-Out Rift Assault!',
+    events: makeSeq([
+      [0.2, 0, 'troll', 14, 0.4],
+      [0.6, 1, 'troll', 14, 0.4],
+      [1.8, 0, 'drone', 9, 0.52],
+      [2.2, 1, 'drone', 9, 0.52],
+      [2.8, 0, 'stealth', 6, 1.0],
+      [3.4, 1, 'stealth', 6, 1.02],
+      [5.0, 0, 'vip', 1, 1],
+      [5.8, 0, 'lawyer', 6, 1.22],
+      [6.2, 1, 'lawyer', 6, 1.22],
+      [7.0, 0, 'auditor', 8, 0.96],
+      [7.4, 1, 'veteran', 8, 0.96],
+      [9.2, 0, 'tanker', 3, 1.8],
+      [10.4, 1, 'tanker', 2, 1.85],
+      [12.8, 1, 'vip', 1, 1],
+      [14.2, 0, 'veteran', 7, 0.94],
+      [14.6, 1, 'auditor', 7, 0.94],
+    ]),
+  },
+  {
+    waveNumber: 9,
+    titleZh: '终极奇点前夜：三路星际金主 + 诸界总攻',
+    titleEn: 'Eve of Singularity: Triple VIPs & Total War',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [0.8, 0, 'auditor', 8, 0.94],
+      [1.0, 1, 'veteran', 8, 0.94],
+      [1.8, 0, 'lawyer', 6, 1.18],
+      [2.2, 1, 'lawyer', 6, 1.18],
+      [2.6, 0, 'stealth', 7, 0.98],
+      [3.0, 1, 'stealth', 6, 1.0],
+      [3.6, 0, 'drone', 9, 0.5],
+      [4.0, 1, 'drone', 9, 0.5],
+      [6.6, 1, 'vip', 1, 1],
+      [7.8, 0, 'fork', 15, 0.38],
+      [8.2, 1, 'troll', 15, 0.4],
+      [9.6, 0, 'tanker', 3, 1.8],
+      [10.8, 1, 'tanker', 3, 1.8],
+      [13.2, 0, 'vip', 1, 1],
+      [14.4, 0, 'lawyer', 6, 1.15],
+      [14.8, 1, 'auditor', 8, 0.92],
+      [15.2, 0, 'veteran', 8, 0.92],
+    ]),
+  },
+  {
+    waveNumber: 10,
+    titleZh: '十二日真最终决战：纪元清算者撕裂视界！',
+    titleEn: 'TRUE FINAL BOSS: The Singularity Arrives!',
+    events: makeSeq([
+      [0.4, 0, 'omega', 1, 1],
+      [1.4, 0, 'drone', 8, 0.54],
+      [1.8, 1, 'drone', 8, 0.54],
+      [2.2, 0, 'lawyer', 6, 1.24],
+      [2.6, 1, 'lawyer', 6, 1.24],
+      [3.2, 0, 'stealth', 7, 1.0],
+      [3.6, 1, 'stealth', 6, 1.02],
+      [4.2, 0, 'auditor', 7, 0.98],
+      [4.6, 1, 'veteran', 7, 0.98],
+      [7.2, 1, 'vip', 1, 1],
+      [8.8, 0, 'troll', 14, 0.4],
+      [9.6, 1, 'drone', 9, 0.52],
+      [10.8, 0, 'tanker', 3, 1.8],
+      [11.8, 1, 'tanker', 2, 1.85],
+      [13.6, 0, 'auditor', 7, 0.96],
+      [15.0, 0, 'vip', 1, 1],
+      [16.2, 1, 'lawyer', 6, 1.2],
+      [17.0, 1, 'veteran', 7, 0.94],
+    ]),
+  },
+];
+
 export const BOSS_RUSH_START_GOLD = 780;
 
 export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 1,
     titleZh: '车轮战第 1 场：爆款长文博主',
-    titleEn: 'Boss Rush 1/10: Viral Teardown Author',
+    titleEn: 'Boss Rush 1/12: Viral Teardown Author',
     events: makeSeq([
       [0.5, 0, 'blogger', 1, 1],
       [1.8, 0, 'dev', 5, 1.0],
@@ -3401,7 +4033,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 2,
     titleZh: '车轮战第 2 场：抓包技术大佬',
-    titleEn: 'Boss Rush 2/10: Packet Sniffer',
+    titleEn: 'Boss Rush 2/12: Packet Sniffer',
     events: makeSeq([
       [0.5, 1, 'sniffer', 1, 1],
       [1.8, 0, 'auditor', 4, 1.45],
@@ -3415,7 +4047,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 3,
     titleZh: '车轮战第 3 场：EU GDPR 监管巨装',
-    titleEn: 'Boss Rush 3/10: EU GDPR Enforcer',
+    titleEn: 'Boss Rush 3/12: EU GDPR Enforcer',
     events: makeSeq([
       [0.5, 0, 'gdpr', 1, 1],
       [1.8, 0, 'auditor', 5, 1.35],
@@ -3429,7 +4061,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 4,
     titleZh: '车轮战第 4 场：顶流打假主播',
-    titleEn: 'Boss Rush 4/10: Live Fact-Checker',
+    titleEn: 'Boss Rush 4/12: Live Fact-Checker',
     events: makeSeq([
       [0.5, 1, 'streamer', 1, 1],
       [1.8, 0, 'troll', 8, 0.65],
@@ -3445,7 +4077,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 5,
     titleZh: '车轮战第 5 场：铁面大法官',
-    titleEn: 'Boss Rush 5/10: Grand Judge',
+    titleEn: 'Boss Rush 5/12: Grand Judge',
     events: makeSeq([
       [0.5, 0, 'judge', 1, 1],
       [1.8, 0, 'lawyer', 4, 1.6],
@@ -3462,7 +4094,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 6,
     titleZh: '车轮战第 6 场：华尔街做空鲨',
-    titleEn: 'Boss Rush 6/10: Short-Seller Shark',
+    titleEn: 'Boss Rush 6/12: Short-Seller Shark',
     events: makeSeq([
       [0.5, 1, 'shark', 1, 1],
       [1.8, 0, 'lawyer', 4, 1.5],
@@ -3480,7 +4112,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 7,
     titleZh: '车轮战第 7 场：银河反垄断总长',
-    titleEn: 'Boss Rush 7/10: Orbital Regulator',
+    titleEn: 'Boss Rush 7/12: Orbital Regulator',
     events: makeSeq([
       [0.5, 0, 'orbital', 1, 1],
       [1.6, 0, 'drone', 4, 0.75],
@@ -3500,7 +4132,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 8,
     titleZh: '车轮战第 8 场：终极算法黑盒',
-    titleEn: 'Boss Rush 8/10: The Algorithm',
+    titleEn: 'Boss Rush 8/12: The Algorithm',
     events: makeSeq([
       [0.5, 1, 'algo', 1, 1],
       [1.5, 0, 'drone', 5, 0.72],
@@ -3520,7 +4152,7 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   {
     waveNumber: 9,
     titleZh: '车轮战第 9 场：赌城庄家大亨',
-    titleEn: 'Boss Rush 9/10: The House Boss',
+    titleEn: 'Boss Rush 9/12: The House Boss',
     events: makeSeq([
       [0.5, 0, 'dealer', 1, 1],
       [1.4, 0, 'stealth', 5, 1.15],
@@ -3539,8 +4171,8 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
   },
   {
     waveNumber: 10,
-    titleZh: '车轮战最终场：云端造物主',
-    titleEn: 'Boss Rush 10/10: Cloud Titan',
+    titleZh: '车轮战第 10 场：云端造物主',
+    titleEn: 'Boss Rush 10/12: Cloud Titan',
     events: makeSeq([
       [0.5, 1, 'titan', 1, 1],
       [1.4, 0, 'drone', 6, 0.66],
@@ -3554,6 +4186,46 @@ export const BOSS_RUSH_WAVES: WaveDef[] = [
       [8.0, 1, 'tanker', 2, 2.0],
       [9.2, 1, 'troll', 11, 0.45],
       [10.4, 0, 'tanker', 2, 2.0],
+      [13.4, 1, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 11,
+    titleZh: '车轮战第 11 场：全球税务总督',
+    titleEn: 'Boss Rush 11/12: Global Tax Marshal',
+    events: makeSeq([
+      [0.5, 0, 'taxman', 1, 1],
+      [1.4, 0, 'drone', 6, 0.62],
+      [1.8, 1, 'drone', 6, 0.62],
+      [2.4, 0, 'lawyer', 5, 1.32],
+      [2.8, 1, 'lawyer', 5, 1.32],
+      [3.2, 0, 'stealth', 6, 1.06],
+      [4.0, 0, 'auditor', 6, 1.06],
+      [4.4, 1, 'veteran', 6, 1.06],
+      [6.8, 1, 'vip', 1, 1],
+      [8.0, 0, 'tanker', 2, 1.95],
+      [9.2, 0, 'troll', 12, 0.44],
+      [10.4, 1, 'tanker', 2, 1.95],
+      [13.4, 0, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 12,
+    titleZh: '车轮战最终场：纪元清算者',
+    titleEn: 'Boss Rush 12/12: The Singularity',
+    events: makeSeq([
+      [0.5, 1, 'omega', 1, 1],
+      [1.4, 0, 'drone', 7, 0.58],
+      [1.8, 1, 'drone', 7, 0.58],
+      [2.2, 0, 'lawyer', 5, 1.28],
+      [2.6, 1, 'lawyer', 5, 1.28],
+      [3.2, 1, 'stealth', 6, 1.02],
+      [4.0, 0, 'auditor', 7, 1.02],
+      [4.4, 1, 'veteran', 7, 1.02],
+      [6.8, 0, 'vip', 1, 1],
+      [8.0, 1, 'tanker', 2, 1.9],
+      [9.2, 1, 'troll', 12, 0.42],
+      [10.4, 0, 'tanker', 2, 1.9],
       [13.4, 1, 'vip', 1, 1],
     ]),
   },
@@ -3800,6 +4472,54 @@ export const STAGES: Record<StageId, StageConfig> = {
     roadTheme: 'olympus',
     startingGold: 550,
   },
+  arctic: {
+    id: 'arctic',
+    bgAsset: 'map-arctic',
+    nameZh: '第十一天：极地避税',
+    nameEn: 'Day 11: Tax Glacier',
+    descZh: '极光冰原 · 冻结资产控场',
+    descEn: 'Ice vault · Asset freeze',
+    castlePos: { x: 1165, y: 350 },
+    castleSignPos: { x: 1165, y: 216 },
+    heroStart: { x: 675, y: 355 },
+    entryBadges: [
+      { x: 56, y: 166 },
+      { x: 56, y: 548 },
+    ],
+    entryMarkers: [
+      { x: 62, y: 106, labelZh: '北极冰桥', labelEn: 'North Glacier', unlockWave: 1 },
+      { x: 66, y: 488, labelZh: '南极金库道', labelEn: 'Vault Trench', unlockWave: 1 },
+    ],
+    sampledPaths: ARCTIC_SAMPLED_PATHS,
+    pads: ARCTIC_TOWER_PADS,
+    waves: ARCTIC_CAMPAIGN_WAVES,
+    roadTheme: 'arctic',
+    startingGold: 580,
+  },
+  blackhole: {
+    id: 'blackhole',
+    bgAsset: 'map-blackhole',
+    nameZh: '第十二天：黑洞奇点',
+    nameEn: 'Day 12: Singularity',
+    descZh: '视界终章 · 引力黑洞吸怪',
+    descEn: 'Final rift · Gravity vortex',
+    castlePos: { x: 1165, y: 350 },
+    castleSignPos: { x: 1165, y: 216 },
+    heroStart: { x: 675, y: 355 },
+    entryBadges: [
+      { x: 56, y: 166 },
+      { x: 56, y: 548 },
+    ],
+    entryMarkers: [
+      { x: 62, y: 106, labelZh: '北翼视界', labelEn: 'North Horizon', unlockWave: 1 },
+      { x: 66, y: 488, labelZh: '南翼奇点', labelEn: 'South Rift', unlockWave: 1 },
+    ],
+    sampledPaths: BLACKHOLE_SAMPLED_PATHS,
+    pads: BLACKHOLE_TOWER_PADS,
+    waves: BLACKHOLE_CAMPAIGN_WAVES,
+    roadTheme: 'blackhole',
+    startingGold: 620,
+  },
 };
 
 export const STAGE_ORDER: StageId[] = [
@@ -3813,6 +4533,8 @@ export const STAGE_ORDER: StageId[] = [
   'meta',
   'casino',
   'olympus',
+  'arctic',
+  'blackhole',
 ];
 
 export function getLocalDateKey(date: Date = new Date()): string {

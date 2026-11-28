@@ -26,11 +26,13 @@ import {
 } from './config';
 import {
   buyStarUpgrade,
+  exportSaveCode,
   GameEngine,
   getApexStars,
   getAvailableStars,
   getSpentStars,
   getTotalEarnedStars,
+  importSaveCode,
   isTodayDailyCleared,
   loadCareerStats,
   loadDailyState,
@@ -129,6 +131,10 @@ interface ExtendedSfx {
   zeusThunder?: () => void;
   buyoutCash?: () => void;
   dealerDice?: () => void;
+  cryoFreeze?: () => void;
+  vortexCollapse?: () => void;
+  mirrorZap?: () => void;
+  taxZap?: () => void;
 }
 const audioExt = sfx as unknown as ExtendedSfx;
 
@@ -342,7 +348,7 @@ type StageAct = 1 | 2 | 3;
 const STAGE_ACTS: Record<StageAct, StageId[]> = {
   1: ['meadow', 'bridge', 'furnace', 'studio'],
   2: ['court', 'yacht', 'moon', 'meta'],
-  3: ['casino', 'olympus'],
+  3: ['casino', 'olympus', 'arctic', 'blackhole'],
 };
 function getActForStage(stageId: StageId): StageAct {
   if (STAGE_ACTS[3].includes(stageId)) return 3;
@@ -360,6 +366,8 @@ const STAGE_ICONS: Record<StageId, IconName> = {
   meta: 'cpu',
   casino: 'dices',
   olympus: 'cloudLightning',
+  arctic: 'snowflake',
+  blackhole: 'orbit',
 };
 const STAGE_ICON_COLORS: Record<StageId, string> = {
   meadow: 'ico-emerald',
@@ -372,10 +380,8 @@ const STAGE_ICON_COLORS: Record<StageId, string> = {
   meta: 'ico-purple',
   casino: 'ico-gold',
   olympus: 'ico-cyan',
-};
-const ACT3_BOSS_AVATARS: Partial<Record<StageId, string>> = {
-  casino: './assets/enemy-dealer.webp',
-  olympus: './assets/enemy-titan.webp',
+  arctic: 'ico-cyan',
+  blackhole: 'ico-purple',
 };
 interface HeroUiMeta {
   id: HeroId;
@@ -616,11 +622,12 @@ function positionRelicPopover(): void {
   if (stageRect.width <= 0 || stageRect.height <= 0) return;
 
   const compactMob = stageRect.height <= 460;
-  const popW = Math.min(compactMob ? 580 : 560, Math.max(260, stageRect.width - 20));
+  const maxPopW = Math.min(stageRect.width - 20, Math.floor(stageRect.width * 0.95));
+  const popW = Math.min(compactMob ? 640 : 740, Math.max(260, maxPopW));
   relicPopover.style.width = `${Math.round(popW)}px`;
 
   // Measure actual height cleanly after unhiding
-  const popH = Math.min(relicPopover.scrollHeight || 240, Math.max(180, stageRect.height - 20));
+  const popH = Math.min(relicPopover.scrollHeight || 260, Math.max(180, stageRect.height - 20));
 
   const relLeft = aRect.left - stageRect.left;
   const relRight = aRect.right - stageRect.left;
@@ -886,6 +893,20 @@ const WAVE_STORY_CUTINS: Record<StageId, Partial<Record<number, WaveCutInDef>>> 
     8: { avatar: './assets/enemy-titan.webp', speakerKey: 'story.speaker.titan', tone: 'purple' },
     10: { avatar: './assets/enemy-titan.webp', speakerKey: 'story.speaker.titan', tone: 'gold' },
   },
+  arctic: {
+    1: { avatar: './assets/hero-whale.webp', speakerKey: 'story.speaker.theo', tone: 'info' },
+    3: { avatar: './assets/hero-whale.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
+    5: { avatar: './assets/vip-exec.webp', speakerKey: 'story.speaker.vip', tone: 'gold' },
+    8: { avatar: './assets/enemy-taxman.webp', speakerKey: 'story.speaker.taxman', tone: 'info' },
+    10: { avatar: './assets/enemy-taxman.webp', speakerKey: 'story.speaker.taxman', tone: 'warn' },
+  },
+  blackhole: {
+    1: { avatar: './assets/hero-bot.webp', speakerKey: 'story.speaker.theo', tone: 'purple' },
+    3: { avatar: './assets/hero-bot.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
+    5: { avatar: './assets/vip-exec.webp', speakerKey: 'story.speaker.vip', tone: 'gold' },
+    8: { avatar: './assets/enemy-omega.webp', speakerKey: 'story.speaker.omega', tone: 'purple' },
+    10: { avatar: './assets/enemy-omega.webp', speakerKey: 'story.speaker.omega', tone: 'warn' },
+  },
 };
 
 const CHAPTER_CAST_AVATARS: Record<StageId, string[]> = {
@@ -899,6 +920,8 @@ const CHAPTER_CAST_AVATARS: Record<StageId, string[]> = {
   meta: ['./assets/hero-bot.webp', './assets/enemy-algo.webp', './assets/vip-exec.webp'],
   casino: ['./assets/hero-whale.webp', './assets/enemy-dealer.webp', './assets/vip-exec.webp'],
   olympus: ['./assets/hero-whale.webp', './assets/enemy-titan.webp', './assets/castle-t3.webp'],
+  arctic: ['./assets/hero-whale.webp', './assets/enemy-taxman.webp', './assets/enemy-stealth.webp'],
+  blackhole: ['./assets/hero-bot.webp', './assets/enemy-omega.webp', './assets/castle-t3.webp'],
 };
 
 let prologueReturnTarget: 'launch' | 'title' | 'resume' | 'chapter' = 'title';
@@ -1169,7 +1192,11 @@ function handleWaveStoryDialogue(stageId: StageId, waveNumber: number): void {
                             ? 'dealer'
                             : def.speakerKey === 'story.speaker.titan'
                               ? 'titan'
-                              : 'dev';
+                              : def.speakerKey === 'story.speaker.taxman'
+                                ? 'taxman'
+                                : def.speakerKey === 'story.speaker.omega'
+                                  ? 'omega'
+                                  : 'dev';
   audioExt.playVoice?.(voiceSpeaker);
   if (storyDialogueTimer !== null) window.clearTimeout(storyDialogueTimer);
   storyDialogueTimer = window.setTimeout(() => {
@@ -1380,6 +1407,7 @@ let restartArmed = false;
 let restartArmTimer: number | null = null;
 let resetSaveArmed = false;
 let resetSaveArmTimer: number | null = null;
+let saveImportBarOpen = false;
 let started = false;
 let bgmMutedFallback = typeof audioExt.bgmMuted === 'boolean' ? audioExt.bgmMuted : false;
 let lastAudioIntensity: 0 | 1 | 2 | -1 = -1;
@@ -1463,13 +1491,17 @@ function showGadgetInspector(g: NonNullable<GameEngine['stageGadget']>): void {
             ? 'dices'
             : g.kind === 'zeus'
               ? 'cloudLightning'
-              : 'sparkles';
+              : g.kind === 'freeze'
+                ? 'snowflake'
+                : g.kind === 'vortex'
+                  ? 'orbit'
+                  : 'sparkles';
     const activeIcoCls =
       g.kind === 'thruster'
         ? 'ico-amber'
-        : g.kind === 'killswitch'
+        : g.kind === 'killswitch' || g.kind === 'vortex'
           ? 'ico-purple'
-          : g.kind === 'zeus'
+          : g.kind === 'zeus' || g.kind === 'freeze'
             ? 'ico-cyan'
             : 'ico-gold';
     chips.push({
@@ -1493,13 +1525,17 @@ function showGadgetInspector(g: NonNullable<GameEngine['stageGadget']>): void {
               ? 'dices'
               : g.kind === 'zeus'
                 ? 'cloudLightning'
-                : g.kind === 'champagne'
-                  ? 'sparkles'
-                  : 'zap';
+                : g.kind === 'freeze'
+                  ? 'snowflake'
+                  : g.kind === 'vortex'
+                    ? 'orbit'
+                    : g.kind === 'champagne'
+                      ? 'sparkles'
+                      : 'zap';
       const readyIcoCls =
-        g.kind === 'thruster' || g.kind === 'zeus'
+        g.kind === 'thruster' || g.kind === 'zeus' || g.kind === 'freeze'
           ? 'ico-cyan'
-          : g.kind === 'killswitch'
+          : g.kind === 'killswitch' || g.kind === 'vortex'
             ? 'ico-purple'
             : g.kind === 'champagne' || g.kind === 'slot'
               ? 'ico-gold'
@@ -1863,7 +1899,6 @@ function renderStagePicker(): void {
     })
     .join('');
 
-  const isAct3 = activeStageAct === 3;
   const actStages = STAGE_ACTS[activeStageAct];
   const cardsHtml = actStages.map((id) => {
     const idx = STAGE_ORDER.indexOf(id);
@@ -1905,42 +1940,6 @@ function renderStagePicker(): void {
       ? `<span class="stage-rush-crest" title="${escapeHtml(t(lang, 'bossRush.clearedTag'))}" aria-label="${escapeHtml(t(lang, 'bossRush.clearedTag'))}">${iconSvg('crown', { size: 10, strokeWidth: 2.3 })}</span>`
       : '';
 
-    if (isAct3) {
-      const bossAvatar = ACT3_BOSS_AVATARS[id];
-      const avatarHtml = bossAvatar
-        ? `<div class="stage-finale-avatar"><img src="${bossAvatar}" alt="" draggable="false" /></div>`
-        : '';
-      return `
-      <button
-        class="stage-card stage-card-minimal is-finale-card${isActive ? ' active' : ''}${ironCleared ? ' is-iron-cleared' : ''}${bossRushCleared ? ' is-rush-cleared' : ''}"
-        type="button"
-        role="radio"
-        aria-checked="${isActive ? 'true' : 'false'}"
-        aria-label="${escapeHtml(name)}"
-        data-stage="${id}"
-        title="${escapeHtml(name)} (${escapeHtml(tag)}, $${goldVal})"
-      >
-        ${avatarHtml}
-        <div class="stage-finale-body">
-          <div class="stage-card-top">
-            <span class="stage-num-pill">${escapeHtml(dayLabel)}</span>
-            <span class="stage-card-top-right">
-              ${ironCrestHtml}
-              ${bossRushCrestHtml}
-              <span class="stage-card-ico ${icoCls}">${iconSvg(icoName, { size: 13 })}</span>
-            </span>
-          </div>
-          <div class="stage-card-title">
-            <span class="stage-card-title-name">${escapeHtml(shortName)}</span>
-          </div>
-          <div class="stage-finale-foot">
-            <span class="stage-record ${recordCls}">${recordHtml}</span>
-            <span class="stage-finale-tag">${escapeHtml(tag)}</span>
-          </div>
-        </div>
-      </button>`;
-    }
-
     return `
       <button
         class="stage-card stage-card-minimal${isActive ? ' active' : ''}${ironCleared ? ' is-iron-cleared' : ''}${bossRushCleared ? ' is-rush-cleared' : ''}"
@@ -1966,7 +1965,7 @@ function renderStagePicker(): void {
       </button>`;
   }).join('');
 
-  stagePicker.innerHTML = `<div class="act-switcher" role="tablist" aria-label="Campaign Acts">${actTabsHtml}</div><div class="stage-grid${isAct3 ? ' is-act-3' : ''}">${cardsHtml}</div>`;
+  stagePicker.innerHTML = `<div class="act-switcher" role="tablist" aria-label="Campaign Acts">${actTabsHtml}</div><div class="stage-grid">${cardsHtml}</div>`;
   renderStageTeaser(selectedStageId);
 }
 
@@ -2430,6 +2429,8 @@ function setHelpTab(tab: HelpModalTab): void {
   if (isCareer) {
     updateSandboxIndicators();
     renderCareerLabPanel();
+  } else {
+    saveImportBarOpen = false;
   }
 }
 
@@ -2539,13 +2540,14 @@ function renderStarUpgradesPanel(): void {
   }).join('');
 
   const apexStars = typeof getApexStars === 'function' ? getApexStars() : Math.max(0, earned - 24);
+  const apexMax = Math.max(1, maxStars - 24);
   const apexDmg = apexStars * 3;
   const apexGold = apexStars * 15;
   const apexHintText = t(lang, 'upgrades.apexHint');
   const apexPillHtml =
     earned >= 24
       ? `<span class="upgrades-apex-pill is-active" title="${escapeHtml(apexHintText)}">${iconSvg('crown', { size: 11, className: 'ico-gold' })}<span>${escapeHtml(
-          tAny(lang, ['upgrades.apexBadge', 'upgrades.apexFmt'], { n: apexStars, dmg: apexDmg, g: apexGold })
+          tAny(lang, ['upgrades.apexBadge', 'upgrades.apexFmt'], { n: apexStars, max: apexMax, dmg: apexDmg, g: apexGold })
         )}</span></span>`
       : `<span class="upgrades-apex-pill is-preview" title="${escapeHtml(apexHintText)}">${iconSvg('crown', { size: 11, className: 'ico-gold' })}<span>${escapeHtml(apexHintText)}</span></span>`;
 
@@ -2575,6 +2577,7 @@ function renderStarUpgradesPanel(): void {
 function closeHelpModal(): void {
   if (overlayHelp.classList.contains('hidden')) return;
   disarmResetSave();
+  saveImportBarOpen = false;
   overlayHelp.classList.add('hidden');
   if (started && overlayPolicy.classList.contains('hidden')) {
     engine.paused = pausedBeforeHelp;
@@ -2685,14 +2688,63 @@ function renderCareerLabPanel(): void {
       ? `<span class="mutator-sandbox-pill">${iconSvg('sparkles', { size: 11 })}<span>${escapeHtml(t(lang, 'mutator.sandboxBadge'))} (<bdi dir="ltr">${selectedFunMutators.length}/${FUN_MUTATORS.length}</bdi>)</span></span>`
       : '';
 
+  const exportLabel = t(lang, 'save.exportBtn');
+  const importLabel = t(lang, 'save.importBtn');
+  const importPlaceholder = t(lang, 'save.placeholder');
+  const applyLabel = t(lang, 'save.applyBtn');
+  const cancelLabel = t(lang, 'save.cancelBtn');
+
   careerContent.innerHTML = `
     <section class="career-hall-section">
       <div class="career-hall-head">
         <span class="career-hall-title">${iconSvg('barChart3', { size: 15, className: 'ico-cyan' })}<span>${escapeHtml(t(lang, 'career.title'))}</span></span>
-        <span class="career-fav-hero-pill">
-          <img class="career-fav-hero-avatar" src="${favHeroMeta.avatar}" alt="" draggable="false" />
-          <span>${escapeHtml(t(lang, 'career.favHero', { name: favHeroName }))}</span>
-        </span>
+        <div class="career-hall-actions">
+          <span class="career-fav-hero-pill">
+            <img class="career-fav-hero-avatar" src="${favHeroMeta.avatar}" alt="" draggable="false" />
+            <span>${escapeHtml(t(lang, 'career.favHero', { name: favHeroName }))}</span>
+          </span>
+          <button
+            type="button"
+            class="career-save-btn is-export"
+            id="btn-export-save"
+            title="${escapeHtml(exportLabel)}"
+            aria-label="${escapeHtml(exportLabel)}"
+          >
+            ${iconSvg('download', { size: 12, strokeWidth: 2.3 })}
+            <span>${escapeHtml(exportLabel)}</span>
+          </button>
+          <button
+            type="button"
+            class="career-save-btn is-import${saveImportBarOpen ? ' is-active' : ''}"
+            id="btn-import-save"
+            aria-expanded="${saveImportBarOpen ? 'true' : 'false'}"
+            title="${escapeHtml(importLabel)}"
+            aria-label="${escapeHtml(importLabel)}"
+          >
+            ${iconSvg('upload', { size: 12, strokeWidth: 2.3 })}
+            <span>${escapeHtml(importLabel)}</span>
+          </button>
+        </div>
+      </div>
+      <div class="save-import-bar${saveImportBarOpen ? '' : ' hidden'}" id="save-import-bar">
+        <input
+          type="text"
+          class="save-import-input"
+          id="input-import-save"
+          dir="ltr"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="${escapeHtml(importPlaceholder)}"
+          aria-label="${escapeHtml(importPlaceholder)}"
+        />
+        <button type="button" class="save-import-action is-apply" id="btn-apply-import-save">
+          ${iconSvg('check', { size: 12, strokeWidth: 2.6 })}
+          <span>${escapeHtml(applyLabel)}</span>
+        </button>
+        <button type="button" class="save-import-action is-cancel" id="btn-cancel-import-save">
+          ${iconSvg('x', { size: 12, strokeWidth: 2.4 })}
+          <span>${escapeHtml(cancelLabel)}</span>
+        </button>
       </div>
       <div class="career-hall-grid">${tilesHtml}</div>
     </section>
@@ -3020,8 +3072,20 @@ function renderFieldCodex(): void {
     .join('')}</div>`;
 
   const bossSpecs: Array<{
-    kind: 'blogger' | 'sniffer' | 'gdpr' | 'streamer' | 'judge' | 'shark' | 'orbital' | 'algo' | 'dealer' | 'titan';
-    day: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+    kind:
+      | 'blogger'
+      | 'sniffer'
+      | 'gdpr'
+      | 'streamer'
+      | 'judge'
+      | 'shark'
+      | 'orbital'
+      | 'algo'
+      | 'dealer'
+      | 'titan'
+      | 'taxman'
+      | 'omega';
+    day: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
     toneCls: string;
     receiptHref: string;
   }> = [
@@ -3035,6 +3099,8 @@ function renderFieldCodex(): void {
     { kind: 'algo', day: 8, toneCls: 'is-boss-algo', receiptHref: `../?lang=${qLang}#facts` },
     { kind: 'dealer', day: 9, toneCls: 'is-boss-dealer', receiptHref: `../?lang=${qLang}#facts` },
     { kind: 'titan', day: 10, toneCls: 'is-boss-titan', receiptHref: `../?lang=${qLang}#facts` },
+    { kind: 'taxman', day: 11, toneCls: 'is-boss-taxman', receiptHref: `../?lang=${qLang}#facts` },
+    { kind: 'omega', day: 12, toneCls: 'is-boss-omega', receiptHref: `../?lang=${qLang}#facts` },
   ];
 
   const bossesHtml = `<div class="codex-grid codex-boss-grid">${bossSpecs
@@ -3248,6 +3314,8 @@ const ENTITY_META: Record<EnemyKind | 'vip', { ico: IconName; icoCls: string; or
   algo: { ico: 'cpu', icoCls: 'ico-purple', order: 0 },
   dealer: { ico: 'dices', icoCls: 'ico-gold', order: 0 },
   titan: { ico: 'cloudLightning', icoCls: 'ico-cyan', order: 0 },
+  taxman: { ico: 'snowflake', icoCls: 'ico-cyan', order: 0 },
+  omega: { ico: 'orbit', icoCls: 'ico-purple', order: 0 },
   vip: { ico: 'briefcase', icoCls: 'ico-gold', order: 1 },
   tanker: { ico: 'truck', icoCls: 'ico-crimson', order: 2 },
   lawyer: { ico: 'scrollText', icoCls: 'ico-gold', order: 3 },
@@ -5433,7 +5501,7 @@ btnDismissPortrait.addEventListener('click', (ev) => {
   }
 });
 
-// ---- 3-Act / 10-Day Series Campaign Selector on Title Screen ----
+// ---- 3-Act / 12-Day Complete Campaign Selector on Title Screen ----
 stagePicker.addEventListener('click', (ev) => {
   if (!(ev.target instanceof Element)) return;
   const actBtn = ev.target.closest<HTMLButtonElement>('.act-tab');
@@ -5554,8 +5622,111 @@ tabHelpCodex.addEventListener('click', () => setHelpTab('codex'));
 tabHelpAchievements.addEventListener('click', () => setHelpTab('achievements'));
 tabHelpUpgrades.addEventListener('click', () => setHelpTab('upgrades'));
 tabHelpCareer.addEventListener('click', () => setHelpTab('career'));
+function applyImportedSaveInput(): void {
+  const input = careerContent.querySelector<HTMLInputElement>('#input-import-save');
+  if (!input) return;
+  const ok = importSaveCode(input.value.trim());
+  if (!ok) {
+    audioExt.error?.();
+    showToast(t(engine.lang, 'save.importBad'), 'warn', 'alertTriangle');
+    input.focus();
+    input.select();
+    return;
+  }
+  saveImportBarOpen = false;
+  engine.reloadLocalState();
+  engine.reloadStarUpgrades();
+  selectedRelicId = detectInitialRelic();
+  if (!started) {
+    selectedDifficulty = detectInitialDifficulty();
+    selectedStageId = detectInitialStage();
+    activeStageAct = getActForStage(selectedStageId);
+    selectedHeroId = detectInitialHero();
+    selectedIronMode = detectInitialIronMode();
+    selectedBossRush = detectInitialBossRush();
+    applyHero(selectedHeroId, false);
+    applyRelic(selectedRelicId, false);
+    applyIronMode(selectedIronMode, false);
+    applyBossRushMode(selectedBossRush, false);
+    applyDifficulty(selectedDifficulty, false);
+    applyStage(selectedStageId, false);
+  } else {
+    engine.setRelic(selectedRelicId);
+    updateRelicChip();
+    renderStagePicker();
+    updateDifficultyTip(selectedDifficulty);
+  }
+  updateTitleBestRecord();
+  updateAchievementIndicators();
+  renderAchievementsWall();
+  updateStarUpgradeIndicators();
+  renderStarUpgradesPanel();
+  updateSandboxIndicators();
+  renderCareerLabPanel();
+  updateDailyChallengeButton();
+  refreshHud();
+  if (audioExt.starUpgrade) audioExt.starUpgrade();
+  else audioExt.policyPick?.();
+  showToast(t(engine.lang, 'save.importOk'), 'good', 'upload');
+}
+
 careerContent.addEventListener('click', (ev) => {
   if (!(ev.target instanceof Element)) return;
+  const exportBtn = ev.target.closest<HTMLButtonElement>('#btn-export-save');
+  if (exportBtn) {
+    ev.stopPropagation();
+    const code = exportSaveCode();
+    audioExt.inspect?.();
+    void copyTextToClipboard(code).then((copied) => {
+      if (!copied) {
+        window.prompt(t(engine.lang, 'save.exportBtn'), code);
+      }
+      showToast(t(engine.lang, 'save.exportOk'), 'good', 'download');
+    });
+    return;
+  }
+  const importToggleBtn = ev.target.closest<HTMLButtonElement>('#btn-import-save');
+  if (importToggleBtn) {
+    ev.stopPropagation();
+    saveImportBarOpen = !saveImportBarOpen;
+    audioExt.inspect?.();
+    const bar = careerContent.querySelector<HTMLDivElement>('#save-import-bar');
+    if (bar) {
+      bar.classList.toggle('hidden', !saveImportBarOpen);
+      importToggleBtn.classList.toggle('is-active', saveImportBarOpen);
+      importToggleBtn.setAttribute('aria-expanded', saveImportBarOpen ? 'true' : 'false');
+      if (saveImportBarOpen) {
+        const input = bar.querySelector<HTMLInputElement>('#input-import-save');
+        if (input) {
+          input.value = '';
+          input.focus();
+        }
+      }
+    } else {
+      renderCareerLabPanel();
+    }
+    return;
+  }
+  const applyBtn = ev.target.closest<HTMLButtonElement>('#btn-apply-import-save');
+  if (applyBtn) {
+    ev.stopPropagation();
+    applyImportedSaveInput();
+    return;
+  }
+  const cancelBtn = ev.target.closest<HTMLButtonElement>('#btn-cancel-import-save');
+  if (cancelBtn) {
+    ev.stopPropagation();
+    saveImportBarOpen = false;
+    audioExt.inspect?.();
+    const bar = careerContent.querySelector<HTMLDivElement>('#save-import-bar');
+    const toggleBtn = careerContent.querySelector<HTMLButtonElement>('#btn-import-save');
+    if (bar) bar.classList.add('hidden');
+    if (toggleBtn) {
+      toggleBtn.classList.remove('is-active');
+      toggleBtn.setAttribute('aria-expanded', 'false');
+    }
+    return;
+  }
   const btn = ev.target.closest<HTMLButtonElement>('.mutator-card[data-mutator]');
   if (!btn) return;
   ev.stopPropagation();
@@ -5563,6 +5734,27 @@ careerContent.addEventListener('click', (ev) => {
   if (!mutId || !FUN_MUTATORS.some((m) => m.id === mutId)) return;
   audioExt.inspect?.();
   toggleFunMutator(mutId);
+});
+
+careerContent.addEventListener('keydown', (ev) => {
+  if (!(ev.target instanceof HTMLInputElement) || ev.target.id !== 'input-import-save') return;
+  if (ev.key === 'Enter') {
+    ev.preventDefault();
+    ev.stopPropagation();
+    applyImportedSaveInput();
+  } else if (ev.key === 'Escape') {
+    ev.preventDefault();
+    ev.stopPropagation();
+    saveImportBarOpen = false;
+    const bar = careerContent.querySelector<HTMLDivElement>('#save-import-bar');
+    const toggleBtn = careerContent.querySelector<HTMLButtonElement>('#btn-import-save');
+    if (bar) bar.classList.add('hidden');
+    if (toggleBtn) {
+      toggleBtn.classList.remove('is-active');
+      toggleBtn.setAttribute('aria-expanded', 'false');
+      toggleBtn.focus();
+    }
+  }
 });
 btnTitleUpgrades.addEventListener('click', () => {
   closeLangPopover(false);
@@ -5933,7 +6125,10 @@ function launchSelectedStage(): void {
   lastAudioIntensity = -1;
   applyLanguage();
   const welcomeTone =
-    selectedStageId === 'furnace' || selectedStageId === 'studio' || selectedStageId === 'meta'
+    selectedStageId === 'furnace' ||
+    selectedStageId === 'studio' ||
+    selectedStageId === 'meta' ||
+    selectedStageId === 'blackhole'
       ? 'purple'
       : selectedStageId === 'bridge' ||
           selectedStageId === 'court' ||

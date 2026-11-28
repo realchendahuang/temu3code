@@ -133,7 +133,9 @@ type RoadTheme =
   | 'moon'
   | 'meta'
   | 'casino'
-  | 'olympus';
+  | 'olympus'
+  | 'arctic'
+  | 'blackhole';
 
 function getRoadTheme(stage: StageConfig): RoadTheme {
   return stage.roadTheme as RoadTheme;
@@ -185,6 +187,47 @@ interface OlympusCloudMote {
   phase: number;
   radius: number;
   tone: 'gold' | 'azure' | 'ivory';
+}
+
+interface ArcticIceJoint {
+  x: number;
+  y: number;
+  ang: number;
+  width: number;
+  crystal: boolean;
+  crackSeed: number;
+}
+
+interface ArcticSnowMote {
+  baseX: number;
+  baseY: number;
+  driftX: number;
+  fallSpeed: number;
+  swayAmp: number;
+  swaySpeed: number;
+  pulseSpeed: number;
+  phase: number;
+  radius: number;
+  tone: 'frost' | 'cyan' | 'emerald';
+  flake: boolean;
+}
+
+interface BlackholeWarpChevron {
+  x: number;
+  y: number;
+  ang: number;
+  golden: boolean;
+}
+
+interface BlackholeStardustMote {
+  orbitR: number;
+  orbitYScale: number;
+  orbitSpeed: number;
+  tilt: number;
+  pulseSpeed: number;
+  phase: number;
+  radius: number;
+  tone: 'gold' | 'violet' | 'ivory';
 }
 
 interface MetaHexSeam {
@@ -344,6 +387,10 @@ interface StageScenery {
   casinoMarqueeBulbs: CasinoMarqueeBulb[];
   olympusAltarCenter: Vec2 | null;
   olympusMarbleSeams: OlympusMarbleSeam[];
+  arcticVaultCenter: Vec2 | null;
+  arcticIceJoints: ArcticIceJoint[];
+  blackholeHorizonCenter: Vec2 | null;
+  blackholeWarpChevrons: BlackholeWarpChevron[];
   combinedRoadPath: Path2D | null;
 }
 
@@ -533,6 +580,19 @@ function isEnemyDealer(enemy: Enemy): boolean {
 
 function isEnemyTitan(enemy: Enemy): boolean {
   return (enemy.kind as string) === 'titan';
+}
+
+function isEnemyTaxman(enemy: Enemy): boolean {
+  return (enemy.kind as string) === 'taxman';
+}
+
+function isEnemyOmega(enemy: Enemy): boolean {
+  return (enemy.kind as string) === 'omega';
+}
+
+function getEnemyBrittleTimer(enemy: Enemy): number {
+  const val = (enemy as { brittleTimer?: number }).brittleTimer;
+  return typeof val === 'number' && Number.isFinite(val) ? Math.max(0, val) : 0;
 }
 
 function isTowerOverclocked(tw: Tower): boolean {
@@ -1119,6 +1179,43 @@ const OLYMPUS_CLOUD_MOTES: OlympusCloudMote[] = Array.from({ length: 30 }, (_, i
   };
 });
 
+// Deterministic gentle drifting snow-crystal motes across Day 11 Arctic Tax Glacier
+const ARCTIC_SNOW_MOTES: ArcticSnowMote[] = Array.from({ length: 32 }, (_, i) => {
+  const roll = hash01(i * 67.3 + 2.5);
+  const tone: ArcticSnowMote['tone'] =
+    roll < 0.54 ? 'frost' : roll < 0.84 ? 'cyan' : 'emerald';
+  return {
+    baseX: 28 + hash01(i * 31.9 + 1.7) * (LOGICAL_W - 56),
+    baseY: 24 + hash01(i * 41.7 + 6.3) * (LOGICAL_H - 48),
+    driftX: 8 + hash01(i * 17.3 + 3.2) * 12,
+    fallSpeed: 10 + hash01(i * 23.7 + 4.8) * 14,
+    swayAmp: 12 + hash01(i * 29.3 + 7.1) * 18,
+    swaySpeed: 0.45 + hash01(i * 13.1 + 5.9) * 0.55,
+    pulseSpeed: 1.9 + hash01(i * 43.3 + 2.4) * 2.3,
+    phase: hash01(i * 73.9 + 1.1) * Math.PI * 2,
+    radius: 1.7 + hash01(i * 19.9 + 8.4) * 2.1,
+    tone,
+    flake: i % 3 === 0,
+  };
+});
+
+// Deterministic slowly orbiting golden & deep-violet stardust motes around Day 12 Black Hole Singularity (565, 355)
+const BLACKHOLE_STARDUST_MOTES: BlackholeStardustMote[] = Array.from({ length: 34 }, (_, i) => {
+  const roll = hash01(i * 71.9 + 3.1);
+  const tone: BlackholeStardustMote['tone'] =
+    roll < 0.56 ? 'gold' : roll < 0.86 ? 'violet' : 'ivory';
+  return {
+    orbitR: 88 + hash01(i * 29.7 + 4.2) * 530,
+    orbitYScale: 0.46 + hash01(i * 19.1 + 2.8) * 0.24,
+    orbitSpeed: (i % 5 === 0 ? -1 : 1) * (0.06 + hash01(i * 13.7 + 6.1) * 0.14),
+    tilt: (hash01(i * 37.3 + 1.5) - 0.5) * 0.34,
+    pulseSpeed: 2.0 + hash01(i * 47.1 + 5.2) * 2.4,
+    phase: hash01(i * 61.9 + 7.3) * Math.PI * 2,
+    radius: 1.5 + hash01(i * 21.7 + 8.9) * 1.9,
+    tone,
+  };
+});
+
 // Exact waypoints along the painted top-left brook on map-meadow.webp (1280x720)
 const BROOK_UPPER_PTS: Vec2[] = [
   { x: 204, y: 4 },
@@ -1347,9 +1444,13 @@ export class GameRenderer {
                     ? 'rgba(253, 224, 71, 0.46)'
                     : theme === 'olympus'
                       ? 'rgba(224, 242, 254, 0.56)'
-                      : theme === 'bridge'
-                        ? 'rgba(203, 213, 225, 0.48)'
-                        : 'rgba(217, 198, 159, 0.58)';
+                      : theme === 'arctic'
+                        ? 'rgba(186, 230, 253, 0.58)'
+                        : theme === 'blackhole'
+                          ? 'rgba(253, 224, 71, 0.42)'
+                          : theme === 'bridge'
+                            ? 'rgba(203, 213, 225, 0.48)'
+                            : 'rgba(217, 198, 159, 0.58)';
     const count = heavy ? 3 : 1;
     for (let i = 0; i < count; i++) {
       this.pushSpark({
@@ -1570,6 +1671,8 @@ export class GameRenderer {
     const casinoBrassInlays: CasinoBrassInlay[] = [];
     const casinoMarqueeBulbs: CasinoMarqueeBulb[] = [];
     const olympusMarbleSeams: OlympusMarbleSeam[] = [];
+    const arcticIceJoints: ArcticIceJoint[] = [];
+    const blackholeWarpChevrons: BlackholeWarpChevron[] = [];
     const theme = getRoadTheme(stage);
     const crossingCenter = findCrossingCenter(stage.sampledPaths, stage.id);
     const furnaceJunctions = findFurnaceJunctions(stage.sampledPaths, theme);
@@ -1580,6 +1683,8 @@ export class GameRenderer {
     const metaNexusCenter: Vec2 | null = theme === 'meta' ? { x: 570, y: 355 } : null;
     const casinoRouletteCenter: Vec2 | null = theme === 'casino' ? { x: 565, y: 355 } : null;
     const olympusAltarCenter: Vec2 | null = theme === 'olympus' ? { x: 565, y: 355 } : null;
+    const arcticVaultCenter: Vec2 | null = theme === 'arctic' ? { x: 565, y: 355 } : null;
+    const blackholeHorizonCenter: Vec2 | null = theme === 'blackhole' ? { x: 565, y: 355 } : null;
     const fiberEdgeStrips =
       theme === 'furnace'
         ? buildFiberEdgeStrips(stage.sampledPaths, stage.castlePos.x)
@@ -1588,7 +1693,9 @@ export class GameRenderer {
             theme === 'moon' ||
             theme === 'meta' ||
             theme === 'casino' ||
-            theme === 'olympus'
+            theme === 'olympus' ||
+            theme === 'arctic' ||
+            theme === 'blackhole'
           ? buildRoadEdgeStrips(stage.sampledPaths, stage.castlePos.x, 24.5)
           : [];
 
@@ -2274,6 +2381,104 @@ export class GameRenderer {
       }
     }
 
+    // Bespoke Stage 11 ('arctic' — Aurora Borealis Tax Glacier): translucent sapphire-ice & frosted-silver glacial flagstones + subtle blue ice-crack joints!
+    if (theme === 'arctic') {
+      let aSeed = 13100;
+      const vault = arcticVaultCenter ?? { x: 565, y: 355 };
+      const gateMerge = { x: 1022, y: 350 };
+      for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
+        const path = stage.sampledPaths[pIdx];
+        let nextSlabDist = 18;
+        let nextJointDist = 30;
+        let rowToggle = 0;
+        let jointIdx = 0;
+
+        for (let i = 1; i < path.points.length - 1; i++) {
+          const d = path.cumDist[i];
+          const pt = path.points[i];
+          if (pt.x < -8 || pt.x > stage.castlePos.x - 52) continue;
+          if (pIdx === 1 && pt.x > gateMerge.x - 16) continue;
+
+          const nearVault = Math.hypot(pt.x - vault.x, pt.y - vault.y) < 62;
+          const nearMerge = Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34;
+          if (nearVault || nearMerge) continue;
+
+          const prev = path.points[Math.max(0, i - 1)];
+          const next = path.points[Math.min(path.points.length - 1, i + 1)];
+          const ang = Math.atan2(next.y - prev.y, next.x - prev.x);
+          const nx = -Math.sin(ang);
+          const ny = Math.cos(ang);
+
+          if (d >= nextSlabDist) {
+            nextSlabDist = d + 23 + hash01(aSeed++) * 4;
+            rowToggle++;
+            const offsets = rowToggle % 2 === 0 ? [-10.5, 10.5] : [-12, 0, 12];
+            for (const latOff of offsets) {
+              const sx = pt.x + nx * latOff;
+              const sy = pt.y + ny * latOff;
+              if (Math.hypot(sx - vault.x, sy - vault.y) < 58) continue;
+              cobbleSlabs.push({
+                x: sx,
+                y: sy,
+                w: offsets.length === 2 ? 16.5 + hash01(aSeed++) * 3 : 12 + hash01(aSeed++) * 2.5,
+                h: offsets.length === 2 ? 10 + hash01(aSeed++) * 2 : 8.5 + hash01(aSeed++) * 2,
+                rot: ang + (hash01(aSeed++) - 0.5) * 0.06,
+                tone: hash01(aSeed++),
+                // Reuse moss flag to mark crisp specular snow-sheen flecks on glacial stones
+                moss: hash01(aSeed++) < 0.34,
+              });
+            }
+          }
+
+          if (d >= nextJointDist) {
+            nextJointDist = d + 34 + hash01(aSeed++) * 8;
+            jointIdx++;
+            arcticIceJoints.push({
+              x: pt.x,
+              y: pt.y,
+              ang,
+              width: 42,
+              crystal: jointIdx % 3 === 0,
+              crackSeed: hash01(aSeed++),
+            });
+          }
+        }
+      }
+    }
+
+    // Bespoke Stage 12 ('blackhole' — Cosmic Event-Horizon Singularity): glowing golden gravitational warp chevrons along obsidian-starfield walkway!
+    if (theme === 'blackhole') {
+      const horizon = blackholeHorizonCenter ?? { x: 565, y: 355 };
+      const gateMerge = { x: 1022, y: 350 };
+      for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
+        const path = stage.sampledPaths[pIdx];
+        let nextChevDist = 34;
+        let chevIdx = 0;
+
+        for (let i = 1; i < path.points.length - 1; i++) {
+          const d = path.cumDist[i];
+          if (d < nextChevDist) continue;
+          const pt = path.points[i];
+          if (pt.x < 10 || pt.x > stage.castlePos.x - 54) continue;
+          if (pIdx === 1 && pt.x > gateMerge.x - 16) continue;
+          if (Math.hypot(pt.x - horizon.x, pt.y - horizon.y) < 66) continue;
+          if (Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34) continue;
+
+          nextChevDist = d + 48;
+          chevIdx++;
+          const prev = path.points[Math.max(0, i - 1)];
+          const next = path.points[Math.min(path.points.length - 1, i + 1)];
+          const ang = Math.atan2(next.y - prev.y, next.x - prev.x);
+          blackholeWarpChevrons.push({
+            x: pt.x,
+            y: pt.y,
+            ang,
+            golden: chevIdx % 2 === 0,
+          });
+        }
+      }
+    }
+
     const scenery: StageScenery = {
       roadPebbles,
       grassTufts,
@@ -2300,6 +2505,10 @@ export class GameRenderer {
       casinoMarqueeBulbs,
       olympusAltarCenter,
       olympusMarbleSeams,
+      arcticVaultCenter,
+      arcticIceJoints,
+      blackholeHorizonCenter,
+      blackholeWarpChevrons,
       combinedRoadPath: buildCombinedRoadPath2D(stage.sampledPaths),
     };
     this.sceneryCache.set(stage.id, scenery);
@@ -2424,15 +2633,19 @@ export class GameRenderer {
         // Spawn knockback spin + comic puff for defeated enemies (skip enemies that reached castle gate)
         if (snap.x < castleGateX) {
           const spriteW = snap.isBoss
-            ? (snap.kind as string) === 'titan'
-              ? 104
-              : (snap.kind as string) === 'algo'
-                ? 100
-                : (snap.kind as string) === 'orbital' || (snap.kind as string) === 'dealer'
-                  ? 98
-                  : snap.kind === 'judge' || (snap.kind as string) === 'shark'
-                    ? 96
-                    : 92
+            ? (snap.kind as string) === 'omega'
+              ? 108
+              : (snap.kind as string) === 'titan'
+                ? 104
+                : (snap.kind as string) === 'algo'
+                  ? 100
+                  : (snap.kind as string) === 'orbital' ||
+                      (snap.kind as string) === 'dealer' ||
+                      (snap.kind as string) === 'taxman'
+                    ? 98
+                    : snap.kind === 'judge' || (snap.kind as string) === 'shark'
+                      ? 96
+                      : 92
             : (snap.kind as string) === 'tanker'
               ? 78
               : (snap.kind as string) === 'stealth'
@@ -2699,9 +2912,13 @@ export class GameRenderer {
                       ? '#093224'
                       : roadTheme === 'olympus'
                         ? '#dbeafe'
-                        : roadTheme === 'bridge'
-                          ? '#4a4e16'
-                          : '#477f2f';
+                        : roadTheme === 'arctic'
+                          ? '#0b2239'
+                          : roadTheme === 'blackhole'
+                            ? '#070512'
+                            : roadTheme === 'bridge'
+                              ? '#4a4e16'
+                              : '#477f2f';
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     }
 
@@ -2834,6 +3051,20 @@ export class GameRenderer {
         engine.comedyEffects.some((fx) => (fx.kind as string) === 'zeusBolt'))
     ) {
       this.drawZeusActiveHudOverlay(engine.stageGadget, engine, ui);
+    } else if (
+      engine.stageGadget &&
+      (engine.stageGadget.kind as string) === 'freeze' &&
+      (engine.stageGadget.activeTimer > 0 ||
+        engine.comedyEffects.some((fx) => (fx.kind as string) === 'cryoNova'))
+    ) {
+      this.drawFreezeActiveHudOverlay(engine.stageGadget, engine, ui);
+    } else if (
+      engine.stageGadget &&
+      (engine.stageGadget.kind as string) === 'vortex' &&
+      (engine.stageGadget.activeTimer > 0 ||
+        engine.comedyEffects.some((fx) => (fx.kind as string) === 'vortexPull'))
+    ) {
+      this.drawVortexActiveHudOverlay(engine.stageGadget, engine, ui);
     }
     this.drawRendererSparks();
     if (
@@ -2862,6 +3093,10 @@ export class GameRenderer {
       this.drawCasinoChandelierSparkles(engine);
     } else if (roadTheme === 'olympus') {
       this.drawOlympusCloudMotes(engine);
+    } else if (roadTheme === 'arctic') {
+      this.drawArcticSnowMotes(engine);
+    } else if (roadTheme === 'blackhole') {
+      this.drawBlackholeStardustMotes(engine);
     }
     this.drawFloatingTexts(engine);
 
@@ -3123,6 +3358,8 @@ export class GameRenderer {
     const isMeta = theme === 'meta';
     const isCasino = theme === 'casino';
     const isOlympus = theme === 'olympus';
+    const isArctic = theme === 'arctic';
+    const isBlackhole = theme === 'blackhole';
 
     // Opaque stage-matched base fill
     sctx.fillStyle = isFurnace
@@ -3141,14 +3378,52 @@ export class GameRenderer {
                   ? '#093224'
                   : isOlympus
                     ? '#dbeafe'
-                    : isBridge
-                      ? '#4a4e16'
-                      : '#477f2f';
+                    : isArctic
+                      ? '#0b2239'
+                      : isBlackhole
+                        ? '#070512'
+                        : isBridge
+                          ? '#4a4e16'
+                          : '#477f2f';
     sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
     // 1. Hand-painted backdrop image (or crisp themed fallback gradient while loading)
     if (bg) {
       sctx.drawImage(bg, 0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isArctic) {
+      // Fallback Aurora Borealis Glacier Vault Sanctuary while map-arctic.webp finishes loading
+      const arcGrad = sctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+      arcGrad.addColorStop(0, '#071b2f');
+      arcGrad.addColorStop(0.14, '#0c3657');
+      arcGrad.addColorStop(0.5, '#1e5b88');
+      arcGrad.addColorStop(0.86, '#0c3657');
+      arcGrad.addColorStop(1, '#07192c');
+      sctx.fillStyle = arcGrad;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      const auroraWash = sctx.createRadialGradient(565, 110, 42, 565, 355, 820);
+      auroraWash.addColorStop(0, 'rgba(52, 211, 153, 0.24)');
+      auroraWash.addColorStop(0.45, 'rgba(56, 189, 248, 0.16)');
+      auroraWash.addColorStop(1, 'rgba(7, 25, 44, 0.32)');
+      sctx.fillStyle = auroraWash;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isBlackhole) {
+      // Fallback Cosmic Event-Horizon Singularity Citadel while map-blackhole.webp finishes loading
+      const bhGrad = sctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+      bhGrad.addColorStop(0, '#05030d');
+      bhGrad.addColorStop(0.16, '#140829');
+      bhGrad.addColorStop(0.5, '#180d2f');
+      bhGrad.addColorStop(0.84, '#140829');
+      bhGrad.addColorStop(1, '#05030d');
+      sctx.fillStyle = bhGrad;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      const bhWash = sctx.createRadialGradient(565, 355, 38, 565, 355, 780);
+      bhWash.addColorStop(0, 'rgba(250, 204, 21, 0.18)');
+      bhWash.addColorStop(0.42, 'rgba(139, 92, 246, 0.16)');
+      bhWash.addColorStop(1, 'rgba(5, 3, 13, 0.42)');
+      sctx.fillStyle = bhWash;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     } else if (isCasino) {
       // Fallback Las Vegas Emerald-Velvet & Gold Casino Floor while map-casino.webp finishes loading
       const casGrad = sctx.createLinearGradient(0, 0, 0, LOGICAL_H);
@@ -3368,6 +3643,22 @@ export class GameRenderer {
       olyVignette.addColorStop(1, 'rgba(30, 58, 138, 0.16)');
       sctx.fillStyle = olyVignette;
       sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isArctic) {
+      const arcVignette = sctx.createRadialGradient(565, 118, 60, 640, 360, 900);
+      arcVignette.addColorStop(0, 'rgba(167, 243, 208, 0.14)');
+      arcVignette.addColorStop(0.42, 'rgba(125, 211, 252, 0.08)');
+      arcVignette.addColorStop(0.8, 'rgba(12, 74, 110, 0.14)');
+      arcVignette.addColorStop(1, 'rgba(5, 18, 36, 0.32)');
+      sctx.fillStyle = arcVignette;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isBlackhole) {
+      const bhVignette = sctx.createRadialGradient(565, 355, 72, 640, 360, 900);
+      bhVignette.addColorStop(0, 'rgba(250, 204, 21, 0.10)');
+      bhVignette.addColorStop(0.46, 'rgba(124, 58, 237, 0.09)');
+      bhVignette.addColorStop(0.82, 'rgba(24, 8, 52, 0.20)');
+      bhVignette.addColorStop(1, 'rgba(4, 2, 12, 0.44)');
+      sctx.fillStyle = bhVignette;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     } else if (isBridge) {
       const goldenHour = sctx.createRadialGradient(210, 95, 50, 640, 360, 860);
       goldenHour.addColorStop(0, 'rgba(255, 210, 128, 0.17)');
@@ -3401,7 +3692,187 @@ export class GameRenderer {
     const isMeta = theme === 'meta';
     const isCasino = theme === 'casino';
     const isOlympus = theme === 'olympus';
+    const isArctic = theme === 'arctic';
+    const isBlackhole = theme === 'blackhole';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
+
+    if (isArctic) {
+      // Day 11 (Arctic Glacier Vault): Soft shimmering emerald-cyan Aurora Borealis waves along top sky margin (y < 95) & icy horizon sheen!
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, LOGICAL_W, 95);
+      ctx.clip();
+
+      const auroraRibbons: ReadonlyArray<{
+        baseY: number;
+        amp: number;
+        freq: number;
+        speed: number;
+        phase: number;
+        topCol: string;
+        midCol: string;
+        bandH: number;
+      }> = [
+        {
+          baseY: 22,
+          amp: 11,
+          freq: 0.0062,
+          speed: 0.9,
+          phase: 0.3,
+          topCol: 'rgba(16, 185, 129, 0.04)',
+          midCol: 'rgba(52, 211, 153, 0.30)',
+          bandH: 48,
+        },
+        {
+          baseY: 36,
+          amp: 13,
+          freq: 0.0078,
+          speed: -0.75,
+          phase: 2.1,
+          topCol: 'rgba(6, 182, 212, 0.04)',
+          midCol: 'rgba(34, 211, 238, 0.28)',
+          bandH: 44,
+        },
+        {
+          baseY: 16,
+          amp: 9,
+          freq: 0.0052,
+          speed: 1.15,
+          phase: 4.2,
+          topCol: 'rgba(139, 92, 246, 0.03)',
+          midCol: 'rgba(167, 243, 208, 0.22)',
+          bandH: 38,
+        },
+      ];
+
+      for (const rib of auroraRibbons) {
+        const pulse = 0.78 + 0.22 * Math.sin(animT * 1.6 + rib.phase);
+        const rGrad = ctx.createLinearGradient(0, 0, 0, 95);
+        rGrad.addColorStop(0, rib.topCol);
+        rGrad.addColorStop(0.45, rib.midCol);
+        rGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = rGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        for (let x = 0; x <= LOGICAL_W; x += 32) {
+          const yTop =
+            rib.baseY +
+            Math.sin(x * rib.freq + animT * rib.speed + rib.phase) * rib.amp +
+            Math.cos(x * rib.freq * 1.7 - animT * rib.speed * 0.7) * (rib.amp * 0.45);
+          if (x === 0) ctx.moveTo(x, Math.max(0, yTop - 12));
+          else ctx.lineTo(x, Math.max(0, yTop - 12));
+        }
+        for (let x = LOGICAL_W; x >= 0; x -= 32) {
+          const yBot =
+            rib.baseY +
+            rib.bandH +
+            Math.sin(x * rib.freq + animT * rib.speed + rib.phase + 0.65) * rib.amp;
+          ctx.lineTo(x, Math.min(95, yBot));
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp shimmering luminous aurora curtain ridge line
+        ctx.strokeStyle =
+          rib.phase < 1.5
+            ? `rgba(167, 243, 208, ${0.42 * pulse})`
+            : `rgba(165, 243, 252, ${0.36 * pulse})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let x = 0; x <= LOGICAL_W; x += 32) {
+          const yMid =
+            rib.baseY +
+            14 +
+            Math.sin(x * rib.freq + animT * rib.speed + rib.phase) * rib.amp;
+          if (x === 0) ctx.moveTo(x, yMid);
+          else ctx.lineTo(x, yMid);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Subtle frosted sapphire reflection along bottom glacial margin (y >= 624)
+      ctx.save();
+      const botFrost = ctx.createLinearGradient(0, LOGICAL_H, 0, LOGICAL_H - 92);
+      const fp = 0.82 + 0.18 * Math.sin(animT * 1.8);
+      botFrost.addColorStop(0, `rgba(56, 189, 248, ${0.18 * fp})`);
+      botFrost.addColorStop(0.55, `rgba(52, 211, 153, ${0.08 * fp})`);
+      botFrost.addColorStop(1, 'rgba(12, 74, 110, 0)');
+      ctx.fillStyle = botFrost;
+      ctx.fillRect(0, LOGICAL_H - 92, LOGICAL_W, 92);
+      ctx.restore();
+      return;
+    }
+
+    if (isBlackhole) {
+      // Day 12 (Black Hole Singularity): Deep-violet nebula rim glow & blazing golden horizon arcs tucked in top/bottom margins!
+      ctx.save();
+      const topPulse = 0.8 + 0.2 * Math.sin(animT * 1.9);
+      const topNebula = ctx.createLinearGradient(0, 0, 0, 108);
+      topNebula.addColorStop(0, `rgba(124, 58, 237, ${0.26 * topPulse})`);
+      topNebula.addColorStop(0.5, `rgba(217, 70, 239, ${0.12 * topPulse})`);
+      topNebula.addColorStop(1, 'rgba(15, 5, 32, 0)');
+      ctx.fillStyle = topNebula;
+      ctx.fillRect(0, 0, LOGICAL_W, 108);
+
+      const botPulse = 0.8 + 0.2 * Math.sin(animT * 1.9 + 2.1);
+      const botNebula = ctx.createLinearGradient(0, LOGICAL_H, 0, LOGICAL_H - 108);
+      botNebula.addColorStop(0, `rgba(109, 40, 217, ${0.28 * botPulse})`);
+      botNebula.addColorStop(0.52, `rgba(245, 158, 11, ${0.12 * botPulse})`);
+      botNebula.addColorStop(1, 'rgba(10, 4, 24, 0)');
+      ctx.fillStyle = botNebula;
+      ctx.fillRect(0, LOGICAL_H - 108, LOGICAL_W, 108);
+
+      // Subtle pulsing deep-violet & molten-gold nebula glow clouds in top & bottom corners
+      const nebGold = this.getGlowSprite('bh-nebula-gold', 112, [
+        [0, 'rgba(254, 240, 138, 0.32)'],
+        [0.45, 'rgba(245, 158, 11, 0.16)'],
+        [1, 'rgba(120, 53, 15, 0)'],
+      ]);
+      const nebViolet = this.getGlowSprite('bh-nebula-violet', 112, [
+        [0, 'rgba(192, 132, 252, 0.34)'],
+        [0.48, 'rgba(124, 58, 237, 0.18)'],
+        [1, 'rgba(46, 16, 101, 0)'],
+      ]);
+      const nebPools: ReadonlyArray<{ x: number; y: number; rx: number; ry: number; gold: boolean; phase: number }> = [
+        { x: 185, y: 42, rx: 135, ry: 52, gold: false, phase: 0.4 },
+        { x: 640, y: 34, rx: 175, ry: 48, gold: true, phase: 1.8 },
+        { x: 1085, y: 46, rx: 145, ry: 52, gold: false, phase: 3.1 },
+        { x: 210, y: 678, rx: 145, ry: 50, gold: true, phase: 4.3 },
+        { x: 650, y: 684, rx: 180, ry: 48, gold: false, phase: 5.4 },
+        { x: 1065, y: 674, rx: 140, ry: 50, gold: true, phase: 1.2 },
+      ];
+      for (const np of nebPools) {
+        const p = 0.72 + 0.28 * Math.sin(animT * 2.0 + np.phase);
+        const spr = np.gold ? nebGold : nebViolet;
+        if (spr) {
+          ctx.globalAlpha = 0.72 * p;
+          ctx.drawImage(spr, np.x - np.rx, np.y - np.ry, np.rx * 2, np.ry * 2);
+        }
+      }
+
+      // Crisp twinkling distant starlight glints tucked strictly inside top/bottom space margins
+      for (let i = 0; i < 20; i++) {
+        const topMargin = i % 2 === 0;
+        const sx = 24 + hash01(i * 41.3 + 5.7) * (LOGICAL_W - 48);
+        const sy = topMargin
+          ? 12 + hash01(i * 23.7 + 2.9) * 76
+          : LOGICAL_H - 88 + hash01(i * 29.1 + 6.4) * 74;
+        const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(animT * (2.2 + (i % 4) * 0.6) + i * 1.7));
+        ctx.globalAlpha = tw * 0.85;
+        this.drawFourPointStar(
+          sx,
+          sy,
+          1.8 + tw * 2.6,
+          i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#e9d5ff' : '#ffffff'
+        );
+      }
+      ctx.restore();
+      return;
+    }
 
     if (isCasino) {
       // Day 9 (Vegas IPO Casino): Warm amber-emerald margin glows & gentle pulsing chandelier light pools tucked strictly in top/bottom casino alcoves!
@@ -4670,6 +5141,113 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  private drawArcticSnowMotes(engine: GameEngine): void {
+    const ctx = this.ctx;
+    const t = engine.time > 0 ? engine.time : this.uiAnimTime;
+    const frostHalo = this.getGlowSprite('arctic-snow-frost', 48, [
+      [0, 'rgba(240, 249, 255, 0.92)'],
+      [0.45, 'rgba(125, 211, 252, 0.36)'],
+      [1, 'rgba(14, 165, 233, 0)'],
+    ]);
+    const auroraHalo = this.getGlowSprite('arctic-snow-aurora', 48, [
+      [0, 'rgba(209, 250, 229, 0.88)'],
+      [0.45, 'rgba(52, 211, 153, 0.34)'],
+      [1, 'rgba(16, 185, 129, 0)'],
+    ]);
+
+    ctx.save();
+    const wrapW = LOGICAL_W + 72;
+    const wrapH = LOGICAL_H + 40;
+    for (const m of ARCTIC_SNOW_MOTES) {
+      const rawX = (((m.baseX + t * m.driftX) % wrapW) + wrapW) % wrapW;
+      const x = rawX - 36 + Math.sin(t * m.swaySpeed + m.phase) * m.swayAmp;
+      const rawY = (((m.baseY + t * m.fallSpeed) % wrapH) + wrapH) % wrapH;
+      const y = rawY - 20;
+      const pulse = 0.32 + 0.68 * (0.5 + 0.5 * Math.sin(t * m.pulseSpeed + m.phase));
+      const haloR = m.radius * (2.3 + pulse * 1.1);
+
+      const spr = m.tone === 'emerald' ? auroraHalo : frostHalo;
+      if (spr) {
+        ctx.globalAlpha = pulse * 0.55;
+        ctx.drawImage(spr, x - haloR, y - haloR, haloR * 2, haloR * 2);
+      }
+
+      ctx.globalAlpha = 0.52 + 0.44 * pulse;
+      const col =
+        m.tone === 'frost' ? '#f0f9ff' : m.tone === 'cyan' ? '#7dd3fc' : '#6ee7b7';
+      if (m.flake) {
+        // Crisp tiny 6-spoke snow crystal mote
+        const r = m.radius * (1.05 + pulse * 0.45);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        for (let k = 0; k < 3; k++) {
+          const a = t * 0.7 + m.phase + (k * Math.PI) / 3;
+          ctx.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r);
+          ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+        }
+        ctx.stroke();
+      } else if (pulse > 0.62) {
+        this.drawFourPointStar(x, y, m.radius * (1.1 + pulse * 0.7), col);
+      } else {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(x, y, m.radius * 0.68, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  private drawBlackholeStardustMotes(engine: GameEngine): void {
+    const ctx = this.ctx;
+    const t = engine.time > 0 ? engine.time : this.uiAnimTime;
+    const goldHalo = this.getGlowSprite('bh-stardust-gold', 48, [
+      [0, 'rgba(255, 253, 224, 0.94)'],
+      [0.42, 'rgba(250, 204, 21, 0.44)'],
+      [1, 'rgba(217, 119, 6, 0)'],
+    ]);
+    const violetHalo = this.getGlowSprite('bh-stardust-violet', 48, [
+      [0, 'rgba(245, 208, 254, 0.90)'],
+      [0.45, 'rgba(168, 85, 247, 0.38)'],
+      [1, 'rgba(88, 28, 135, 0)'],
+    ]);
+
+    ctx.save();
+    const cx = 565;
+    const cy = 355;
+    for (const m of BLACKHOLE_STARDUST_MOTES) {
+      const a = m.phase + t * m.orbitSpeed;
+      const lx = Math.cos(a) * m.orbitR;
+      const ly = Math.sin(a) * m.orbitR * m.orbitYScale;
+      const cosT = Math.cos(m.tilt);
+      const sinT = Math.sin(m.tilt);
+      const x = cx + lx * cosT - ly * sinT;
+      const y = cy + lx * sinT + ly * cosT;
+      if (x < -16 || x > LOGICAL_W + 16 || y < -16 || y > LOGICAL_H + 16) continue;
+
+      const pulse = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(t * m.pulseSpeed + m.phase));
+      const haloR = m.radius * (2.5 + pulse * 1.4);
+      const spr = m.tone === 'violet' ? violetHalo : goldHalo;
+      if (spr) {
+        ctx.globalAlpha = pulse * 0.64;
+        ctx.drawImage(spr, x - haloR, y - haloR, haloR * 2, haloR * 2);
+      }
+
+      ctx.globalAlpha = 0.48 + 0.50 * pulse;
+      const col = m.tone === 'gold' ? '#fde047' : m.tone === 'violet' ? '#d8b4fe' : '#fffbeb';
+      if (pulse > 0.55) {
+        this.drawFourPointStar(x, y, m.radius * (1.2 + pulse * 0.85), col);
+      } else {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(x, y, m.radius * 0.68, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   private drawBrookHighlights(engine: GameEngine): void {
     const ctx = this.ctx;
     const t = engine.time;
@@ -4762,6 +5340,8 @@ export class GameRenderer {
     const isMeta = theme === 'meta';
     const isCasino = theme === 'casino';
     const isOlympus = theme === 'olympus';
+    const isArctic = theme === 'arctic';
+    const isBlackhole = theme === 'blackhole';
 
     const strokeStaticPaths = (
       width: number,
@@ -4807,6 +5387,357 @@ export class GameRenderer {
       sctx.fill();
       sctx.restore();
     };
+
+    if (isArctic) {
+      // Stage 11 (Arctic Glacier Vault): Polished translucent sapphire-ice & frosted-silver glacial stones with crisp icy-cyan crystalline rims, specular snow sheen flecks, subtle blue ice-crack joints & Central Glacier Cryo-Vault Seal (565, 355)!
+      strokeStaticPaths(76, 'rgba(6, 24, 48, 0.42)', undefined, 2.5);
+      strokeStaticPaths(64, '#0c4a6e', undefined, 1.1); // Deep glacial sapphire curb shadow
+      strokeStaticPaths(57, '#38bdf8', undefined, 0.35); // Crisp icy-cyan crystalline outer rim
+      strokeStaticPaths(50, '#bae6fd', undefined, 0.1); // Translucent sapphire-ice foundation
+      strokeStaticPaths(44, '#e0f2fe', undefined, -0.35); // Polished frosted-silver glacial stone deck
+      strokeStaticPaths(24, 'rgba(255, 255, 255, 0.54)', undefined, -0.75); // Specular snow-ice center sheen
+      strokeStaticPaths(1.8, 'rgba(14, 165, 233, 0.34)', [14, 12], 0); // Subtle sapphire glacier seam thread
+
+      // Individual frosted-silver & translucent sapphire-ice glacial flagstones + specular snow sheen flecks!
+      sctx.save();
+      for (const slab of scenery.cobbleSlabs) {
+        sctx.save();
+        sctx.translate(slab.x, slab.y);
+        sctx.rotate(slab.rot);
+
+        const fill =
+          slab.tone < 0.34
+            ? 'rgba(240, 249, 255, 0.68)'
+            : slab.tone < 0.68
+              ? 'rgba(207, 241, 254, 0.62)'
+              : 'rgba(186, 230, 253, 0.56)';
+        sctx.fillStyle = fill;
+        sctx.strokeStyle = 'rgba(14, 116, 144, 0.28)';
+        sctx.lineWidth = 1.0;
+        sctx.beginPath();
+        sctx.roundRect(-slab.w * 0.5, -slab.h * 0.5, slab.w, slab.h, 2.4);
+        sctx.fill();
+        sctx.stroke();
+
+        // Crisp translucent specular snow highlight along top edge of each glacial stone
+        sctx.strokeStyle = 'rgba(255, 255, 255, 0.74)';
+        sctx.lineWidth = 0.9;
+        sctx.beginPath();
+        sctx.moveTo(-slab.w * 0.38, -slab.h * 0.34);
+        sctx.lineTo(slab.w * 0.38, -slab.h * 0.34);
+        sctx.stroke();
+
+        if (slab.moss) {
+          // Tiny crystalline snow-sheen diamond fleck
+          sctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+          sctx.beginPath();
+          sctx.moveTo(0, -2.4);
+          sctx.lineTo(2.4, 0);
+          sctx.lineTo(0, 2.4);
+          sctx.lineTo(-2.4, 0);
+          sctx.closePath();
+          sctx.fill();
+        }
+        sctx.restore();
+      }
+      sctx.restore();
+
+      // Subtle blue ice-crack joints & crystalline frost inlays across the glacial stone walkway
+      sctx.save();
+      for (const joint of scenery.arcticIceJoints) {
+        sctx.save();
+        sctx.translate(joint.x, joint.y);
+        sctx.rotate(joint.ang);
+
+        const halfW = joint.width * 0.46;
+        const jMid = (joint.crackSeed - 0.5) * 6.5;
+        sctx.strokeStyle = 'rgba(2, 132, 199, 0.38)';
+        sctx.lineWidth = 1.25;
+        sctx.beginPath();
+        sctx.moveTo(0, -halfW);
+        sctx.lineTo(jMid, -halfW * 0.25);
+        sctx.lineTo(-jMid * 0.7, halfW * 0.32);
+        sctx.lineTo(0, halfW);
+        sctx.stroke();
+
+        // Crisp hairline glacial refraction parallel highlight
+        sctx.strokeStyle = 'rgba(255, 255, 255, 0.66)';
+        sctx.lineWidth = 0.8;
+        sctx.beginPath();
+        sctx.moveTo(1.2, -halfW);
+        sctx.lineTo(jMid + 1.2, -halfW * 0.25);
+        sctx.lineTo(-jMid * 0.7 + 1.2, halfW * 0.32);
+        sctx.lineTo(1.2, halfW);
+        sctx.stroke();
+
+        if (joint.crystal) {
+          // Inlaid frost-gold & icy-cyan crystalline diamond rune
+          sctx.fillStyle = 'rgba(103, 232, 249, 0.42)';
+          sctx.strokeStyle = 'rgba(234, 179, 8, 0.64)';
+          sctx.lineWidth = 1.1;
+          sctx.beginPath();
+          sctx.moveTo(-5.5, 0);
+          sctx.lineTo(0, -5.5);
+          sctx.lineTo(5.5, 0);
+          sctx.lineTo(0, 5.5);
+          sctx.closePath();
+          sctx.fill();
+          sctx.stroke();
+        }
+        sctx.restore();
+      }
+      sctx.restore();
+
+      // Crisp icy-cyan crystalline rims hugging both edges of the glacier walkway!
+      sctx.save();
+      sctx.lineCap = 'round';
+      sctx.lineJoin = 'round';
+      const strokeArcticEdge = (strip: FiberEdgeStrip) => {
+        if (strip.path2d) {
+          sctx.stroke(strip.path2d);
+        } else {
+          sctx.beginPath();
+          strip.points.forEach((p, idx) => {
+            if (idx === 0) sctx.moveTo(p.x, p.y);
+            else sctx.lineTo(p.x, p.y);
+          });
+          sctx.stroke();
+        }
+      };
+      for (const strip of scenery.fiberEdgeStrips) {
+        sctx.strokeStyle = '#0369a1';
+        sctx.lineWidth = 6.2;
+        strokeArcticEdge(strip);
+        sctx.strokeStyle = '#38bdf8';
+        sctx.lineWidth = 3.2;
+        strokeArcticEdge(strip);
+        sctx.strokeStyle = '#f0f9ff';
+        sctx.lineWidth = 1.5;
+        sctx.setLineDash([8, 6]);
+        strokeArcticEdge(strip);
+        sctx.setLineDash([]);
+      }
+      sctx.restore();
+
+      // Central Glacier Cryo-Vault Seal (565, 355) beneath the Asset Freeze Vault Dial Console!
+      if (scenery.arcticVaultCenter) {
+        const vx = scenery.arcticVaultCenter.x;
+        const vy = scenery.arcticVaultCenter.y;
+        sctx.save();
+        sctx.translate(vx, vy);
+
+        const vAura = sctx.createRadialGradient(0, 0, 26, 0, 0, 76);
+        vAura.addColorStop(0, 'rgba(186, 230, 253, 0.40)');
+        vAura.addColorStop(0.52, 'rgba(34, 211, 238, 0.24)');
+        vAura.addColorStop(0.84, 'rgba(52, 211, 153, 0.12)');
+        vAura.addColorStop(1, 'rgba(12, 74, 110, 0)');
+        sctx.fillStyle = vAura;
+        sctx.beginPath();
+        sctx.arc(0, 0, 76, 0, Math.PI * 2);
+        sctx.fill();
+
+        // Outer armored frost-gold & glacier-stone octagonal cryo-vault ring
+        sctx.fillStyle = '#e0f2fe';
+        sctx.strokeStyle = '#eab308';
+        sctx.lineWidth = 3.1;
+        sctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+          const px = Math.cos(a) * 57;
+          const py = Math.sin(a) * 57;
+          if (i === 0) sctx.moveTo(px, py);
+          else sctx.lineTo(px, py);
+        }
+        sctx.closePath();
+        sctx.fill();
+        sctx.stroke();
+
+        // Inner frosted sapphire crystal vault chamber
+        const vaultGrad = sctx.createRadialGradient(-5, -5, 4, 0, 0, 44);
+        vaultGrad.addColorStop(0, '#bae6fd');
+        vaultGrad.addColorStop(0.45, '#0284c7');
+        vaultGrad.addColorStop(1, '#082f49');
+        sctx.fillStyle = vaultGrad;
+        sctx.strokeStyle = '#67e8f9';
+        sctx.lineWidth = 2.2;
+        sctx.beginPath();
+        sctx.arc(0, 0, 44, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.stroke();
+
+        // 6 engraved crystalline snowflake vault spokes & frost-gold vault rivets
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          sctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
+          sctx.lineWidth = 1.7;
+          sctx.beginPath();
+          sctx.moveTo(Math.cos(a) * 24, Math.sin(a) * 24);
+          sctx.lineTo(Math.cos(a) * 43, Math.sin(a) * 43);
+          sctx.stroke();
+
+          sctx.fillStyle = '#fde047';
+          sctx.strokeStyle = '#0c4a6e';
+          sctx.lineWidth = 1.0;
+          sctx.beginPath();
+          sctx.arc(Math.cos(a) * 50.5, Math.sin(a) * 50.5, 2.5, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.stroke();
+        }
+        sctx.restore();
+      }
+      return;
+    }
+
+    if (isBlackhole) {
+      // Stage 12 (Black Hole Singularity): Dramatic obsidian-starfield cosmic walkway bordered by blazing molten-gold & violet event-horizon edge ribbons, subtle starry nebula speckles, glowing golden gravitational warp chevrons & Central Swirling Event-Horizon Ring (565, 355)!
+      strokeStaticPaths(76, 'rgba(3, 1, 10, 0.74)', undefined, 2.6);
+      strokeStaticPaths(64, '#2e1065', undefined, 1.1); // Deep violet event-horizon gravity trench
+      strokeStaticPaths(57, '#d97706', undefined, 0.35); // Blazing molten-gold rim edge
+      strokeStaticPaths(50, '#0d081d', undefined, 0.1); // Pitch obsidian cosmic walkway base
+      strokeStaticPaths(43, '#140c29', undefined, -0.35); // Obsidian-starfield walkway deck
+      strokeStaticPaths(22, 'rgba(139, 92, 246, 0.12)', undefined, -0.75); // Subtle cosmic nebula sheen
+      strokeStaticPaths(1.8, 'rgba(250, 204, 21, 0.34)', [10, 14], 0); // Golden gravitational centerline thread
+
+      // Subtle starry nebula speckles baked across the obsidian cosmic walkway!
+      sctx.save();
+      for (const p of scenery.roadPebbles) {
+        sctx.fillStyle =
+          p.shade < 0.45
+            ? 'rgba(254, 240, 138, 0.56)'
+            : p.shade < 0.78
+              ? 'rgba(216, 180, 254, 0.48)'
+              : 'rgba(255, 255, 255, 0.62)';
+        const r = 0.85 + p.shade * 1.15;
+        sctx.beginPath();
+        sctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        sctx.fill();
+      }
+      sctx.restore();
+
+      // Glowing golden gravitational warp chevrons inlaid along both lanes!
+      sctx.save();
+      sctx.lineCap = 'round';
+      sctx.lineJoin = 'round';
+      for (const ch of scenery.blackholeWarpChevrons) {
+        sctx.save();
+        sctx.translate(ch.x, ch.y);
+        sctx.rotate(ch.ang);
+
+        // Soft violet gravitational shadow under chevron
+        sctx.strokeStyle = 'rgba(139, 92, 246, 0.34)';
+        sctx.lineWidth = 4.2;
+        sctx.beginPath();
+        sctx.moveTo(-6, -12.5);
+        sctx.lineTo(5.5, 0);
+        sctx.lineTo(-6, 12.5);
+        sctx.stroke();
+
+        // Crisp glowing molten-gold warp chevron
+        sctx.strokeStyle = ch.golden
+          ? 'rgba(254, 240, 138, 0.68)'
+          : 'rgba(245, 158, 11, 0.52)';
+        sctx.lineWidth = 1.75;
+        sctx.beginPath();
+        sctx.moveTo(-6, -12.5);
+        sctx.lineTo(5.5, 0);
+        sctx.lineTo(-6, 12.5);
+        sctx.stroke();
+        sctx.restore();
+      }
+      sctx.restore();
+
+      // Blazing molten-gold & violet event-horizon edge ribbons hugging both cosmic walkway borders!
+      sctx.save();
+      sctx.lineCap = 'round';
+      sctx.lineJoin = 'round';
+      const strokeBhEdge = (strip: FiberEdgeStrip) => {
+        if (strip.path2d) {
+          sctx.stroke(strip.path2d);
+        } else {
+          sctx.beginPath();
+          strip.points.forEach((p, idx) => {
+            if (idx === 0) sctx.moveTo(p.x, p.y);
+            else sctx.lineTo(p.x, p.y);
+          });
+          sctx.stroke();
+        }
+      };
+      for (const strip of scenery.fiberEdgeStrips) {
+        sctx.strokeStyle = '#581c87';
+        sctx.lineWidth = 6.8;
+        strokeBhEdge(strip);
+        sctx.strokeStyle = '#d97706';
+        sctx.lineWidth = 3.2;
+        strokeBhEdge(strip);
+        sctx.strokeStyle = '#fef08a';
+        sctx.lineWidth = 1.45;
+        strokeBhEdge(strip);
+      }
+      sctx.restore();
+
+      // Central Swirling Event-Horizon Ring (565, 355) beneath the Mini Black-Hole Singularity Orb Console!
+      if (scenery.blackholeHorizonCenter) {
+        const hx = scenery.blackholeHorizonCenter.x;
+        const hy = scenery.blackholeHorizonCenter.y;
+        sctx.save();
+        sctx.translate(hx, hy);
+
+        // Deep violet & molten-gold cosmic accretion corona
+        const hAura = sctx.createRadialGradient(0, 0, 26, 0, 0, 82);
+        hAura.addColorStop(0, 'rgba(254, 240, 138, 0.38)');
+        hAura.addColorStop(0.48, 'rgba(245, 158, 11, 0.24)');
+        hAura.addColorStop(0.78, 'rgba(139, 92, 246, 0.20)');
+        hAura.addColorStop(1, 'rgba(7, 4, 18, 0)');
+        sctx.fillStyle = hAura;
+        sctx.beginPath();
+        sctx.arc(0, 0, 82, 0, Math.PI * 2);
+        sctx.fill();
+
+        // Outer warped obsidian-violet event-horizon basin
+        sctx.fillStyle = '#070412';
+        sctx.strokeStyle = '#a855f7';
+        sctx.lineWidth = 2.8;
+        sctx.beginPath();
+        sctx.arc(0, 0, 58, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.stroke();
+
+        // Blazing molten-gold photon ring
+        sctx.strokeStyle = '#facc15';
+        sctx.lineWidth = 3.0;
+        sctx.beginPath();
+        sctx.arc(0, 0, 48, 0, Math.PI * 2);
+        sctx.stroke();
+
+        // Pitch-black singularity void interior
+        const voidGrad = sctx.createRadialGradient(0, 0, 10, 0, 0, 44);
+        voidGrad.addColorStop(0, '#000000');
+        voidGrad.addColorStop(0.7, '#090314');
+        voidGrad.addColorStop(1, '#3b0764');
+        sctx.fillStyle = voidGrad;
+        sctx.beginPath();
+        sctx.arc(0, 0, 44, 0, Math.PI * 2);
+        sctx.fill();
+
+        // 8 inward-curved gravitational lensing meridian spokes
+        sctx.strokeStyle = 'rgba(254, 240, 138, 0.50)';
+        sctx.lineWidth = 1.3;
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          sctx.beginPath();
+          sctx.moveTo(Math.cos(a) * 56, Math.sin(a) * 56);
+          sctx.quadraticCurveTo(
+            Math.cos(a + 0.35) * 42,
+            Math.sin(a + 0.35) * 42,
+            Math.cos(a + 0.72) * 28,
+            Math.sin(a + 0.72) * 28
+          );
+          sctx.stroke();
+        }
+        sctx.restore();
+      }
+      return;
+    }
 
     if (isCasino) {
       // Stage 9 (Vegas IPO High-Roller Casino): Plush crimson-velvet & brushed-gold casino promenade framed by dark walnut-and-gold poker-chip borders, brass floor inlays & central Roulette Jackpot Medallion (565, 355)!
@@ -6389,6 +7320,8 @@ export class GameRenderer {
     const isMeta = theme === 'meta';
     const isCasino = theme === 'casino';
     const isOlympus = theme === 'olympus';
+    const isArctic = theme === 'arctic';
+    const isBlackhole = theme === 'blackhole';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
 
     const strokeDynamicPaths = (
@@ -6440,15 +7373,17 @@ export class GameRenderer {
             : `rgba(240, 171, 252, ${Math.min(0.85, alpha * 1.25)})`
           : isCasino
             ? `rgba(254, 240, 138, ${Math.min(0.88, alpha * 1.32)})`
-            : isOlympus
+            : isOlympus || isArctic
               ? `rgba(2, 132, 199, ${Math.min(0.84, alpha * 1.30)})`
-              : isFurnace || isMoon
-                ? `rgba(103, 232, 249, ${alpha})`
-                : isCourt
-                  ? `rgba(161, 98, 7, ${Math.min(0.82, alpha * 1.25)})`
-                  : isYacht
-                    ? `rgba(12, 35, 64, ${Math.min(0.84, alpha * 1.28)})`
-                    : `rgba(254, 240, 138, ${alpha})`;
+              : isBlackhole
+                ? `rgba(254, 240, 138, ${Math.min(0.90, alpha * 1.38)})`
+                : isFurnace || isMoon
+                  ? `rgba(103, 232, 249, ${alpha})`
+                  : isCourt
+                    ? `rgba(161, 98, 7, ${Math.min(0.82, alpha * 1.25)})`
+                    : isYacht
+                      ? `rgba(12, 35, 64, ${Math.min(0.84, alpha * 1.28)})`
+                      : `rgba(254, 240, 138, ${alpha})`;
         ctx.lineWidth = 2.6;
         for (let d = 55 + shift; d < path.totalLength - 75; d += spacing) {
           let i = 0;
@@ -6468,6 +7403,163 @@ export class GameRenderer {
         }
       }
       ctx.restore();
+    }
+
+    if (isArctic) {
+      // Travelling icy-cyan & aurora-emerald specular glints gliding along glacial road edges!
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.setLineDash([10, 44]);
+      for (const strip of scenery.fiberEdgeStrips) {
+        const isEmerald = (strip.laneIdx + (strip.side > 0 ? 1 : 0)) % 2 === 0;
+        ctx.strokeStyle = isEmerald
+          ? 'rgba(167, 243, 208, 0.80)'
+          : 'rgba(224, 242, 254, 0.88)';
+        ctx.lineWidth = 2.1;
+        ctx.lineDashOffset = -animT * (isEmerald ? 38 : 30);
+        if (strip.path2d) {
+          ctx.stroke(strip.path2d);
+        } else {
+          ctx.beginPath();
+          strip.points.forEach((p, idx) => {
+            if (idx === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          });
+          ctx.stroke();
+        }
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Dynamic Central Glacier Cryo-Vault Seal (565, 355): counter-rotating crystalline frost rings & ice sparkles!
+      if (scenery.arcticVaultCenter) {
+        const vx = scenery.arcticVaultCenter.x;
+        const vy = scenery.arcticVaultCenter.y;
+        const vp = 0.5 + 0.5 * Math.sin(animT * 3.8);
+        ctx.save();
+        ctx.translate(vx, vy);
+
+        ctx.strokeStyle = `rgba(186, 230, 253, ${0.56 + 0.36 * vp})`;
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([10, 7]);
+        ctx.lineDashOffset = -animT * 20;
+        ctx.beginPath();
+        ctx.arc(0, 0, 46, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(253, 224, 71, ${0.44 + 0.36 * (1 - vp)})`;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 8]);
+        ctx.lineDashOffset = animT * 24;
+        ctx.beginPath();
+        ctx.arc(0, 0, 36.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + animT * 0.42;
+          const tw = 0.45 + 0.55 * Math.sin(animT * 4.8 + i * 1.2);
+          this.drawFourPointStar(
+            Math.cos(a) * 51,
+            Math.sin(a) * 51,
+            3.0 + tw * 2.2,
+            i % 2 === 0
+              ? `rgba(240, 249, 255, ${0.55 + 0.42 * tw})`
+              : `rgba(110, 231, 183, ${0.50 + 0.44 * tw})`
+          );
+        }
+        ctx.restore();
+      }
+
+      if (engine.waveIndex === 0) {
+        strokeDynamicPaths(3, 'rgba(56, 189, 248, 0.52)', [10, 18], -animT * 36);
+      }
+      return;
+    }
+
+    if (isBlackhole) {
+      // Blazing molten-gold & violet event-horizon energy pulses streaming along both cosmic edge ribbons!
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.setLineDash([12, 38]);
+      for (const strip of scenery.fiberEdgeStrips) {
+        const isGold = (strip.laneIdx + (strip.side > 0 ? 1 : 0)) % 2 === 0;
+        ctx.strokeStyle = isGold
+          ? 'rgba(254, 240, 138, 0.88)'
+          : 'rgba(216, 180, 254, 0.82)';
+        ctx.lineWidth = 2.3;
+        ctx.lineDashOffset = -animT * (isGold ? 54 : 42);
+        if (strip.path2d) {
+          ctx.stroke(strip.path2d);
+        } else {
+          ctx.beginPath();
+          strip.points.forEach((p, idx) => {
+            if (idx === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          });
+          ctx.stroke();
+        }
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Dynamic Central Swirling Event-Horizon Ring (565, 355): rotating accretion rings & orbiting golden photon sparks!
+      if (scenery.blackholeHorizonCenter) {
+        const hx = scenery.blackholeHorizonCenter.x;
+        const hy = scenery.blackholeHorizonCenter.y;
+        const hp = 0.5 + 0.5 * Math.sin(animT * 4.4);
+        ctx.save();
+        ctx.translate(hx, hy);
+
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.58 + 0.36 * hp})`;
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([14, 7]);
+        ctx.lineDashOffset = -animT * 34;
+        ctx.beginPath();
+        ctx.arc(0, 0, 50, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(217, 70, 239, ${0.50 + 0.38 * (1 - hp)})`;
+        ctx.lineWidth = 1.9;
+        ctx.setLineDash([8, 7]);
+        ctx.lineDashOffset = animT * 28;
+        ctx.beginPath();
+        ctx.arc(0, 0, 39, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Tilted blazing golden accretion ellipse shimmering across event-horizon basin
+        ctx.save();
+        ctx.rotate(-0.22 + Math.sin(animT * 0.7) * 0.05);
+        ctx.strokeStyle = `rgba(250, 204, 21, ${0.42 + 0.28 * hp})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 62, 22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + animT * 0.95;
+          const dist = 42 + (i % 2) * 11;
+          const tw = 0.45 + 0.55 * Math.sin(animT * 5.6 + i * 1.5);
+          this.drawFourPointStar(
+            Math.cos(a) * dist,
+            Math.sin(a) * dist,
+            3.2 + tw * 2.4,
+            i % 2 === 0
+              ? `rgba(254, 240, 138, ${0.56 + 0.42 * tw})`
+              : `rgba(232, 121, 249, ${0.50 + 0.42 * tw})`
+          );
+        }
+        ctx.restore();
+      }
+
+      if (engine.waveIndex === 0) {
+        strokeDynamicPaths(3, 'rgba(250, 204, 21, 0.52)', [10, 18], -animT * 38);
+      }
+      return;
     }
 
     if (isCasino) {
@@ -7708,6 +8800,8 @@ export class GameRenderer {
     const isMeta = theme === 'meta';
     const isCasino = theme === 'casino';
     const isOlympus = theme === 'olympus';
+    const isArctic = theme === 'arctic';
+    const isBlackhole = theme === 'blackhole';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
 
     // Crisp entry gate stone/wood/obsidian-portal bollards flanking the left road entrances
@@ -8002,6 +9096,83 @@ export class GameRenderer {
             ctx.arc(bx, by - 21, vipOnLane ? 5.8 : 4.6, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
+          } else if (isArctic) {
+            // Day 11 Arctic frost-gold glacier vault gate pillar!
+            const lp = 0.76 + 0.24 * Math.sin(animT * 4.1 + dy);
+            if (active) {
+              const halo = ctx.createRadialGradient(bx, by - 16, 2, bx, by - 16, 26);
+              halo.addColorStop(0, `rgba(186, 230, 253, ${0.58 * lp})`);
+              halo.addColorStop(0.52, `rgba(52, 211, 153, ${0.22 * lp})`);
+              halo.addColorStop(1, 'rgba(12, 74, 110, 0)');
+              ctx.fillStyle = halo;
+              ctx.beginPath();
+              ctx.arc(bx, by - 16, 26, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = active ? '#e0f2fe' : '#cbd5e1';
+            ctx.strokeStyle = '#0369a1';
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.roundRect(bx - 7.5, by - 16, 15, 20, 2.5);
+            ctx.fill();
+            ctx.stroke();
+
+            // Brushed frost-gold treasury collar & icy facet sheen
+            ctx.fillStyle = '#eab308';
+            ctx.fillRect(bx - 7.0, by - 9, 14, 3.0);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+            ctx.fillRect(bx - 4.5, by - 14.5, 3, 4.5);
+
+            // Crystalline ice-diamond finial cap (radiant gold when VIP is on lane!)
+            ctx.fillStyle = vipOnLane ? '#fef08a' : active ? '#67e8f9' : '#94a3b8';
+            ctx.strokeStyle = '#ca8a04';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(bx, by - (vipOnLane ? 25 : 23));
+            ctx.lineTo(bx + (vipOnLane ? 6.2 : 5.2), by - 17);
+            ctx.lineTo(bx, by - 11.5);
+            ctx.lineTo(bx - (vipOnLane ? 6.2 : 5.2), by - 17);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else if (isBlackhole) {
+            // Day 12 Black Hole obsidian-gold eclipse gate monolith!
+            const lp = 0.74 + 0.26 * Math.sin(animT * 4.5 + dy);
+            if (active) {
+              const halo = ctx.createRadialGradient(bx, by - 16, 2, bx, by - 16, 28);
+              halo.addColorStop(0, `rgba(254, 240, 138, ${0.56 * lp})`);
+              halo.addColorStop(0.5, `rgba(139, 92, 246, ${0.28 * lp})`);
+              halo.addColorStop(1, 'rgba(7, 4, 18, 0)');
+              ctx.fillStyle = halo;
+              ctx.beginPath();
+              ctx.arc(bx, by - 16, 28, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = '#0d081d';
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 1.9;
+            ctx.beginPath();
+            ctx.moveTo(bx - 6.5, by + 4);
+            ctx.lineTo(bx - 8.2, by - 15);
+            ctx.lineTo(bx, by - 20);
+            ctx.lineTo(bx + 8.2, by - 15);
+            ctx.lineTo(bx + 6.5, by + 4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Glowing molten-gold monolith rift inlay
+            ctx.fillStyle = '#a855f7';
+            ctx.fillRect(bx - 1.5, by - 13, 3, 13);
+
+            // Hovering miniature eclipsed singularity orb cap
+            ctx.fillStyle = '#000000';
+            ctx.strokeStyle = vipOnLane ? '#fffbeb' : active ? '#fde047' : '#94a3b8';
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.arc(bx, by - 21.5, vipOnLane ? 6.0 : 4.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
           } else {
             ctx.fillStyle = active ? (isBridge ? '#6b7280' : '#78716c') : '#64748b';
             ctx.strokeStyle = '#1c1917';
@@ -8132,7 +9303,7 @@ export class GameRenderer {
       ctx.ellipse(2, 26, 12, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Wooden / Studio / Courthouse / Nautical Brass / Aerospace Titanium / Casino / Olympus post & plaque
+      // Wooden / Studio / Courthouse / Nautical Brass / Aerospace Titanium / Casino / Olympus / Arctic / Blackhole post & plaque
       ctx.fillStyle = isStudio
         ? '#27223a'
         : isCourt
@@ -8145,17 +9316,23 @@ export class GameRenderer {
                 ? '#7f1d1d'
                 : isOlympus
                   ? '#fffef7'
-                  : isBridge
-                    ? '#573b24'
-                    : '#6d4726';
+                  : isArctic
+                    ? '#bae6fd'
+                    : isBlackhole
+                      ? '#120a26'
+                      : isBridge
+                        ? '#573b24'
+                        : '#6d4726';
       ctx.strokeStyle =
         isStudio || isMoon
           ? '#0b1120'
           : isYacht
             ? '#0c2340'
-            : isCasino || isOlympus
-              ? '#ca8a04'
-              : '#26170b';
+            : isArctic
+              ? '#0369a1'
+              : isCasino || isOlympus || isBlackhole
+                ? '#ca8a04'
+                : '#26170b';
       ctx.lineWidth = 2;
       ctx.fillRect(-4, -2, 8, 28);
       ctx.strokeRect(-4, -2, 8, 28);
@@ -8180,16 +9357,20 @@ export class GameRenderer {
                   ? '#1a0a0c'
                   : isOlympus
                     ? '#0c2754'
-                    : isBridge
-                      ? '#fde68a'
-                      : '#fef3c7'
+                    : isArctic
+                      ? '#082f49'
+                      : isBlackhole
+                        ? '#0d071e'
+                        : isBridge
+                          ? '#fde68a'
+                          : '#fef3c7'
         : '#cbd5e1';
       ctx.strokeStyle = active
         ? isStudio
           ? '#f59e0b'
-          : isCourt || isYacht || isCasino || isOlympus
+          : isCourt || isYacht || isCasino || isOlympus || isBlackhole
             ? '#eab308'
-            : isMoon
+            : isMoon || isArctic
               ? '#38bdf8'
               : '#26170b'
         : '#475569';
@@ -8203,13 +9384,13 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Nail / Studio ON-AIR LED / Brass Courthouse, Yacht, Casino or Olympus celestial gem pin
+      // Nail / Studio ON-AIR LED / Brass Courthouse, Yacht, Casino, Olympus, Arctic or Blackhole gem pin
       ctx.fillStyle =
         isStudio && active
           ? '#fb7185'
-          : (isCourt || isYacht || isCasino) && active
+          : (isCourt || isYacht || isCasino || isBlackhole) && active
             ? '#fde047'
-            : isOlympus && active
+            : (isOlympus || isArctic) && active
               ? '#38bdf8'
               : isMoon && active
                 ? '#fb923c'
@@ -8218,7 +9399,9 @@ export class GameRenderer {
       ctx.arc(
         leftX + 7,
         -7.5,
-        (isStudio || isYacht || isMoon || isCasino || isOlympus) && active ? 2.4 : 1.8,
+        (isStudio || isYacht || isMoon || isCasino || isOlympus || isArctic || isBlackhole) && active
+          ? 2.4
+          : 1.8,
         0,
         Math.PI * 2
       );
@@ -8228,9 +9411,9 @@ export class GameRenderer {
       const maxTextW = Math.max(58, rightX - textLeft - 2);
       const textCx = (textLeft + rightX) / 2;
       ctx.fillStyle = active
-        ? isMoon || isOlympus
+        ? isMoon || isOlympus || isArctic
           ? '#e0f2fe'
-          : isStudio || isCourt || isYacht || isCasino
+          : isStudio || isCourt || isYacht || isCasino || isBlackhole
             ? '#fef3c7'
             : '#1e293b'
         : '#475569';
@@ -9375,6 +10558,212 @@ export class GameRenderer {
         ctx.lineWidth = 1.2;
         ctx.stroke();
       }
+    } else if ((g.kind as string) === 'freeze') {
+      // Day 11 Arctic Asset Freeze: Crystalline hexagonal Glacial Frost Field & sparkling ice-shard rings covering g.radius (235px)!
+      const cryoPulse = 0.84 + 0.16 * Math.sin(t * 9.2);
+      const cryoGrad = ctx.createRadialGradient(0, 0, 14, 0, 0, g.radius);
+      cryoGrad.addColorStop(0, `rgba(240, 249, 255, ${0.48 * fade * cryoPulse})`);
+      cryoGrad.addColorStop(0.35, `rgba(125, 211, 252, ${0.28 * fade})`);
+      cryoGrad.addColorStop(0.75, `rgba(14, 165, 233, ${0.20 * fade})`);
+      cryoGrad.addColorStop(0.94, `rgba(103, 232, 249, ${0.32 * fade * cryoPulse})`);
+      cryoGrad.addColorStop(1, 'rgba(3, 105, 161, 0)');
+      ctx.fillStyle = cryoGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nested rotating crystalline hexagonal Glacial Frost Lattice rings!
+      const drawHexRing = (rad: number, rot: number, stroke: string, lineW: number) => {
+        ctx.save();
+        ctx.rotate(rot);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineW;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const hx = Math.cos(a) * rad;
+          const hy = Math.sin(a) * rad;
+          if (i === 0) ctx.moveTo(hx, hy);
+          else ctx.lineTo(hx, hy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      drawHexRing(g.radius * 0.96, t * 0.28, `rgba(186, 230, 253, ${0.90 * fade})`, 2.6);
+      drawHexRing(g.radius * 0.72, -t * 0.36 + Math.PI / 6, `rgba(103, 232, 249, ${0.78 * fade})`, 2.0);
+      drawHexRing(g.radius * 0.44, t * 0.45, `rgba(240, 249, 255, ${0.76 * fade})`, 1.7);
+
+      // 6 radial glacial crystal spokes tying the hex vault field together
+      ctx.strokeStyle = `rgba(224, 242, 254, ${0.36 * fade})`;
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + t * 0.28;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 28, Math.sin(a) * 28);
+        ctx.lineTo(Math.cos(a) * g.radius * 0.95, Math.sin(a) * g.radius * 0.95);
+        ctx.stroke();
+      }
+
+      // 2 expanding sparkling ice-shard rings + live countdown arc
+      for (let wIdx = 0; wIdx < 2; wIdx++) {
+        const wp = (t * 0.95 + wIdx * 0.5) % 1;
+        const wr = 28 + wp * (g.radius - 28);
+        ctx.strokeStyle = `rgba(240, 249, 255, ${(1 - wp) * 0.84 * fade})`;
+        ctx.lineWidth = 3.0 - wp * 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, wr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = `rgba(103, 232, 249, ${0.92 * fade})`;
+      ctx.lineWidth = 2.8;
+      ctx.setLineDash([14, 9]);
+      ctx.lineDashOffset = -t * 42;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.88 * fade})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius * 0.89, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * activeFrac);
+      ctx.stroke();
+
+      // 18 shimmering crystalline ice shards & sparkling frost stars across the glacier field
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2 + t * (0.38 + (i % 3) * 0.14);
+        const rad = (0.24 + hash01(i * 27.3 + 4.1) * 0.70) * g.radius;
+        const sx = Math.cos(ang) * rad;
+        const sy = Math.sin(ang) * rad;
+        const tw = 0.5 + 0.5 * Math.sin(t * 7.2 + i * 1.7);
+        if (i % 3 === 0) {
+          this.drawFourPointStar(
+            sx,
+            sy,
+            4.8 * tw * fade + 1.4,
+            i % 6 === 0 ? `rgba(255, 255, 255, ${0.95 * fade})` : `rgba(110, 231, 183, ${0.88 * fade})`
+          );
+        } else {
+          ctx.save();
+          ctx.globalAlpha = fade * (0.68 + 0.30 * tw);
+          ctx.translate(sx, sy);
+          ctx.rotate(ang + Math.PI / 2);
+          ctx.fillStyle = i % 2 === 0 ? '#e0f2fe' : '#67e8f9';
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.moveTo(0, -6.4);
+          ctx.lineTo(3.4, 0);
+          ctx.lineTo(0, 6.4);
+          ctx.lineTo(-3.4, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    } else if ((g.kind as string) === 'vortex') {
+      // Day 12 Black Hole Gravity Vortex: Swirling pitch-black singularity core with inward-spiraling molten-gold & magenta accretion streams covering g.radius (250px)!
+      const vPulse = 0.84 + 0.16 * Math.sin(t * 10.5);
+      const vGrad = ctx.createRadialGradient(0, 0, 18, 0, 0, g.radius);
+      vGrad.addColorStop(0, `rgba(0, 0, 0, ${0.86 * fade})`);
+      vGrad.addColorStop(0.18, `rgba(12, 4, 26, ${0.72 * fade})`);
+      vGrad.addColorStop(0.32, `rgba(250, 204, 21, ${0.34 * fade * vPulse})`);
+      vGrad.addColorStop(0.58, `rgba(168, 85, 247, ${0.24 * fade})`);
+      vGrad.addColorStop(0.88, `rgba(217, 70, 239, ${0.20 * fade * vPulse})`);
+      vGrad.addColorStop(1, 'rgba(7, 4, 18, 0)');
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 8 inward-spiraling molten-gold & magenta accretion streams curving right into the singularity core!
+      ctx.lineCap = 'round';
+      for (let arm = 0; arm < 8; arm++) {
+        const baseA = (arm / 8) * Math.PI * 2 - t * 1.9;
+        const isGold = arm % 2 === 0;
+        ctx.strokeStyle = isGold
+          ? `rgba(250, 204, 21, ${0.76 * fade})`
+          : `rgba(232, 121, 249, ${0.72 * fade})`;
+        ctx.lineWidth = isGold ? 3.0 : 2.3;
+        ctx.beginPath();
+        const steps = 14;
+        for (let s = 0; s <= steps; s++) {
+          const u = s / steps;
+          const r = g.radius * (1 - u * 0.85);
+          const a = baseA + u * 2.55;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+
+      // 3 inward-contracting gravitational pull rings!
+      for (let wIdx = 0; wIdx < 3; wIdx++) {
+        const wp = 1 - ((t * 1.15 + wIdx * 0.333) % 1);
+        const wr = 26 + wp * (g.radius - 26);
+        const wAlpha = Math.sin(wp * Math.PI) * fade;
+        ctx.strokeStyle =
+          wIdx % 2 === 0
+            ? `rgba(254, 240, 138, ${0.90 * wAlpha})`
+            : `rgba(216, 180, 254, ${0.85 * wAlpha})`;
+        ctx.lineWidth = 1.6 + wp * 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, wr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Pitch-black singularity core disc framed by blazing molten-gold photon ring
+      ctx.fillStyle = `rgba(0, 0, 0, ${0.92 * fade})`;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.96 * fade})`;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Outer event-horizon boundary + active countdown arc
+      ctx.strokeStyle = `rgba(250, 204, 21, ${0.92 * fade})`;
+      ctx.lineWidth = 3.0;
+      ctx.setLineDash([16, 10]);
+      ctx.lineDashOffset = t * 62;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = `rgba(232, 121, 249, ${0.90 * fade})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius * 0.90, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * activeFrac);
+      ctx.stroke();
+
+      // 20 warped molten-gold & magenta accretion streaks spiraling inward
+      for (let i = 0; i < 20; i++) {
+        const pullU = (t * (0.72 + (i % 3) * 0.18) + hash01(i * 33.7 + 1.4)) % 1;
+        const rad = 34 + (1 - pullU) * (g.radius - 34);
+        const ang = (i / 20) * Math.PI * 2 - t * 2.2 + pullU * 2.4;
+        const sx = Math.cos(ang) * rad;
+        const sy = Math.sin(ang) * rad;
+        const tang = ang + 1.35;
+        const streakLen = 8 + (1 - pullU) * 10;
+        ctx.strokeStyle =
+          i % 3 === 0
+            ? `rgba(255, 253, 224, ${0.92 * fade})`
+            : i % 3 === 1
+              ? `rgba(250, 204, 21, ${0.86 * fade})`
+              : `rgba(232, 121, 249, ${0.84 * fade})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx - Math.cos(tang) * streakLen, sy - Math.sin(tang) * streakLen);
+        ctx.stroke();
+      }
     } else {
       // Day 3 Server Reboot: crisp icy-blue coolant field shimmer across g.radius!
       const shimmer = 0.8 + 0.2 * Math.sin(t * 7.5);
@@ -10149,6 +11538,210 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  private drawFreezeActiveHudOverlay(
+    g: StageGadgetState,
+    engine: GameEngine,
+    ui: RenderUIState
+  ): void {
+    const ctx = this.ctx;
+    const isHover = Boolean(ui.hoveredGadget);
+    const canAfford = engine.gold >= g.cost;
+    const scale = isHover ? 1.07 : 1;
+    const r = 25;
+
+    ctx.save();
+    ctx.translate(g.x, g.y);
+
+    // Always-unoccluded Cryo-Freeze Vault label pill drawn ON TOP of active ice waves!
+    const shortLbl = translate(engine.lang, 'gadget.freeze.short');
+    const nameLbl = translate(engine.lang, 'gadget.freeze.name');
+    const labelText =
+      shortLbl !== 'gadget.freeze.short'
+        ? shortLbl
+        : nameLbl !== 'gadget.freeze.name'
+          ? nameLbl
+          : 'FREEZE';
+    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    ctx.font = labelFont;
+    const pillW = Math.max(58, Math.min(134, Math.ceil(ctx.measureText(labelText).width) + 14));
+    const pillH = 16;
+    const pillY = -(r + 24) * scale;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2 + 1, pillY + 1.5, pillW, pillH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = '#082f49';
+    ctx.strokeStyle = isHover ? '#ffffff' : '#67e8f9';
+    ctx.lineWidth = 1.75;
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2, pillY, pillW, pillH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#e0f2fe';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labelText, 0, pillY + pillH / 2 + 0.5, pillW - 8);
+
+    // Bottom flanking pills: Cooldown (left) + Dynamic Price (right)
+    const badgeY = (r - 3) * scale;
+    const badgeH = 16;
+    ctx.font = '900 10px monospace';
+
+    if (g.cd > 0) {
+      const cdText = `${Math.ceil(g.cd)}s`;
+      const cdW = Math.max(34, Math.ceil(ctx.measureText(cdText).width) + 10);
+      const cdX = -20 * scale;
+
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+      ctx.beginPath();
+      ctx.roundRect(cdX - cdW / 2 + 1, badgeY - badgeH / 2 + 1.5, cdW, badgeH, 6);
+      ctx.fill();
+
+      ctx.fillStyle = '#082f49';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(cdX - cdW / 2, badgeY - badgeH / 2, cdW, badgeH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#e0f2fe';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cdText, cdX, badgeY + 0.5);
+    }
+
+    const priceText = `$${g.cost}`;
+    const priceW = Math.max(34, Math.ceil(ctx.measureText(priceText).width) + 10);
+    const priceX = (g.cd > 0 ? 20 : 16) * scale;
+    const shortGold = !canAfford;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+    ctx.beginPath();
+    ctx.roundRect(priceX - priceW / 2 + 1, badgeY - badgeH / 2 + 1.5, priceW, badgeH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = g.cd > 0 ? '#1e293b' : shortGold ? '#450a0a' : '#451a03';
+    ctx.strokeStyle = g.cd > 0 ? '#64748b' : shortGold ? '#dc2626' : '#facc15';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(priceX - priceW / 2, badgeY - badgeH / 2, priceW, badgeH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = g.cd > 0 ? '#94a3b8' : shortGold ? '#fca5a5' : '#fde047';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(priceText, priceX, badgeY + 0.5);
+
+    ctx.restore();
+  }
+
+  private drawVortexActiveHudOverlay(
+    g: StageGadgetState,
+    engine: GameEngine,
+    ui: RenderUIState
+  ): void {
+    const ctx = this.ctx;
+    const isHover = Boolean(ui.hoveredGadget);
+    const canAfford = engine.gold >= g.cost;
+    const scale = isHover ? 1.07 : 1;
+    const r = 25;
+
+    ctx.save();
+    ctx.translate(g.x, g.y);
+
+    // Always-unoccluded Black-Hole Vortex label pill drawn ON TOP of active singularity pull streams!
+    const shortLbl = translate(engine.lang, 'gadget.vortex.short');
+    const nameLbl = translate(engine.lang, 'gadget.vortex.name');
+    const labelText =
+      shortLbl !== 'gadget.vortex.short'
+        ? shortLbl
+        : nameLbl !== 'gadget.vortex.name'
+          ? nameLbl
+          : 'VORTEX';
+    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    ctx.font = labelFont;
+    const pillW = Math.max(58, Math.min(134, Math.ceil(ctx.measureText(labelText).width) + 14));
+    const pillH = 16;
+    const pillY = -(r + 24) * scale;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2 + 1, pillY + 1.5, pillW, pillH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = '#14082b';
+    ctx.strokeStyle = isHover ? '#ffffff' : '#facc15';
+    ctx.lineWidth = 1.75;
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2, pillY, pillW, pillH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labelText, 0, pillY + pillH / 2 + 0.5, pillW - 8);
+
+    // Bottom flanking pills: Cooldown (left) + Dynamic Price (right)
+    const badgeY = (r - 3) * scale;
+    const badgeH = 16;
+    ctx.font = '900 10px monospace';
+
+    if (g.cd > 0) {
+      const cdText = `${Math.ceil(g.cd)}s`;
+      const cdW = Math.max(34, Math.ceil(ctx.measureText(cdText).width) + 10);
+      const cdX = -20 * scale;
+
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
+      ctx.beginPath();
+      ctx.roundRect(cdX - cdW / 2 + 1, badgeY - badgeH / 2 + 1.5, cdW, badgeH, 6);
+      ctx.fill();
+
+      ctx.fillStyle = '#14082b';
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(cdX - cdW / 2, badgeY - badgeH / 2, cdW, badgeH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f5d0fe';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cdText, cdX, badgeY + 0.5);
+    }
+
+    const priceText = `$${g.cost}`;
+    const priceW = Math.max(34, Math.ceil(ctx.measureText(priceText).width) + 10);
+    const priceX = (g.cd > 0 ? 20 : 16) * scale;
+    const shortGold = !canAfford;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
+    ctx.beginPath();
+    ctx.roundRect(priceX - priceW / 2 + 1, badgeY - badgeH / 2 + 1.5, priceW, badgeH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = g.cd > 0 ? '#1e293b' : shortGold ? '#450a0a' : '#451a03';
+    ctx.strokeStyle = g.cd > 0 ? '#64748b' : shortGold ? '#dc2626' : '#facc15';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(priceX - priceW / 2, badgeY - badgeH / 2, priceW, badgeH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = g.cd > 0 ? '#94a3b8' : shortGold ? '#fca5a5' : '#fde047';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(priceText, priceX, badgeY + 0.5);
+
+    ctx.restore();
+  }
+
   private drawSpotlightAirOverlay(g: StageGadgetState, engine: GameEngine): void {
     const ctx = this.ctx;
     const t = engine.time > 0 ? engine.time : this.uiAnimTime;
@@ -10323,6 +11916,8 @@ export class GameRenderer {
     const isKillswitch = (g.kind as string) === 'killswitch';
     const isSlot = (g.kind as string) === 'slot';
     const isZeus = (g.kind as string) === 'zeus';
+    const isFreeze = (g.kind as string) === 'freeze';
+    const isVortex = (g.kind as string) === 'vortex';
     const isReady = g.cd <= 0 && g.activeTimer <= 0;
     const isActive = g.activeTimer > 0;
     const canAfford = engine.gold >= g.cost;
@@ -10370,6 +11965,14 @@ export class GameRenderer {
         halo.addColorStop(0, isActive ? 'rgba(255, 255, 255, 0.90)' : isHover ? 'rgba(224, 242, 254, 0.80)' : 'rgba(56, 189, 248, 0.52)');
         halo.addColorStop(0.55, isActive ? 'rgba(250, 204, 21, 0.48)' : isHover ? 'rgba(250, 204, 21, 0.34)' : 'rgba(29, 78, 216, 0.22)');
         halo.addColorStop(1, 'rgba(14, 165, 233, 0)');
+      } else if (isFreeze) {
+        halo.addColorStop(0, isActive ? 'rgba(240, 249, 255, 0.92)' : isHover ? 'rgba(186, 230, 253, 0.82)' : 'rgba(103, 232, 249, 0.54)');
+        halo.addColorStop(0.55, isActive ? 'rgba(56, 189, 248, 0.50)' : isHover ? 'rgba(250, 204, 21, 0.32)' : 'rgba(14, 165, 233, 0.22)');
+        halo.addColorStop(1, 'rgba(3, 105, 161, 0)');
+      } else if (isVortex) {
+        halo.addColorStop(0, isActive ? 'rgba(254, 240, 138, 0.90)' : isHover ? 'rgba(250, 204, 21, 0.78)' : 'rgba(245, 158, 11, 0.52)');
+        halo.addColorStop(0.55, isActive ? 'rgba(217, 70, 239, 0.50)' : isHover ? 'rgba(168, 85, 247, 0.38)' : 'rgba(139, 92, 246, 0.24)');
+        halo.addColorStop(1, 'rgba(7, 4, 18, 0)');
       } else {
         halo.addColorStop(0, isHover ? 'rgba(103, 232, 249, 0.62)' : 'rgba(34, 211, 238, 0.38)');
         halo.addColorStop(0.6, isHover ? 'rgba(56, 189, 248, 0.28)' : 'rgba(14, 165, 233, 0.14)');
@@ -10400,7 +12003,11 @@ export class GameRenderer {
                     ? `rgba(253, 224, 71, ${(1 - ringF) * 0.92})`
                     : isZeus
                       ? `rgba(56, 189, 248, ${(1 - ringF) * 0.92})`
-                      : `rgba(103, 232, 249, ${(1 - ringF) * 0.78})`;
+                      : isFreeze
+                        ? `rgba(125, 211, 252, ${(1 - ringF) * 0.94})`
+                        : isVortex
+                          ? `rgba(250, 204, 21, ${(1 - ringF) * 0.94})`
+                          : `rgba(103, 232, 249, ${(1 - ringF) * 0.78})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, r + 2 + ringF * 14, 0, Math.PI * 2);
@@ -10748,6 +12355,91 @@ export class GameRenderer {
       ctx.arc(0, 0, r + 0.5, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+    } else if (isFreeze) {
+      // Day 11 Sleek Frost-Sapphire & Gold Cryo-Freeze Vault Dial Console!
+      // 6 hexagonal frost-gold vault locking bolts protruding radially around housing
+      for (let b = 0; b < 6; b++) {
+        const ba = (b / 6) * Math.PI * 2 + (isActive ? t * 1.6 : 0);
+        ctx.save();
+        ctx.rotate(ba);
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#0c4a6e';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(r - 1.5, -3.6, 8.2, 7.2, 2.0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(r + 1.5, -1.5, 3.2, 3.0);
+        ctx.restore();
+      }
+
+      // Frosted sapphire & brushed gold metallic vault dial bezel
+      const freezeBezel = ctx.createLinearGradient(-r, -r, r, r);
+      freezeBezel.addColorStop(0, '#f0f9ff');
+      freezeBezel.addColorStop(0.32, '#38bdf8');
+      freezeBezel.addColorStop(0.68, '#eab308');
+      freezeBezel.addColorStop(1, '#bae6fd');
+      ctx.fillStyle = freezeBezel;
+      ctx.strokeStyle = isHover ? '#ffffff' : isActive ? '#67e8f9' : '#082f49';
+      ctx.lineWidth = isHover ? 3 : 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rotating crystalline combination-vault dial tick ring
+      ctx.strokeStyle = isActive ? '#ffffff' : '#e0f2fe';
+      ctx.lineWidth = 1.9;
+      ctx.setLineDash([4, 5]);
+      ctx.lineDashOffset = -t * (isActive ? 36 : 10);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (isVortex) {
+      // Day 12 Ominous Glowing Mini Black-Hole Singularity Orb Console with rotating molten-gold accretion ring!
+      // Tilted glowing molten-gold & magenta accretion disk wrapping around the orb
+      ctx.save();
+      ctx.rotate(-0.34 + Math.sin(t * 1.4) * 0.08);
+      ctx.strokeStyle = isActive ? '#fffbeb' : '#facc15';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r + 11.5, 10.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = isActive ? '#f0abfc' : 'rgba(217, 70, 239, 0.82)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -t * (isActive ? 48 : 22);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r + 14.0, 12.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Deep obsidian-violet gravity bezel with blazing molten-gold photon edge
+      const vortexBezel = ctx.createLinearGradient(-r, -r, r, r);
+      vortexBezel.addColorStop(0, '#fde047');
+      vortexBezel.addColorStop(0.32, '#7e22ce');
+      vortexBezel.addColorStop(0.68, '#14082b');
+      vortexBezel.addColorStop(1, '#f59e0b');
+      ctx.fillStyle = vortexBezel;
+      ctx.strokeStyle = isHover ? '#ffffff' : isActive ? '#fef08a' : '#facc15';
+      ctx.lineWidth = isHover ? 3 : 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rotating event-horizon photon ring
+      ctx.strokeStyle = isActive ? '#ffffff' : '#e879f9';
+      ctx.lineWidth = 1.9;
+      ctx.setLineDash([7, 5]);
+      ctx.lineDashOffset = t * (isActive ? 42 : 16);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 0.4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
     } else {
       // Glowing cyan Server Reboot console bezel
       ctx.fillStyle = '#0c192c';
@@ -10881,6 +12573,36 @@ export class GameRenderer {
         dishGrad.addColorStop(0.78, '#1e3a8a');
         dishGrad.addColorStop(1, '#0c1f4a');
       }
+    } else if (isFreeze) {
+      if (isActive) {
+        dishGrad.addColorStop(0, '#ffffff');
+        dishGrad.addColorStop(0.45, '#bae6fd');
+        dishGrad.addColorStop(0.8, '#0ea5e9');
+        dishGrad.addColorStop(1, '#075985');
+      } else if (g.cd > 0) {
+        dishGrad.addColorStop(0, '#1e3a5f');
+        dishGrad.addColorStop(1, '#082036');
+      } else {
+        dishGrad.addColorStop(0, '#bae6fd');
+        dishGrad.addColorStop(0.42, '#0369a1');
+        dishGrad.addColorStop(0.8, '#0c4a6e');
+        dishGrad.addColorStop(1, '#061f33');
+      }
+    } else if (isVortex) {
+      if (isActive) {
+        dishGrad.addColorStop(0, '#000000');
+        dishGrad.addColorStop(0.55, '#1e0638');
+        dishGrad.addColorStop(0.85, '#f59e0b');
+        dishGrad.addColorStop(1, '#fef08a');
+      } else if (g.cd > 0) {
+        dishGrad.addColorStop(0, '#1e1b4b');
+        dishGrad.addColorStop(1, '#070412');
+      } else {
+        dishGrad.addColorStop(0, '#000000');
+        dishGrad.addColorStop(0.58, '#120526');
+        dishGrad.addColorStop(0.86, '#7e22ce');
+        dishGrad.addColorStop(1, '#ca8a04');
+      }
     } else {
       if (isActive) {
         dishGrad.addColorStop(0, '#e0f2fe');
@@ -10918,7 +12640,15 @@ export class GameRenderer {
                     ? isActive
                       ? '#ffffff'
                       : '#fde047'
-                    : '#38bdf8';
+                    : isFreeze
+                      ? isActive
+                        ? '#ffffff'
+                        : '#67e8f9'
+                      : isVortex
+                        ? isActive
+                          ? '#fef08a'
+                          : '#facc15'
+                        : '#38bdf8';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
@@ -11176,6 +12906,79 @@ export class GameRenderer {
         this.drawFourPointStar(-8, 8, 3.2 * orbPulse, '#7dd3fc');
       }
       ctx.restore();
+    } else if (isFreeze) {
+      // Rotating Cryo-Freeze Vault Snowflake Wheel + Golden Vault Dial Hub!
+      ctx.save();
+      ctx.rotate(t * (isActive ? 4.2 : g.cd > 0 ? 0.2 : 0.85));
+      drawCanvasIcon(
+        ctx,
+        'snowflake',
+        0,
+        0,
+        22,
+        isActive ? '#082f49' : g.cd > 0 ? '#64748b' : canAfford ? '#f0f9ff' : '#fca5a5',
+        2.3
+      );
+      ctx.restore();
+
+      // Miniature frost-gold combination lock hub in center
+      ctx.fillStyle = isActive ? '#fef08a' : g.cd > 0 ? '#475569' : '#facc15';
+      ctx.strokeStyle = '#0c4a6e';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (isActive || (isReady && canAfford)) {
+        const sp = 0.72 + 0.28 * Math.sin(t * 8.5);
+        this.drawFourPointStar(8, -8, 3.8 * sp, '#ffffff');
+        this.drawFourPointStar(-8, 8, 3.2 * sp, '#6ee7b7');
+      }
+    } else if (isVortex) {
+      // Swirling Pitch-Black Singularity Core + Inward Molten-Gold Accretion Spiral!
+      ctx.save();
+      const spin = t * (isActive ? 7.5 : g.cd > 0 ? 0.5 : 2.6);
+      // 3 glowing golden-magenta spiral arms curling into the black-hole orb
+      ctx.lineCap = 'round';
+      for (let arm = 0; arm < 3; arm++) {
+        const a0 = spin + (arm * Math.PI * 2) / 3;
+        ctx.strokeStyle =
+          g.cd > 0
+            ? '#64748b'
+            : arm % 2 === 0
+              ? isActive
+                ? '#fffbeb'
+                : '#fde047'
+              : '#e879f9';
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        for (let s = 0; s <= 7; s++) {
+          const u = s / 7;
+          const rad = 14.5 * (1 - u * 0.65);
+          const a = a0 + u * 2.0;
+          const px = Math.cos(a) * rad;
+          const py = Math.sin(a) * rad;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+      // Pitch-black singularity void center ringed with molten gold
+      ctx.fillStyle = '#000000';
+      ctx.strokeStyle = g.cd > 0 ? '#64748b' : canAfford ? '#fef08a' : '#f87171';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (isActive || (isReady && canAfford)) {
+        const sp = 0.72 + 0.28 * Math.sin(t * 9.5);
+        this.drawFourPointStar(9, -8, 4.0 * sp, '#fef08a');
+        this.drawFourPointStar(-9, 7, 3.2 * sp, '#f0abfc');
+      }
+      ctx.restore();
     } else {
       // Glowing cyan cooling fan + power ring emblem
       const fanSpeed = isActive ? 14 : g.cd > 0 ? 0.4 : 2.8;
@@ -11213,15 +13016,16 @@ export class GameRenderer {
     // Active duration glowing progress arc
     if (isActive) {
       const aFrac = Math.max(0, Math.min(1, g.activeTimer / Math.max(0.1, g.maxActive)));
-      ctx.strokeStyle = isRoadblock || isSlot
-        ? '#fef08a'
-        : isSpotlight || isChampagne || isThruster || isZeus
-          ? '#ffffff'
-          : isKillswitch
-            ? '#67e8f9'
-            : isFilibuster
-              ? '#fca5a5'
-              : '#e0f2fe';
+      ctx.strokeStyle =
+        isRoadblock || isSlot || isVortex
+          ? '#fef08a'
+          : isSpotlight || isChampagne || isThruster || isZeus || isFreeze
+            ? '#ffffff'
+            : isKillswitch
+              ? '#67e8f9'
+              : isFilibuster
+                ? '#fca5a5'
+                : '#e0f2fe';
       ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.arc(0, 0, r + 1.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * aFrac);
@@ -11245,7 +13049,7 @@ export class GameRenderer {
       ctx.restore();
 
       ctx.strokeStyle =
-        isRoadblock || isSpotlight || isFilibuster || isChampagne || isSlot
+        isRoadblock || isSpotlight || isFilibuster || isChampagne || isSlot || isVortex
           ? 'rgba(250, 204, 21, 0.85)'
           : isThruster
             ? 'rgba(251, 146, 60, 0.90)'
@@ -11265,7 +13069,7 @@ export class GameRenderer {
       ctx.lineWidth = 3.5;
       ctx.strokeText(secLabel, 0, 1);
       ctx.fillStyle =
-        isRoadblock || isSpotlight || isFilibuster || isChampagne || isThruster || isSlot
+        isRoadblock || isSpotlight || isFilibuster || isChampagne || isThruster || isSlot || isVortex
           ? '#fef08a'
           : isKillswitch
             ? '#67e8f9'
@@ -11287,7 +13091,11 @@ export class GameRenderer {
       (isSlot &&
         (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'slotJackpot'))) ||
       (isZeus &&
-        (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'zeusBolt')))
+        (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'zeusBolt'))) ||
+      (isFreeze &&
+        (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'cryoNova'))) ||
+      (isVortex &&
+        (isActive || engine.comedyEffects.some((fx) => (fx.kind as string) === 'vortexPull')))
     ) {
       ctx.restore();
       return;
@@ -11338,6 +13146,18 @@ export class GameRenderer {
         const n = translate(engine.lang, 'gadget.zeus.name');
         return n !== 'gadget.zeus.name' ? n : 'ZEUS';
       }
+      if (isFreeze) {
+        const s = translate(engine.lang, 'gadget.freeze.short');
+        if (s !== 'gadget.freeze.short') return s;
+        const n = translate(engine.lang, 'gadget.freeze.name');
+        return n !== 'gadget.freeze.name' ? n : 'FREEZE';
+      }
+      if (isVortex) {
+        const s = translate(engine.lang, 'gadget.vortex.short');
+        if (s !== 'gadget.vortex.short') return s;
+        const n = translate(engine.lang, 'gadget.vortex.name');
+        return n !== 'gadget.vortex.name' ? n : 'VORTEX';
+      }
       return translate(engine.lang, 'canvas.reboot');
     };
     const labelText = resolveGadgetLabel();
@@ -11368,10 +13188,12 @@ export class GameRenderer {
                   ? '#450a0a'
                   : isZeus
                     ? '#0c2754'
-                    : '#082f49';
+                    : isVortex
+                      ? '#14082b'
+                      : '#082f49';
     ctx.strokeStyle = isHover
       ? '#ffffff'
-      : isRoadblock || isSlot
+      : isRoadblock || isSlot || isVortex
         ? '#facc15'
         : isSpotlight || isChampagne || isZeus
           ? '#fef08a'
@@ -11381,7 +13203,9 @@ export class GameRenderer {
               ? '#fb923c'
               : isKillswitch
                 ? '#f43f5e'
-                : '#38bdf8';
+                : isFreeze
+                  ? '#67e8f9'
+                  : '#38bdf8';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.roundRect(-pillW / 2, pillY, pillW, pillH, 6);
@@ -11389,7 +13213,7 @@ export class GameRenderer {
     ctx.stroke();
 
     ctx.fillStyle =
-      isRoadblock || isSpotlight || isFilibuster || isChampagne || isThruster || isSlot
+      isRoadblock || isSpotlight || isFilibuster || isChampagne || isThruster || isSlot || isVortex
         ? '#fef08a'
         : isKillswitch
           ? '#67e8f9'
@@ -11501,6 +13325,8 @@ export class GameRenderer {
     const isMeta = theme === 'meta';
     const isCasino = theme === 'casino';
     const isOlympus = theme === 'olympus';
+    const isArctic = theme === 'arctic';
+    const isBlackhole = theme === 'blackhole';
     const pulse = 0.5 + 0.5 * Math.sin((engine.time > 0 ? engine.time : this.uiAnimTime) * 4.2);
 
     for (const pad of stage.pads) {
@@ -11513,8 +13339,8 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(pad.x, pad.y);
 
-      // Stage 3/4/7/8/9: Subtle outer rim light around dark build pedestals so they pop cleanly
-      if (isFurnace || isStudio || isMoon || isMeta || isCasino) {
+      // Stage 3/4/7/8/9/11/12: Subtle outer rim light around dark/icy build pedestals so they pop cleanly
+      if (isFurnace || isStudio || isMoon || isMeta || isCasino || isArctic || isBlackhole) {
         const padRim = isFurnace
           ? this.getGlowSprite(
               'pad-rim-furnace',
@@ -11526,49 +13352,71 @@ export class GameRenderer {
               ],
               0.35
             )
-          : isCasino
+          : isArctic
             ? this.getGlowSprite(
-                'pad-rim-casino',
+                'pad-rim-arctic',
                 64,
                 [
-                  [0, 'rgba(250, 204, 21, 0.30)'],
-                  [0.62, 'rgba(245, 158, 11, 0.16)'],
-                  [1, 'rgba(6, 78, 59, 0)'],
+                  [0, 'rgba(186, 230, 253, 0.34)'],
+                  [0.6, 'rgba(56, 189, 248, 0.18)'],
+                  [1, 'rgba(12, 74, 110, 0)'],
                 ],
                 0.35
               )
-            : isMeta
+            : isBlackhole
               ? this.getGlowSprite(
-                  'pad-rim-meta',
+                  'pad-rim-blackhole',
                   64,
                   [
-                    [0, 'rgba(232, 121, 249, 0.30)'],
-                    [0.58, 'rgba(34, 211, 238, 0.20)'],
-                    [1, 'rgba(9, 7, 26, 0)'],
+                    [0, 'rgba(250, 204, 21, 0.34)'],
+                    [0.58, 'rgba(139, 92, 246, 0.20)'],
+                    [1, 'rgba(7, 4, 18, 0)'],
                   ],
                   0.35
                 )
-              : isMoon
+              : isCasino
                 ? this.getGlowSprite(
-                    'pad-rim-moon',
+                    'pad-rim-casino',
                     64,
                     [
-                      [0, 'rgba(56, 189, 248, 0.28)'],
-                      [0.62, 'rgba(245, 158, 11, 0.14)'],
-                      [1, 'rgba(14, 23, 42, 0)'],
+                      [0, 'rgba(250, 204, 21, 0.30)'],
+                      [0.62, 'rgba(245, 158, 11, 0.16)'],
+                      [1, 'rgba(6, 78, 59, 0)'],
                     ],
                     0.35
                   )
-                : this.getGlowSprite(
-                    'pad-rim-studio',
-                    64,
-                    [
-                      [0, 'rgba(251, 191, 36, 0.24)'],
-                      [0.65, 'rgba(244, 63, 94, 0.14)'],
-                      [1, 'rgba(25, 23, 41, 0)'],
-                    ],
-                    0.35
-                  );
+                : isMeta
+                  ? this.getGlowSprite(
+                      'pad-rim-meta',
+                      64,
+                      [
+                        [0, 'rgba(232, 121, 249, 0.30)'],
+                        [0.58, 'rgba(34, 211, 238, 0.20)'],
+                        [1, 'rgba(9, 7, 26, 0)'],
+                      ],
+                      0.35
+                    )
+                  : isMoon
+                    ? this.getGlowSprite(
+                        'pad-rim-moon',
+                        64,
+                        [
+                          [0, 'rgba(56, 189, 248, 0.28)'],
+                          [0.62, 'rgba(245, 158, 11, 0.14)'],
+                          [1, 'rgba(14, 23, 42, 0)'],
+                        ],
+                        0.35
+                      )
+                    : this.getGlowSprite(
+                        'pad-rim-studio',
+                        64,
+                        [
+                          [0, 'rgba(251, 191, 36, 0.24)'],
+                          [0.65, 'rgba(244, 63, 94, 0.14)'],
+                          [1, 'rgba(25, 23, 41, 0)'],
+                        ],
+                        0.35
+                      );
         if (padRim) {
           ctx.globalAlpha = 0.7 + pulse * 0.3;
           ctx.drawImage(padRim, -46, -24, 92, 52);
@@ -11576,11 +13424,11 @@ export class GameRenderer {
         }
       }
 
-      // Soft ground shadow under stone/aerospace/neon-crystal/casino/olympus foundation
-      ctx.fillStyle = isFurnace || isStudio || isMoon || isMeta || isCasino
+      // Soft ground shadow under stone/aerospace/neon-crystal/casino/olympus/arctic/blackhole foundation
+      ctx.fillStyle = isFurnace || isStudio || isMoon || isMeta || isCasino || isBlackhole
         ? 'rgba(4, 8, 18, 0.60)'
-        : isOlympus
-          ? 'rgba(14, 116, 144, 0.26)'
+        : isOlympus || isArctic
+          ? 'rgba(14, 116, 144, 0.30)'
           : isYacht
             ? 'rgba(6, 26, 46, 0.42)'
             : isCourt
@@ -11598,58 +13446,68 @@ export class GameRenderer {
           ? `rgba(250, 204, 21, ${0.7 + pulse * 0.3})`
           : isMeta
             ? 'rgba(240, 171, 252, 0.92)'
-            : isFurnace || isMoon || isOlympus
-              ? 'rgba(103, 232, 249, 0.88)'
-              : 'rgba(254, 240, 138, 0.78)';
+            : isBlackhole
+              ? 'rgba(254, 240, 138, 0.94)'
+              : isFurnace || isMoon || isOlympus || isArctic
+                ? 'rgba(103, 232, 249, 0.92)'
+                : 'rgba(254, 240, 138, 0.78)';
         ctx.lineWidth = isSelected ? 3.5 : 2.5;
         ctx.beginPath();
         ctx.ellipse(0, 0, 39, 21, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // Beveled pad rim (walnut-gold casino poker rim / imperial marble-gold temple rim / etc.)
+      // Beveled pad rim (walnut-gold casino / marble-gold olympus / icy arctic / obsidian-gold cosmic / etc.)
       ctx.fillStyle = isFurnace
         ? '#1e293b'
         : isMoon
           ? '#1e293b'
           : isMeta
             ? '#130c2e'
-            : isCasino
-              ? '#3b180c'
-              : isOlympus
-                ? '#eab308'
-                : isStudio
-                  ? '#2c223c'
-                  : isYacht
-                    ? '#0c2340'
-                    : isCourt
-                      ? '#7c5d36'
-                      : isBridge
-                        ? '#576071'
-                        : '#64748b';
+            : isBlackhole
+              ? '#14082b'
+              : isArctic
+                ? '#0369a1'
+                : isCasino
+                  ? '#3b180c'
+                  : isOlympus
+                    ? '#eab308'
+                    : isStudio
+                      ? '#2c223c'
+                      : isYacht
+                        ? '#0c2340'
+                        : isCourt
+                          ? '#7c5d36'
+                          : isBridge
+                            ? '#576071'
+                            : '#64748b';
       ctx.strokeStyle =
         isFurnace || isStudio
           ? '#070b14'
           : isMeta
             ? '#22d3ee'
-            : isMoon
-              ? '#f59e0b'
-              : isCasino
-                ? '#eab308'
-                : isOlympus
-                  ? '#0284c7'
-                  : isYacht
-                    ? '#ca8a04'
-                    : isCourt
-                      ? '#3b2e20'
-                      : '#1e293b';
+            : isArctic
+              ? '#67e8f9'
+              : isBlackhole
+                ? '#facc15'
+                : isMoon
+                  ? '#f59e0b'
+                  : isCasino
+                    ? '#eab308'
+                    : isOlympus
+                      ? '#0284c7'
+                      : isYacht
+                        ? '#ca8a04'
+                        : isCourt
+                          ? '#3b2e20'
+                          : '#1e293b';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.ellipse(0, 3, 35, 18.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Sunlit / midnight-steel / soundstage / courthouse marble / yacht / titanium / neon crystal deck surface
+      // Sunlit / midnight-steel / soundstage / courthouse marble / yacht / titanium / neon crystal / arctic ice / obsidian cosmic deck surface
       const grad = ctx.createLinearGradient(0, -18, 0, 18);
       if (isSelected) {
         grad.addColorStop(0, '#fef9c3');
@@ -11659,6 +13517,14 @@ export class GameRenderer {
           grad.addColorStop(0, '#fae8ff');
           grad.addColorStop(0.55, '#a855f7');
           grad.addColorStop(1, '#0891b2');
+        } else if (isArctic) {
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.5, '#bae6fd');
+          grad.addColorStop(1, '#38bdf8');
+        } else if (isBlackhole) {
+          grad.addColorStop(0, '#fef08a');
+          grad.addColorStop(0.45, '#7e22ce');
+          grad.addColorStop(1, '#14082b');
         } else if (isCasino) {
           grad.addColorStop(0, '#fef9c3');
           grad.addColorStop(0.5, '#10b981');
@@ -11680,6 +13546,16 @@ export class GameRenderer {
           grad.addColorStop(0, '#fffdf7');
           grad.addColorStop(1, '#e2d7be');
         }
+      } else if (isArctic) {
+        // Polished crystalline frosted-ice glacier pad deck!
+        grad.addColorStop(0, '#f0f9ff');
+        grad.addColorStop(0.55, '#bae6fd');
+        grad.addColorStop(1, '#38bdf8');
+      } else if (isBlackhole) {
+        // Obsidian-starstone cosmic tower pad deck!
+        grad.addColorStop(0, '#2e1065');
+        grad.addColorStop(0.52, '#140a29');
+        grad.addColorStop(1, '#070412');
       } else if (isCasino) {
         // Plush deep-emerald velvet casino felt deck!
         grad.addColorStop(0, '#059669');
@@ -11725,56 +13601,68 @@ export class GameRenderer {
           ? isHover
             ? '#ffffff'
             : 'rgba(232, 121, 249, 0.84)'
-          : isCasino
+          : isArctic
             ? isHover
-              ? '#fffbeb'
-              : '#fde047'
-            : isOlympus
+              ? '#ffffff'
+              : '#0284c7'
+            : isBlackhole
               ? isHover
-                ? '#0284c7'
-                : '#eab308'
-              : isFurnace || isMoon
+                ? '#fffbeb'
+                : '#facc15'
+              : isCasino
                 ? isHover
-                  ? '#e0f2fe'
-                  : isMoon
-                    ? 'rgba(56, 189, 248, 0.78)'
-                    : 'rgba(56, 189, 248, 0.65)'
-                : isStudio
+                  ? '#fffbeb'
+                  : '#fde047'
+                : isOlympus
                   ? isHover
-                    ? '#fef9c3'
-                    : 'rgba(250, 204, 21, 0.68)'
-                  : isYacht
+                    ? '#0284c7'
+                    : '#eab308'
+                  : isFurnace || isMoon
                     ? isHover
-                      ? '#0c2340'
-                      : '#ca8a04'
-                    : isCourt
-                      ? '#6b4e2b'
-                      : '#334155';
+                      ? '#e0f2fe'
+                      : isMoon
+                        ? 'rgba(56, 189, 248, 0.78)'
+                        : 'rgba(56, 189, 248, 0.65)'
+                    : isStudio
+                      ? isHover
+                        ? '#fef9c3'
+                        : 'rgba(250, 204, 21, 0.68)'
+                      : isYacht
+                        ? isHover
+                          ? '#0c2340'
+                          : '#ca8a04'
+                        : isCourt
+                          ? '#6b4e2b'
+                          : '#334155';
       ctx.lineWidth = isSelected ? 2.8 : 2.2;
       ctx.beginPath();
       ctx.ellipse(0, 0, 34, 17.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Carved stone / brass / aerospace / neon-crystal / casino poker-chip / temple marble facet notches around edge
+      // Carved stone / brass / aerospace / neon-crystal / casino / temple / icy / cosmic facet notches around edge
       ctx.strokeStyle = isMeta
         ? 'rgba(103, 232, 249, 0.52)'
-        : isCasino
-          ? 'rgba(254, 240, 138, 0.68)'
-          : isOlympus
-            ? 'rgba(202, 138, 4, 0.52)'
-            : isFurnace
-              ? 'rgba(125, 211, 252, 0.34)'
-              : isMoon
-                ? 'rgba(251, 146, 60, 0.56)'
-                : isStudio
-                  ? 'rgba(253, 224, 71, 0.34)'
-                  : isYacht
-                    ? 'rgba(180, 124, 22, 0.45)'
-                    : isCourt
-                      ? 'rgba(120, 88, 46, 0.34)'
-                      : 'rgba(51, 65, 85, 0.35)';
-      ctx.lineWidth = isCasino ? 2.1 : 1.4;
+        : isArctic
+          ? 'rgba(255, 255, 255, 0.78)'
+          : isBlackhole
+            ? 'rgba(250, 204, 21, 0.72)'
+            : isCasino
+              ? 'rgba(254, 240, 138, 0.68)'
+              : isOlympus
+                ? 'rgba(202, 138, 4, 0.52)'
+                : isFurnace
+                  ? 'rgba(125, 211, 252, 0.34)'
+                  : isMoon
+                    ? 'rgba(251, 146, 60, 0.56)'
+                    : isStudio
+                      ? 'rgba(253, 224, 71, 0.34)'
+                      : isYacht
+                        ? 'rgba(180, 124, 22, 0.45)'
+                        : isCourt
+                          ? 'rgba(120, 88, 46, 0.34)'
+                          : 'rgba(51, 65, 85, 0.35)';
+      ctx.lineWidth = isCasino || isBlackhole ? 2.1 : 1.4;
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
         ctx.beginPath();
@@ -11783,26 +13671,30 @@ export class GameRenderer {
         ctx.stroke();
       }
 
-      // Inner carved / aerospace / holographic / casino / temple docking ring
+      // Inner carved / aerospace / holographic / casino / temple / icy / cosmic docking ring
       ctx.strokeStyle = isSelected
         ? 'rgba(133, 77, 14, 0.55)'
         : isMeta
           ? 'rgba(34, 211, 238, 0.72)'
-          : isCasino
-            ? 'rgba(254, 240, 138, 0.78)'
-            : isOlympus
-              ? 'rgba(2, 132, 199, 0.62)'
-              : isFurnace
-                ? 'rgba(192, 132, 252, 0.48)'
-                : isMoon
-                  ? 'rgba(103, 232, 249, 0.65)'
-                  : isStudio
-                    ? 'rgba(251, 113, 133, 0.50)'
-                    : isYacht
-                      ? 'rgba(12, 35, 64, 0.55)'
-                      : isCourt
-                        ? 'rgba(161, 98, 7, 0.48)'
-                        : 'rgba(71, 85, 105, 0.48)';
+          : isArctic
+            ? 'rgba(234, 179, 8, 0.68)'
+            : isBlackhole
+              ? 'rgba(217, 70, 239, 0.76)'
+              : isCasino
+                ? 'rgba(254, 240, 138, 0.78)'
+                : isOlympus
+                  ? 'rgba(2, 132, 199, 0.62)'
+                  : isFurnace
+                    ? 'rgba(192, 132, 252, 0.48)'
+                    : isMoon
+                      ? 'rgba(103, 232, 249, 0.65)'
+                      : isStudio
+                        ? 'rgba(251, 113, 133, 0.50)'
+                        : isYacht
+                          ? 'rgba(12, 35, 64, 0.55)'
+                          : isCourt
+                            ? 'rgba(161, 98, 7, 0.48)'
+                            : 'rgba(71, 85, 105, 0.48)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.ellipse(0, 0, 23, 11.5, 0, 0, Math.PI * 2);
@@ -11815,33 +13707,41 @@ export class GameRenderer {
           ? isHover
             ? '#ffffff'
             : '#f0abfc'
-          : isCasino
+          : isArctic
             ? isHover
-              ? '#ffffff'
-              : '#fef08a'
-            : isOlympus
+              ? '#0369a1'
+              : '#082f49'
+            : isBlackhole
               ? isHover
-                ? '#0284c7'
-                : '#b45309'
-              : isFurnace || isMoon
+                ? '#ffffff'
+                : '#fde047'
+              : isCasino
                 ? isHover
                   ? '#ffffff'
-                  : '#67e8f9'
-                : isStudio
+                  : '#fef08a'
+                : isOlympus
                   ? isHover
-                    ? '#451a03'
-                    : '#fde047'
-                  : isYacht
+                    ? '#0284c7'
+                    : '#b45309'
+                  : isFurnace || isMoon
                     ? isHover
-                      ? '#ca8a04'
-                      : '#0c2340'
-                    : isCourt
+                      ? '#ffffff'
+                      : '#67e8f9'
+                    : isStudio
                       ? isHover
                         ? '#451a03'
-                        : '#6b4e2b'
-                      : isHover
-                        ? '#0f172a'
-                        : '#475569';
+                        : '#fde047'
+                      : isYacht
+                        ? isHover
+                          ? '#ca8a04'
+                          : '#0c2340'
+                        : isCourt
+                          ? isHover
+                            ? '#451a03'
+                            : '#6b4e2b'
+                          : isHover
+                            ? '#0f172a'
+                            : '#475569';
       ctx.font = '900 18px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -12228,6 +14128,8 @@ export class GameRenderer {
     const isMeta = theme === 'meta';
     const isCasino = theme === 'casino';
     const isOlympus = theme === 'olympus';
+    const isArctic = theme === 'arctic';
+    const isBlackhole = theme === 'blackhole';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
     const img = assets.get('castle-t3');
     const maxLives = Math.max(1, engine.maxLives);
@@ -12349,6 +14251,52 @@ export class GameRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
+    } else if (isArctic) {
+      // Stage 11 (Arctic Glacier Vault): Shimmering aurora-emerald & crystalline sapphire glacier halo beneath castle!
+      const pulse = 0.84 + 0.16 * Math.sin(animT * 2.2);
+      const arcHalo = ctx.createRadialGradient(2, 54, 18, 2, 54, 148);
+      arcHalo.addColorStop(0, `rgba(224, 242, 254, ${0.38 * pulse})`);
+      arcHalo.addColorStop(0.48, `rgba(56, 189, 248, ${0.24 * pulse})`);
+      arcHalo.addColorStop(0.8, `rgba(52, 211, 153, ${0.14 * pulse})`);
+      arcHalo.addColorStop(1, 'rgba(12, 74, 110, 0)');
+      ctx.fillStyle = arcHalo;
+      ctx.beginPath();
+      ctx.ellipse(2, 54, 148, 56, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(103, 232, 249, ${0.56 * pulse})`;
+      ctx.lineWidth = 1.9;
+      ctx.setLineDash([10, 8]);
+      ctx.lineDashOffset = -animT * 18;
+      ctx.beginPath();
+      ctx.ellipse(4, 55, 116, 44, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    } else if (isBlackhole) {
+      // Stage 12 (Black Hole Singularity): Blazing molten-gold & deep-violet event-horizon halo beneath castle!
+      const pulse = 0.82 + 0.18 * Math.sin(animT * 2.6);
+      const bhHalo = ctx.createRadialGradient(2, 54, 18, 2, 54, 152);
+      bhHalo.addColorStop(0, `rgba(254, 240, 138, ${0.34 * pulse})`);
+      bhHalo.addColorStop(0.46, `rgba(168, 85, 247, ${0.26 * pulse})`);
+      bhHalo.addColorStop(0.82, `rgba(217, 119, 6, ${0.14 * pulse})`);
+      bhHalo.addColorStop(1, 'rgba(7, 4, 18, 0)');
+      ctx.fillStyle = bhHalo;
+      ctx.beginPath();
+      ctx.ellipse(2, 54, 152, 58, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(250, 204, 21, ${0.58 * pulse})`;
+      ctx.lineWidth = 2.1;
+      ctx.setLineDash([14, 8]);
+      ctx.lineDashOffset = -animT * 26;
+      ctx.beginPath();
+      ctx.ellipse(4, 55, 118, 45, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     // Stage 3 (4 AM Server Furnace): Extra cool cyan/violet server-glow reflection halo on the ground beneath the castle!
@@ -12389,10 +14337,10 @@ export class GameRenderer {
     }
 
     // Ground shadow
-    ctx.fillStyle = isFurnace || isStudio || isMoon || isMeta || isCasino
+    ctx.fillStyle = isFurnace || isStudio || isMoon || isMeta || isCasino || isBlackhole
       ? 'rgba(4, 8, 20, 0.60)'
-      : isOlympus
-        ? 'rgba(14, 116, 144, 0.24)'
+      : isOlympus || isArctic
+        ? 'rgba(14, 116, 144, 0.26)'
         : isYacht
           ? 'rgba(8, 28, 52, 0.40)'
           : isCourt
@@ -12419,8 +14367,8 @@ export class GameRenderer {
     // Stage 2 (EU Audit Canyon), Stage 4 (Studio), & Stage 9 (Casino): Warm amber/stage window glow!
     if (isBridge || isStudio || isCasino) {
       this.drawCastleTwilightWindowGlow(engine, isCritical);
-    } else if (isFurnace || isMoon) {
-      // Stage 3 & Stage 7: Electric cyan & neon midnight telemetry glow!
+    } else if (isFurnace || isMoon || isBlackhole) {
+      // Stage 3, Stage 7 & Stage 12: Electric cyan & cosmic midnight telemetry glow!
       this.drawCastleMidnightServerGlow(engine, isCritical);
     }
 
@@ -13274,7 +15222,11 @@ export class GameRenderer {
   private drawTower(tw: Tower, engine: GameEngine, isSelected = false): void {
     const ctx = this.ctx;
     const roadTheme = getRoadTheme(engine.getStage());
-    const isFurnace = roadTheme === 'furnace' || roadTheme === 'meta' || roadTheme === 'casino';
+    const isFurnace =
+      roadTheme === 'furnace' ||
+      roadTheme === 'meta' ||
+      roadTheme === 'casino' ||
+      roadTheme === 'blackhole';
     const isBeacon = (tw.type as string) === 'beacon';
     const isOverclocked = isTowerOverclocked(tw);
     const isBeaconBuffed = !isBeacon && getTowerBeaconSpeedMult(tw) < 0.99;
@@ -13313,13 +15265,15 @@ export class GameRenderer {
       ctx.fillRect(-26 * sizeScale, -110, 52 * sizeScale, 122);
     }
 
-    // Stage 3/8/9: Subtle rim light behind tower silhouette & base
+    // Stage 3/8/9/12: Subtle rim light behind tower silhouette & base
     if (isFurnace) {
       this.drawFurnaceUnitRim(
         36 * sizeScale,
         40 * sizeScale,
         -22 * sizeScale,
-        isOverclocked || roadTheme === 'casino' || slotFeverLeft > 0 ? 'gold' : 'blue'
+        isOverclocked || roadTheme === 'casino' || roadTheme === 'blackhole' || slotFeverLeft > 0
+          ? 'gold'
+          : 'blue'
       );
     }
 
@@ -15498,12 +17452,19 @@ export class GameRenderer {
 
     // Stance floor ring (Gold when escorting VIP, Red when raging, Hero-themed idle)
     const heroRoadTheme = getRoadTheme(engine.getStage());
-    if (heroRoadTheme === 'furnace' || heroRoadTheme === 'meta' || heroRoadTheme === 'casino') {
+    if (
+      heroRoadTheme === 'furnace' ||
+      heroRoadTheme === 'meta' ||
+      heroRoadTheme === 'casino' ||
+      heroRoadTheme === 'blackhole'
+    ) {
       this.drawFurnaceUnitRim(
         24,
         28,
         -22,
-        h.stance === 'vip' || isVcWhale || heroRoadTheme === 'casino' ? 'gold' : 'blue'
+        h.stance === 'vip' || isVcWhale || heroRoadTheme === 'casino' || heroRoadTheme === 'blackhole'
+          ? 'gold'
+          : 'blue'
       );
     }
     const ringPulse = 1 + Math.sin(engine.time * 5.5) * 0.05;
@@ -16069,8 +18030,18 @@ export class GameRenderer {
 
     // Ground shadow
     const guardRoadTheme = getRoadTheme(engine.getStage());
-    if (guardRoadTheme === 'furnace' || guardRoadTheme === 'meta' || guardRoadTheme === 'casino') {
-      this.drawFurnaceUnitRim(15, 18, -14, guardRoadTheme === 'casino' ? 'gold' : 'blue');
+    if (
+      guardRoadTheme === 'furnace' ||
+      guardRoadTheme === 'meta' ||
+      guardRoadTheme === 'casino' ||
+      guardRoadTheme === 'blackhole'
+    ) {
+      this.drawFurnaceUnitRim(
+        15,
+        18,
+        -14,
+        guardRoadTheme === 'casino' || guardRoadTheme === 'blackhole' ? 'gold' : 'blue'
+      );
     }
     ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
     ctx.beginPath();
@@ -16219,7 +18190,8 @@ export class GameRenderer {
       vipRoadTheme === 'furnace' ||
       vipRoadTheme === 'studio' ||
       vipRoadTheme === 'meta' ||
-      vipRoadTheme === 'casino';
+      vipRoadTheme === 'casino' ||
+      vipRoadTheme === 'blackhole';
 
     // Stage 3: Warm golden midnight rim bounce so Golden VIP & red carpet pop vividly on dark obsidian
     if (isFurnace && !v.fleeing) {
@@ -16445,6 +18417,8 @@ export class GameRenderer {
     const isAlgo = (e.kind as string) === 'algo';
     const isDealer = isEnemyDealer(e);
     const isTitan = isEnemyTitan(e);
+    const isTaxman = isEnemyTaxman(e);
+    const isOmega = isEnemyOmega(e);
     const isStealth = isEnemyStealth(e);
     const isTanker = isEnemyTanker(e);
     const isCamouflaged = isEnemyCamouflaged(e);
@@ -16452,15 +18426,18 @@ export class GameRenderer {
     const burnTimer = getEnemyBurnTimer(e);
     const markedTimer = getEnemyMarkedTimer(e);
     const glitchedTimer = getEnemyGlitchedTimer(e);
+    const brittleTimer = getEnemyBrittleTimer(e);
     const flyLift = isFlying
       ? -26 + Math.sin(t * 7 + e.id) * 4
-      : isTitan
-        ? -10 + Math.sin(t * 4.0 + e.id) * 4.5
-        : isAlgo
-          ? -9 + Math.sin(t * 4.5 + e.id) * 4.2
-          : isOrbital
-            ? -6 + Math.sin(t * 4.2 + e.id) * 3.5
-            : 0;
+      : isOmega
+        ? -12 + Math.sin(t * 3.8 + e.id) * 5.0
+        : isTitan
+          ? -10 + Math.sin(t * 4.0 + e.id) * 4.5
+          : isAlgo
+            ? -9 + Math.sin(t * 4.5 + e.id) * 4.2
+            : isOrbital
+              ? -6 + Math.sin(t * 4.2 + e.id) * 3.5
+              : 0;
 
     ctx.save();
     ctx.translate(e.x, e.y);
@@ -16470,7 +18447,7 @@ export class GameRenderer {
       this.drawSelectionHalo(e.radius, t, false);
     }
 
-    // Stage 3/4/7/8/9: Subtle rim light behind every chibi enemy so outlines pop crisply on dark roads
+    // Stage 3/4/7/8/9/12: Subtle rim light behind every chibi enemy so outlines pop crisply on dark roads
     const curRoadTheme = getRoadTheme(engine.getStage());
     if (
       !isCamouflaged &&
@@ -16478,13 +18455,16 @@ export class GameRenderer {
         curRoadTheme === 'studio' ||
         curRoadTheme === 'moon' ||
         curRoadTheme === 'meta' ||
-        curRoadTheme === 'casino')
+        curRoadTheme === 'casino' ||
+        curRoadTheme === 'blackhole')
     ) {
       this.drawFurnaceUnitRim(
         e.radius * (e.isBoss ? 1.15 : isTanker ? 1.25 : 1.05),
         e.radius * (e.isBoss ? 1.35 : isTanker ? 1.22 : 1.18),
         (e.isBoss ? -34 : isTanker ? -26 : -18) + flyLift,
-        curRoadTheme === 'studio' || curRoadTheme === 'casino' ? 'gold' : 'blue'
+        curRoadTheme === 'studio' || curRoadTheme === 'casino' || curRoadTheme === 'blackhole'
+          ? 'gold'
+          : 'blue'
       );
     }
 
@@ -17258,6 +19238,148 @@ export class GameRenderer {
             ctx.stroke();
           }
         }
+      } else if (isTaxman) {
+        // Day 11 Boss (Global Tax Marshal): Frosty navy-gold treasury aura & drifting snowflakes!
+        const pulse = 0.85 + 0.15 * Math.sin(t * 5.8 + e.id);
+        const taxGlow = this.getGlowSprite(
+          'taxman-frost-aura',
+          128,
+          [
+            [0, 'rgba(186, 230, 253, 0.44)'],
+            [0.48, 'rgba(14, 116, 144, 0.28)'],
+            [0.82, 'rgba(250, 204, 21, 0.16)'],
+            [1, 'rgba(8, 47, 73, 0)'],
+          ],
+          0.08
+        );
+        if (taxGlow) {
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.drawImage(
+            taxGlow,
+            -e.radius * 2.0,
+            4 - e.radius * 1.02,
+            e.radius * 4.0,
+            e.radius * 2.04
+          );
+          ctx.restore();
+        }
+
+        // Frosty navy-gold treasury floor seal ring
+        ctx.fillStyle = `rgba(12, 74, 110, ${0.34 * pulse})`;
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, e.radius * 1.4, e.radius * 0.69, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Spinning icy-cyan crystalline ledger ring
+        ctx.save();
+        ctx.strokeStyle = 'rgba(103, 232, 249, 0.92)';
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = -t * 32;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, e.radius * 1.18, e.radius * 0.58, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 6 drifting snowflakes & frosty gold treasury glints orbiting around Taxman!
+        for (let i = 0; i < 6; i++) {
+          const a = t * 1.25 + (i * Math.PI * 2) / 6;
+          const sx = Math.cos(a) * e.radius * 1.38;
+          const sy = 4 + Math.sin(a) * e.radius * 0.68;
+          const driftY = -((t * 18 + i * 11) % 44);
+          if (i % 2 === 0) {
+            ctx.strokeStyle = 'rgba(224, 242, 254, 0.92)';
+            ctx.lineWidth = 1.35;
+            ctx.beginPath();
+            for (let k = 0; k < 3; k++) {
+              const fa = t * 1.6 + i + (k * Math.PI) / 3;
+              ctx.moveTo(sx - Math.cos(fa) * 4.2, sy + driftY - Math.sin(fa) * 4.2);
+              ctx.lineTo(sx + Math.cos(fa) * 4.2, sy + driftY + Math.sin(fa) * 4.2);
+            }
+            ctx.stroke();
+          } else {
+            this.drawFourPointStar(sx, sy, 4.8, '#fde047');
+          }
+        }
+      } else if (isOmega) {
+        // Day 12 True Final Boss (The Singularity): Colossal hovering eclipse-ring black-hole aura & orbiting crimson-gold event-horizon sparks!
+        const pulse = 0.84 + 0.16 * Math.sin(t * 6.2 + e.id);
+        const omegaGlow = this.getGlowSprite(
+          'omega-eclipse-aura',
+          128,
+          [
+            [0, 'rgba(0, 0, 0, 0.72)'],
+            [0.34, 'rgba(250, 204, 21, 0.44)'],
+            [0.64, 'rgba(225, 29, 72, 0.28)'],
+            [0.86, 'rgba(124, 58, 237, 0.18)'],
+            [1, 'rgba(7, 4, 18, 0)'],
+          ],
+          0.08
+        );
+        if (omegaGlow) {
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.drawImage(
+            omegaGlow,
+            -e.radius * 2.25,
+            4 - e.radius * 1.15,
+            e.radius * 4.5,
+            e.radius * 2.3
+          );
+          ctx.restore();
+        }
+
+        // Pitch-black singularity void shadow ringed by blazing molten gold
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.68 * pulse})`;
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, e.radius * 1.48, e.radius * 0.74, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Colossal twin tilted golden & crimson eclipse-orbit rings hovering behind Omega!
+        ctx.save();
+        ctx.translate(0, -38 + flyLift * 0.65);
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.96)';
+        ctx.lineWidth = 3.0;
+        ctx.setLineDash([16, 6]);
+        ctx.lineDashOffset = -t * 48;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, e.radius * 1.66, e.radius * 0.58, -0.24, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.90)';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([10, 6]);
+        ctx.lineDashOffset = t * 40;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, e.radius * 1.46, e.radius * 0.50, 0.28, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // 8 orbiting crimson-gold event-horizon sparks & stardust flares!
+        for (let i = 0; i < 8; i++) {
+          const a = t * 1.85 + (i * Math.PI * 2) / 8;
+          const sx = Math.cos(a) * e.radius * 1.5;
+          const sy = 4 + Math.sin(a) * e.radius * 0.74;
+          if (i % 2 === 0) {
+            this.drawFourPointStar(sx, sy, 6.0, '#fef08a');
+          } else {
+            ctx.fillStyle = '#f43f5e';
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 3.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
       } else {
         // Gold-crimson judicial ring for GDPR Enforcer
         ctx.fillStyle = 'rgba(153, 27, 27, 0.28)';
@@ -17433,6 +19555,29 @@ export class GameRenderer {
       ctx.restore();
     }
 
+    // Brittle status ground crystalline pale-ice crackle ring (+35% incoming damage!)
+    if (brittleTimer > 0) {
+      const bFade = Math.min(1, brittleTimer * 2.4);
+      const bPulse = 0.85 + 0.15 * Math.sin(t * 11 + e.id);
+      ctx.save();
+      ctx.globalAlpha = bFade;
+      ctx.fillStyle = `rgba(186, 230, 253, ${0.26 * bPulse})`;
+      ctx.strokeStyle = `rgba(103, 232, 249, ${0.95 * bPulse})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + t * 0.7;
+        const hx = Math.cos(a) * e.radius * 1.24;
+        const hy = 4 + Math.sin(a) * e.radius * 0.62;
+        if (i === 0) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     const isMelee = e.engagedByGuardId !== null || e.engagedByHero;
     const isMoving = e.stunTimer <= 0 && confusedTimer <= 0 && !isMelee;
     let meleeDir = 1;
@@ -17445,7 +19590,7 @@ export class GameRenderer {
     const attackCd = e.engagedByHero ? 1.0 : 1.05;
     const lunge = this.computeMeleeLunge(getLungeTimer(e), isMelee && e.stunTimer <= 0, e.attackTimer, attackCd);
     const unitFacing = isMelee ? meleeDir : (e.facing ?? 1);
-    if (isMoving && !engine.paused && !isFlying && !isOrbital && !isAlgo && !isTitan && !isCamouflaged) {
+    if (isMoving && !engine.paused && !isFlying && !isOrbital && !isAlgo && !isTitan && !isOmega && !isCamouflaged) {
       this.emitFootDust(
         `e-${e.id}`,
         e.x,
@@ -17458,7 +19603,7 @@ export class GameRenderer {
     }
     const walkKey = `enemy-${e.kind}-walk` as AssetKey;
     const walkFrame =
-      isMoving || isFlying || isAlgo || isTitan ? this.getWalkStripFrame(walkKey, e.walkPhase) : null;
+      isMoving || isFlying || isAlgo || isTitan || isOmega ? this.getWalkStripFrame(walkKey, e.walkPhase) : null;
     const stridePulse = isMoving ? Math.abs(Math.sin(e.walkPhase)) : 0;
     const idleBreath = isMoving ? 0 : Math.sin(t * 3.4 + e.id) * 0.018;
     const baseForwardLean = isFlying
@@ -17479,7 +19624,7 @@ export class GameRenderer {
       baseForwardLean +
       (isMoving && !isFlying ? Math.sin(e.walkPhase) * (isTanker ? 0.014 : e.isBoss ? 0.025 : 0.035) : 0);
     const truckRumble = isTanker && !engine.paused ? Math.sin(t * 24 + e.id) * 0.75 : 0;
-    const hop = isFlying || isOrbital || isAlgo || isTitan
+    const hop = isFlying || isOrbital || isAlgo || isTitan || isOmega
       ? 0
       : isTanker
         ? (isMoving ? stridePulse * 1.15 : 0) + truckRumble
@@ -17524,15 +19669,17 @@ export class GameRenderer {
     if (unitFacing < 0) ctx.scale(-1, 1);
 
     const spriteW = e.isBoss
-      ? isTitan
-        ? 104
-        : isAlgo
-          ? 100
-          : isOrbital || isDealer
-            ? 98
-            : e.kind === 'judge' || (e.kind as string) === 'shark'
-              ? 96
-              : 92
+      ? isOmega
+        ? 108
+        : isTitan
+          ? 104
+          : isAlgo
+            ? 100
+            : isOrbital || isDealer || isTaxman
+              ? 98
+              : e.kind === 'judge' || (e.kind as string) === 'shark'
+                ? 96
+                : 92
       : isTanker
         ? 78
         : isFlying
@@ -17729,6 +19876,54 @@ export class GameRenderer {
         ctx.lineTo(30, -74);
         ctx.moveTo(14, -62);
         ctx.lineTo(30, -62);
+        ctx.stroke();
+      } else if (isTaxman) {
+        // Day 11 Boss Global Tax Marshal fallback silhouette (navy-gold winter greatcoat + officer cap + frost halberd!)
+        ctx.fillStyle = flash ? '#ffffff' : '#0c2754';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(0, -38, e.radius * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Frosty white fur collar & officer cap
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.ellipse(0, -48, 20, 6.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1e3a8a';
+        ctx.beginPath();
+        ctx.roundRect(-16, -78, 32, 16, 4);
+        ctx.fill();
+        ctx.stroke();
+        // Crystalline frost stamp-halberd
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(22, -10);
+        ctx.lineTo(22, -74);
+        ctx.stroke();
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(15, -76, 14, 12);
+      } else if (isOmega) {
+        // Day 12 True Final Boss The Singularity fallback silhouette (pitch-black eclipse core + golden orbit rings + crimson-gold wings!)
+        ctx.fillStyle = flash ? '#ffffff' : '#05030d';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(0, -44, e.radius * 0.82, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Twin blazing molten-gold eclipse orbit rings
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, -44, e.radius * 1.38, e.radius * 0.42, -0.32, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.ellipse(0, -44, e.radius * 1.25, e.radius * 0.36, 0.32, 0, Math.PI * 2);
         ctx.stroke();
       } else if (isAlgo) {
         // Day 8 Ultimate Boss The Algorithm fallback silhouette (iridescent obsidian-gold pyramid + blazing magenta eye!)
@@ -18315,6 +20510,193 @@ export class GameRenderer {
       ctx.restore();
     }
 
+    // Day 11 Boss Global Tax Marshal: Phase 2 Crystalline Cryo-Shield Dome when bossShieldTimer > 0!
+    if (isTaxman && (e.bossShieldTimer ?? 0) > 0) {
+      const shieldFade = Math.min(1, (e.bossShieldTimer ?? 0) * 2.2);
+      const shieldPulse = 0.85 + 0.15 * Math.sin(t * 9.8);
+      const scy = -42;
+      const sr = e.radius * 1.56;
+      ctx.save();
+      ctx.globalAlpha = shieldFade;
+      ctx.translate(0, scy);
+
+      const domeGrad = ctx.createRadialGradient(-8, -10, 8, 0, 0, sr);
+      domeGrad.addColorStop(0, `rgba(240, 249, 255, ${0.22 * shieldPulse})`);
+      domeGrad.addColorStop(0.54, `rgba(103, 232, 249, ${0.32 * shieldPulse})`);
+      domeGrad.addColorStop(0.86, `rgba(3, 105, 161, ${0.38 * shieldPulse})`);
+      domeGrad.addColorStop(0.96, `rgba(250, 204, 21, ${0.30 * shieldPulse})`);
+      domeGrad.addColorStop(1, 'rgba(8, 47, 73, 0.04)');
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, sr, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating faceted crystalline hexagon ice-barrier + 6 ice-gold treasury nodes
+      ctx.save();
+      ctx.rotate(t * 1.25);
+      ctx.strokeStyle = `rgba(224, 242, 254, ${0.96 * shieldPulse})`;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const hx = Math.cos(a) * sr;
+        const hy = Math.sin(a) * sr;
+        if (i === 0) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+      ctx.closePath();
+      ctx.stroke();
+
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const nx = Math.cos(a) * sr;
+        const ny = Math.sin(a) * sr;
+        ctx.fillStyle = '#0369a1';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(nx, ny - 6.2);
+        ctx.lineTo(nx + 5.0, ny);
+        ctx.lineTo(nx, ny + 6.2);
+        ctx.lineTo(nx - 5.0, ny);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate(-t * 2.0);
+      ctx.strokeStyle = 'rgba(103, 232, 249, 0.90)';
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([10, 7]);
+      ctx.beginPath();
+      ctx.arc(0, 0, sr * 0.84, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+    }
+
+    // Day 12 True Final Boss The Singularity: Phase 2 Blazing Golden-Obsidian Eclipse Shield Dome when bossShieldTimer > 0!
+    if (isOmega && (e.bossShieldTimer ?? 0) > 0) {
+      const shieldFade = Math.min(1, (e.bossShieldTimer ?? 0) * 2.2);
+      const shieldPulse = 0.85 + 0.15 * Math.sin(t * 11.2);
+      const scy = -48 + flyLift;
+      const sr = e.radius * 1.62;
+      ctx.save();
+      ctx.globalAlpha = shieldFade;
+      ctx.translate(0, scy);
+
+      const domeGrad = ctx.createRadialGradient(-6, -8, 10, 0, 0, sr);
+      domeGrad.addColorStop(0, `rgba(5, 3, 13, ${0.26 * shieldPulse})`);
+      domeGrad.addColorStop(0.58, `rgba(88, 28, 135, ${0.32 * shieldPulse})`);
+      domeGrad.addColorStop(0.84, `rgba(225, 29, 72, ${0.36 * shieldPulse})`);
+      domeGrad.addColorStop(0.95, `rgba(254, 240, 138, ${0.52 * shieldPulse})`);
+      domeGrad.addColorStop(1, 'rgba(250, 204, 21, 0.06)');
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, sr, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Blazing rotating golden-obsidian eclipse perimeter + 6 crimson-gold singularity nodes
+      ctx.save();
+      ctx.rotate(t * 1.65);
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.98 * shieldPulse})`;
+      ctx.lineWidth = 3.6;
+      ctx.setLineDash([18, 7]);
+      ctx.beginPath();
+      ctx.arc(0, 0, sr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const nx = Math.cos(a) * sr;
+        const ny = Math.sin(a) * sr;
+        ctx.fillStyle = '#090414';
+        ctx.strokeStyle = i % 2 === 0 ? '#fde047' : '#f43f5e';
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.arc(nx, ny, 6.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        this.drawFourPointStar(nx, ny, 4.8, i % 2 === 0 ? '#fffbeb' : '#fb7185');
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate(-t * 2.4);
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.92)';
+      ctx.lineWidth = 2.3;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, sr * 0.85, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+    }
+
+    // Brittle enemy visual (e.brittleTimer > 0): translucent pale-cyan frost crust & tiny crystal sparkle pips around frozen/brittle foes!
+    if (brittleTimer > 0) {
+      const bFade = Math.min(1, brittleTimer * 2.4);
+      const bPulse = 0.84 + 0.16 * Math.sin(t * 10.2 + e.id);
+      const bCy = (e.isBoss ? -36 : isTanker ? -26 : -18) + flyLift;
+      const bRx = e.radius * (e.isBoss ? 1.15 : isTanker ? 1.18 : 1.08);
+      const bRy = e.radius * (e.isBoss ? 1.38 : isTanker ? 1.06 : 1.24);
+      ctx.save();
+      ctx.globalAlpha = bFade;
+      ctx.translate(0, bCy);
+
+      // Translucent pale-cyan crystalline frost crust shell hugging the foe
+      const crustGrad = ctx.createRadialGradient(-4, -6, 3, 0, 0, Math.max(bRx, bRy));
+      crustGrad.addColorStop(0, `rgba(240, 249, 255, ${0.22 * bPulse})`);
+      crustGrad.addColorStop(0.55, `rgba(186, 230, 253, ${0.34 * bPulse})`);
+      crustGrad.addColorStop(0.9, `rgba(56, 189, 248, ${0.42 * bPulse})`);
+      crustGrad.addColorStop(1, 'rgba(14, 165, 233, 0.08)');
+      ctx.fillStyle = crustGrad;
+      ctx.strokeStyle = `rgba(224, 242, 254, ${0.92 * bPulse})`;
+      ctx.lineWidth = e.isBoss ? 2.2 : 1.65;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+        const jag = i % 2 === 0 ? 1.04 : 0.92;
+        const cx = Math.cos(a) * bRx * jag;
+        const cy = Math.sin(a) * bRy * jag;
+        if (i === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Crisp pale-ice fracture crackle lines across frost shell
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.78 * bPulse})`;
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      ctx.moveTo(-bRx * 0.48, -bRy * 0.34);
+      ctx.lineTo(0, -bRy * 0.08);
+      ctx.lineTo(bRx * 0.42, bRy * 0.24);
+      ctx.moveTo(0, -bRy * 0.08);
+      ctx.lineTo(-bRx * 0.16, bRy * 0.44);
+      ctx.stroke();
+
+      // Tiny crystal sparkle pips twinkling around the frozen/brittle foe
+      const pipCount = e.isBoss ? 6 : 4;
+      for (let p = 0; p < pipCount; p++) {
+        const pa = t * 1.45 + (p / pipCount) * Math.PI * 2 + e.id * 0.7;
+        const tw = 0.45 + 0.55 * Math.sin(t * 8.5 + p * 1.9 + e.id);
+        const px = Math.cos(pa) * (bRx + 5.5);
+        const py = Math.sin(pa) * (bRy * 0.85);
+        this.drawFourPointStar(
+          px,
+          py,
+          (e.isBoss ? 4.8 : 3.6) * tw + 1.1,
+          p % 2 === 0 ? `rgba(255, 255, 255, ${0.95 * bFade})` : `rgba(103, 232, 249, ${0.92 * bFade})`
+        );
+      }
+      ctx.restore();
+    }
+
     // Glitched status (e.glitchedTimer > 0): brief cyan-magenta horizontal RGB scanline flicker shimmer over enemy!
     if (glitchedTimer > 0) {
       const gFade = Math.min(1, glitchedTimer * 2.4);
@@ -18442,15 +20824,17 @@ export class GameRenderer {
     // Clean HP bar + crisp vector Air / Armor / MR / Elite / Camo / Rage / LIVE / Spotlight / Marked status readability
     const barY =
       (e.isBoss
-        ? isTitan
-          ? -114
-          : isAlgo
-            ? -110
-            : isOrbital || isDealer
-              ? -106
-              : e.kind === 'judge' || (e.kind as string) === 'shark'
-                ? -102
-                : -98
+        ? isOmega
+          ? -118
+          : isTitan
+            ? -114
+            : isAlgo
+              ? -110
+              : isOrbital || isDealer || isTaxman
+                ? -106
+                : e.kind === 'judge' || (e.kind as string) === 'shark'
+                  ? -102
+                  : -98
         : isTanker
           ? -76
           : -58) + flyLift;
@@ -18466,11 +20850,11 @@ export class GameRenderer {
               ? '#eab308'
               : (e.kind as string) === 'shark'
                 ? '#ef4444'
-                : isOrbital || isTitan
+                : isOrbital || isTitan || isTaxman
                   ? '#38bdf8'
                   : isAlgo
                     ? '#e879f9'
-                    : isDealer
+                    : isDealer || isOmega
                       ? '#f59e0b'
                       : '#dc2626'
       : e.enraged
@@ -18748,6 +21132,48 @@ export class GameRenderer {
       drawCanvasIcon(ctx, 'zap', 0, ty, 10.5, '#fef08a', 2.4, '#38bdf8');
       this.drawFourPointStar(-14.5, ty, 3.4, '#7dd3fc');
       this.drawFourPointStar(14.5, ty, 3.4, '#7dd3fc');
+      ctx.restore();
+    } else if (isTaxman) {
+      // Day 11 Boss Global Tax Marshal: frosty navy-gold arctic treasury snowflake crest!
+      const ty = barY - 12;
+      ctx.save();
+      ctx.fillStyle = '#082f49';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-24, ty - 6.5, 48, 13, 6.5);
+      ctx.fill();
+      ctx.stroke();
+      drawCanvasIcon(ctx, 'snowflake', 0, ty, 10.5, '#bae6fd', 2.3);
+      this.drawFourPointStar(-14.5, ty, 3.3, '#fde047');
+      this.drawFourPointStar(14.5, ty, 3.3, '#fde047');
+      ctx.restore();
+    } else if (isOmega) {
+      // Day 12 True Final Boss The Singularity: obsidian-gold eclipse singularity crest!
+      const oy = barY - 12;
+      ctx.save();
+      ctx.fillStyle = '#090414';
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-26, oy - 6.5, 52, 13, 6.5);
+      ctx.fill();
+      ctx.stroke();
+      // Miniature eclipsed black hole + molten gold ring
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, oy, 11.5, 3.8, -0.22, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#000000';
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, oy, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      this.drawFourPointStar(-17, oy, 3.4, '#fef08a');
+      this.drawFourPointStar(17, oy, 3.4, '#fb7185');
       ctx.restore();
     }
 
@@ -22040,6 +24466,310 @@ export class GameRenderer {
           }
         }
         ctx.restore();
+      } else if ((fx.kind as string) === 'cryoNova') {
+        // Day 11 Asset Freeze: Expanding sapphire hexagonal ice-wave + crystalline ice-shard burst!
+        const fade = Math.max(0, 1 - prog);
+        const easeOut = 1 - Math.pow(1 - prog, 2.4);
+        const maxR = fx.radius ?? 235;
+        const curR = 20 + easeOut * maxR;
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        // Bright frosty sapphire radial nova wash
+        const novaGrad = ctx.createRadialGradient(0, 0, curR * 0.35, 0, 0, curR);
+        novaGrad.addColorStop(0, 'rgba(186, 230, 253, 0)');
+        novaGrad.addColorStop(0.62, `rgba(56, 189, 248, ${0.26 * fade})`);
+        novaGrad.addColorStop(0.92, `rgba(224, 242, 254, ${0.44 * fade})`);
+        novaGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+        ctx.fillStyle = novaGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Twin expanding rotating sapphire hexagonal crystal shockwaves!
+        const strokeHex = (rad: number, rot: number, stroke: string, lw: number) => {
+          ctx.save();
+          ctx.rotate(rot);
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lw;
+          ctx.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const hx = Math.cos(a) * rad;
+            const hy = Math.sin(a) * rad;
+            if (i === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+        };
+        strokeHex(curR, prog * 0.55, `rgba(224, 242, 254, ${0.96 * fade})`, 4.6 * fade + 1.2);
+        strokeHex(curR * 0.78, -prog * 0.7 + Math.PI / 6, `rgba(56, 189, 248, ${0.90 * fade})`, 2.8 * fade + 0.9);
+
+        // 16 crystalline ice-shard burst projectiles flying outward!
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2 + hash01(i * 19.7 + fx.x) * 0.25;
+          const dist = (0.36 + 0.68 * easeOut) * maxR * (0.78 + (i % 3) * 0.12);
+          const sx = Math.cos(a) * dist;
+          const sy = Math.sin(a) * dist;
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, fade * 1.25);
+          ctx.translate(sx, sy);
+          ctx.rotate(a);
+          ctx.fillStyle = i % 2 === 0 ? '#f0f9ff' : '#67e8f9';
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(9.5 * fade + 3, 0);
+          ctx.lineTo(0, -3.6);
+          ctx.lineTo(-7.5 * fade - 2, 0);
+          ctx.lineTo(0, 3.6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let s = 0; s < 6; s++) {
+          const a = (s / 6) * Math.PI * 2 + prog * 0.55;
+          this.drawFourPointStar(
+            Math.cos(a) * curR,
+            Math.sin(a) * curR,
+            7.2 * fade + 1.6,
+            s % 2 === 0 ? `rgba(255, 255, 255, ${fade})` : `rgba(110, 231, 183, ${fade})`
+          );
+        }
+        ctx.restore();
+      } else if ((fx.kind as string) === 'vortexPull') {
+        // Day 12 Gravity Vortex / Omega Event Horizon: Inward-sucking black-hole spiral rings & warped golden streaks!
+        const fade = Math.max(0, 1 - prog);
+        const pullIn = Math.pow(prog, 0.72);
+        const maxR = fx.radius ?? 250;
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        // Dark lensing halo + blazing photon core flash
+        const coreR = 18 + (1 - pullIn) * 34;
+        const bhGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, maxR * (1 - pullIn * 0.32));
+        bhGrad.addColorStop(0, `rgba(0, 0, 0, ${0.88 * fade})`);
+        bhGrad.addColorStop(0.24, `rgba(250, 204, 21, ${0.42 * fade})`);
+        bhGrad.addColorStop(0.58, `rgba(168, 85, 247, ${0.26 * fade})`);
+        bhGrad.addColorStop(1, 'rgba(7, 4, 18, 0)');
+        ctx.fillStyle = bhGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, maxR * (1 - pullIn * 0.32), 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3 inward-sucking contracting event-horizon rings!
+        for (let rIdx = 0; rIdx < 3; rIdx++) {
+          const localP = Math.max(0, Math.min(1, pullIn * 1.15 - rIdx * 0.14));
+          const rad = Math.max(14, maxR * (1 - localP * 0.88));
+          const ringFade = fade * Math.sin(Math.min(1, localP + 0.15) * Math.PI);
+          ctx.strokeStyle =
+            rIdx % 2 === 0
+              ? `rgba(254, 240, 138, ${0.95 * ringFade})`
+              : `rgba(232, 121, 249, ${0.90 * ringFade})`;
+          ctx.lineWidth = (4.2 - rIdx * 0.8) * fade + 1.0;
+          ctx.setLineDash([16, 10]);
+          ctx.lineDashOffset = prog * (rIdx % 2 === 0 ? 110 : -90);
+          ctx.beginPath();
+          ctx.arc(0, 0, rad, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+
+        // 12 inward-curving warped molten-gold & magenta accretion streaks sucked toward center!
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 12; i++) {
+          const baseA = (i / 12) * Math.PI * 2 - prog * 3.8;
+          const rOuter = maxR * (1 - pullIn * 0.72);
+          const rInner = Math.max(12, rOuter * 0.42);
+          const aMid = baseA + 0.65;
+          const aEnd = baseA + 1.35;
+          ctx.strokeStyle =
+            i % 3 === 0
+              ? `rgba(255, 253, 224, ${0.92 * fade})`
+              : i % 3 === 1
+                ? `rgba(250, 204, 21, ${0.88 * fade})`
+                : `rgba(232, 121, 249, ${0.84 * fade})`;
+          ctx.lineWidth = (i % 2 === 0 ? 3.2 : 2.2) * fade + 0.7;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(baseA) * rOuter, Math.sin(baseA) * rOuter);
+          ctx.quadraticCurveTo(
+            Math.cos(aMid) * ((rOuter + rInner) * 0.55),
+            Math.sin(aMid) * ((rOuter + rInner) * 0.55),
+            Math.cos(aEnd) * rInner,
+            Math.sin(aEnd) * rInner
+          );
+          ctx.stroke();
+        }
+
+        // Pitch-black collapsing singularity core with incandescent molten-gold rim
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.95 * fade})`;
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.98 * fade})`;
+        ctx.lineWidth = 3.0 * fade + 1.0;
+        ctx.beginPath();
+        ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else if ((fx.kind as string) === 'mirrorZap') {
+        // Blame Mirror PR Relic: Crisp reflective silver-cyan counter-lightning bolt from Castle/Hero to target!
+        const fade = Math.max(0, 1 - prog);
+        const easeOut = 1 - Math.pow(1 - prog, 2.5);
+        const hasTarget = fx.toX !== undefined && fx.toY !== undefined;
+        const x1 = hasTarget ? fx.x : engine.getStage().castlePos.x - 44;
+        const y1 = hasTarget ? fx.y : engine.getStage().castlePos.y - 26;
+        const x2 = hasTarget ? (fx.toX as number) : fx.x;
+        const y2 = hasTarget ? (fx.toY as number) : fx.y;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = -dy / dist;
+        const ny = dx / dist;
+        const segs = 10;
+        const jitterSeed = Math.floor(t * 30) + Math.round(x2 + y2);
+
+        const pts: Vec2[] = [];
+        for (let i = 0; i <= segs; i++) {
+          const u = i / segs;
+          const jag =
+            i > 0 && i < segs
+              ? (hash01(jitterSeed * 13.7 + i * 23.1) - 0.5) * 26 * Math.sin(u * Math.PI)
+              : 0;
+          pts.push({ x: x1 + dx * u + nx * jag, y: y1 + dy * u + ny * jag });
+        }
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Reflective silver-cyan mirror prism diamond flash at origin
+        ctx.fillStyle = `rgba(224, 242, 254, ${0.90 * fade})`;
+        ctx.strokeStyle = `rgba(34, 211, 238, ${0.95 * fade})`;
+        ctx.lineWidth = 2.0;
+        const mR = 11 * fade + 4;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1 - mR);
+        ctx.lineTo(x1 + mR * 0.72, y1);
+        ctx.lineTo(x1, y1 + mR);
+        ctx.lineTo(x1 - mR * 0.72, y1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Crisp 3-layer silver-cyan counter-lightning bolt
+        const traceMirror = () => {
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        };
+        traceMirror();
+        ctx.strokeStyle = `rgba(34, 211, 238, ${0.52 * fade})`;
+        ctx.lineWidth = 13 * fade + 2.5;
+        ctx.stroke();
+
+        traceMirror();
+        ctx.strokeStyle = `rgba(203, 213, 225, ${0.96 * fade})`;
+        ctx.lineWidth = 5.0 * fade + 1.4;
+        ctx.stroke();
+
+        traceMirror();
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.98 * fade})`;
+        ctx.lineWidth = 2.2 * fade + 0.8;
+        ctx.stroke();
+
+        // Reflective starburst & expanding silver-cyan shock ring at target
+        const impR = (fx.radius ?? 44) * (0.4 + 0.65 * easeOut);
+        ctx.strokeStyle = `rgba(103, 232, 249, ${0.94 * fade})`;
+        ctx.lineWidth = 3.0 * fade + 0.8;
+        ctx.beginPath();
+        ctx.arc(x2, y2, impR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        this.drawFourPointStar(x2, y2, 16 * fade + 4, `rgba(255, 255, 255, ${fade})`);
+        this.drawFourPointStar(x2, y2, 11 * fade + 2.5, `rgba(103, 232, 249, ${fade})`);
+        ctx.restore();
+      } else if ((fx.kind as string) === 'taxBeam') {
+        // Day 11 Boss Global Tax Marshal: Frosty golden-blue treasury drain beam from Taxman to tower/HUD!
+        const fade = Math.max(0, 1 - prog);
+        const x1 = fx.x;
+        const y1 = fx.y;
+        const x2 = fx.toX ?? fx.x + 110;
+        const y2 = fx.toY ?? Math.max(42, fx.y - 120);
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = -dy / dist;
+        const ny = dx / dist;
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Outer icy-sapphire treasury siphon aura
+        const beamGrad = ctx.createLinearGradient(x1, y1, x2, y2);
+        beamGrad.addColorStop(0, `rgba(250, 204, 21, ${0.88 * fade})`);
+        beamGrad.addColorStop(0.5, `rgba(56, 189, 248, ${0.92 * fade})`);
+        beamGrad.addColorStop(1, `rgba(224, 242, 254, ${0.95 * fade})`);
+
+        ctx.strokeStyle = `rgba(14, 165, 233, ${0.42 * fade})`;
+        ctx.lineWidth = 14 * fade + 3.0;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = beamGrad;
+        ctx.lineWidth = 4.6 * fade + 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Braided golden sinusoidal tax-siphon wave threading along the frost beam
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.94 * fade})`;
+        ctx.lineWidth = 2.2 * fade + 0.7;
+        ctx.beginPath();
+        const steps = 16;
+        for (let s = 0; s <= steps; s++) {
+          const u = s / steps;
+          const wave = Math.sin(u * Math.PI * 4 - prog * 18) * 9.5 * Math.sin(u * Math.PI);
+          const px = x1 + dx * u + nx * wave;
+          const py = y1 + dy * u + ny * wave;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // 5 siphoned golden treasury coin pips streaming back from target toward Taxman!
+        for (let c = 0; c < 5; c++) {
+          const u = 1 - ((prog * 1.4 + c * 0.2) % 1);
+          const cx = x1 + dx * u;
+          const cy = y1 + dy * u;
+          ctx.fillStyle = `rgba(250, 204, 21, ${0.95 * fade})`;
+          ctx.strokeStyle = `rgba(8, 47, 73, ${0.9 * fade})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 4.2 * fade + 1.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Frosty golden-cyan audit seal burst at target tower/HUD point!
+        const baseSealR = Math.min(58, fx.radius ?? 36);
+        const sealR = baseSealR * (0.45 + 0.55 * (1 - Math.pow(1 - prog, 2.2)));
+        ctx.strokeStyle = `rgba(103, 232, 249, ${0.92 * fade})`;
+        ctx.lineWidth = 2.6 * fade + 0.8;
+        ctx.beginPath();
+        ctx.arc(x2, y2, sealR, 0, Math.PI * 2);
+        ctx.stroke();
+        this.drawFourPointStar(x2, y2, 11 * fade + 2.5, `rgba(254, 240, 138, ${fade})`);
+        this.drawFourPointStar(x1, y1, 9 * fade + 2, `rgba(186, 230, 253, ${fade})`);
+        ctx.restore();
       }
     }
   }
@@ -22652,8 +25382,17 @@ export class GameRenderer {
     const isAlgoBoss = (boss.kind as string) === 'algo';
     const isDealerBoss = isEnemyDealer(boss);
     const isTitanBoss = isEnemyTitan(boss);
+    const isTaxmanBoss = isEnemyTaxman(boss);
+    const isOmegaBoss = isEnemyOmega(boss);
     const isJudgeShielded =
-      (isJudgeBoss || isSharkBoss || isOrbitalBoss || isAlgoBoss || isDealerBoss || isTitanBoss) &&
+      (isJudgeBoss ||
+        isSharkBoss ||
+        isOrbitalBoss ||
+        isAlgoBoss ||
+        isDealerBoss ||
+        isTitanBoss ||
+        isTaxmanBoss ||
+        isOmegaBoss) &&
       (boss.bossShieldTimer ?? 0) > 0;
 
     // Soft ambient glow behind banner (themed per Boss!)
@@ -22670,12 +25409,12 @@ export class GameRenderer {
       isJudgeShielded
         ? isSharkBoss
           ? 'rgba(239, 68, 68, 0.50)'
-          : isOrbitalBoss || isTitanBoss
-            ? 'rgba(56, 189, 248, 0.56)'
+          : isOrbitalBoss || isTitanBoss || isTaxmanBoss
+            ? 'rgba(56, 189, 248, 0.58)'
             : isAlgoBoss
               ? 'rgba(232, 121, 249, 0.58)'
-              : isDealerBoss
-                ? 'rgba(250, 204, 21, 0.56)'
+              : isDealerBoss || isOmegaBoss
+                ? 'rgba(250, 204, 21, 0.62)'
                 : 'rgba(250, 204, 21, 0.45)'
         : phase2
           ? 'rgba(239, 68, 68, 0.34)'
@@ -22695,9 +25434,11 @@ export class GameRenderer {
                         ? 'rgba(217, 70, 239, 0.50)'
                         : isDealerBoss
                           ? 'rgba(245, 158, 11, 0.48)'
-                          : isTitanBoss
+                          : isTitanBoss || isTaxmanBoss
                             ? 'rgba(56, 189, 248, 0.52)'
-                            : 'rgba(220, 38, 38, 0.34)'
+                            : isOmegaBoss
+                              ? 'rgba(250, 204, 21, 0.56)'
+                              : 'rgba(220, 38, 38, 0.34)'
     );
     glow.addColorStop(1, 'rgba(15, 23, 42, 0)');
     ctx.fillStyle = glow;
@@ -22752,6 +25493,16 @@ export class GameRenderer {
       bgGrad.addColorStop(0, phase2 ? '#1e3a8a' : '#16357a');
       bgGrad.addColorStop(0.52, '#0c1f4a');
       bgGrad.addColorStop(1, '#050c24');
+    } else if (isTaxmanBoss) {
+      // Arctic Treasury Marshal frosty midnight-navy & glacier-sapphire plaque!
+      bgGrad.addColorStop(0, phase2 ? '#0c4a6e' : '#0b3556');
+      bgGrad.addColorStop(0.52, '#08263f');
+      bgGrad.addColorStop(1, '#041222');
+    } else if (isOmegaBoss) {
+      // Ultimate Singularity pitch-obsidian, deep-violet & molten-crimson eclipse plaque!
+      bgGrad.addColorStop(0, phase2 ? '#4c0519' : '#1c0933');
+      bgGrad.addColorStop(0.52, '#0d041a');
+      bgGrad.addColorStop(1, '#030108');
     } else {
       bgGrad.addColorStop(0, phase2 ? '#450a0a' : '#7f1d1d');
       bgGrad.addColorStop(0.55, '#3b0712');
@@ -22892,6 +25643,63 @@ export class GameRenderer {
         );
       }
       ctx.restore();
+    } else if (isTaxmanBoss) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(left + 2, top + 2, bannerW - 4, bannerH - 4, 10);
+      ctx.clip();
+      // Arctic Treasury frosty ledger lattice & drifting crystal snow glints
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.14)';
+      ctx.lineWidth = 1;
+      for (let gx = left + 50; gx < left + bannerW - 10; gx += 24) {
+        ctx.beginPath();
+        ctx.moveTo(gx, top);
+        ctx.lineTo(gx - 8, top + bannerH);
+        ctx.stroke();
+      }
+      for (let st = 0; st < 12; st++) {
+        const sx = left + 50 + hash01(st * 29.7 + 3.1) * (bannerW - 62);
+        const sy = top + 5 + ((hash01(st * 19.3 + 4.7) * (bannerH - 10) + t * 9) % (bannerH - 10));
+        const tw = 0.4 + 0.6 * Math.sin(t * 4.8 + st * 1.5);
+        this.drawFourPointStar(
+          sx,
+          sy,
+          2.4 * tw + 0.7,
+          st % 3 === 0 ? `rgba(254, 240, 138, ${0.46 * tw})` : `rgba(186, 230, 253, ${0.52 * tw})`
+        );
+      }
+      ctx.restore();
+    } else if (isOmegaBoss) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(left + 2, top + 2, bannerW - 4, bannerH - 4, 10);
+      ctx.clip();
+      // Ultimate Singularity gravitational lensing arcs & crimson-gold starfield!
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.22)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.ellipse(left + bannerW * 0.54, top + bannerH * 0.92, bannerW * 0.46, 24, -0.04, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(left + bannerW * 0.54, top + bannerH * 0.12, bannerW * 0.44, 20, 0.04, 0, Math.PI);
+      ctx.stroke();
+      for (let st = 0; st < 14; st++) {
+        const sx = left + 48 + hash01(st * 33.9 + 2.3) * (bannerW - 60);
+        const sy = top + 5 + hash01(st * 23.1 + 6.8) * (bannerH - 10);
+        const tw = 0.35 + 0.65 * Math.sin(t * 5.8 + st * 1.7);
+        this.drawFourPointStar(
+          sx,
+          sy,
+          2.6 * tw + 0.8,
+          st % 3 === 0
+            ? `rgba(254, 240, 138, ${0.56 * tw})`
+            : st % 3 === 1
+              ? `rgba(251, 113, 133, ${0.50 * tw})`
+              : `rgba(216, 180, 254, ${0.48 * tw})`
+        );
+      }
+      ctx.restore();
     }
 
     // Gleaming metallic outer border
@@ -22931,6 +25739,17 @@ export class GameRenderer {
       goldGrad.addColorStop(0.28, '#fde047');
       goldGrad.addColorStop(0.62, '#38bdf8');
       goldGrad.addColorStop(1, '#facc15');
+    } else if (isTaxmanBoss) {
+      goldGrad.addColorStop(0, '#f0f9ff');
+      goldGrad.addColorStop(0.32, '#38bdf8');
+      goldGrad.addColorStop(0.68, '#fde047');
+      goldGrad.addColorStop(1, '#0284c7');
+    } else if (isOmegaBoss) {
+      goldGrad.addColorStop(0, '#ffffff');
+      goldGrad.addColorStop(0.25, '#fde047');
+      goldGrad.addColorStop(0.55, '#f43f5e');
+      goldGrad.addColorStop(0.82, '#c084fc');
+      goldGrad.addColorStop(1, '#facc15');
     } else {
       goldGrad.addColorStop(0, '#fef08a');
       goldGrad.addColorStop(0.35, '#eab308');
@@ -22943,7 +25762,7 @@ export class GameRenderer {
     ctx.roundRect(left + 0.8, top + 0.8, bannerW - 1.6, bannerH - 1.6, 11.5);
     ctx.stroke();
 
-    // Left Boss Medallion (Blogger, Sniffer, GDPR, Streamer, Judge, Shark, Orbital, Algo, Dealer, Titan)
+    // Left Boss Medallion (Blogger, Sniffer, GDPR, Streamer, Judge, Shark, Orbital, Algo, Dealer, Titan, Taxman, Omega)
     const medX = left + 25;
     const medY = top + bannerH / 2;
     const medGrad = ctx.createRadialGradient(medX - 4, medY - 4, 2, medX, medY, 17);
@@ -22979,12 +25798,21 @@ export class GameRenderer {
       medGrad.addColorStop(0, '#7dd3fc');
       medGrad.addColorStop(0.52, '#1d4ed8');
       medGrad.addColorStop(1, '#0c1f4a');
+    } else if (isTaxmanBoss) {
+      medGrad.addColorStop(0, '#bae6fd');
+      medGrad.addColorStop(0.48, '#0284c7');
+      medGrad.addColorStop(1, '#082f49');
+    } else if (isOmegaBoss) {
+      medGrad.addColorStop(0, '#000000');
+      medGrad.addColorStop(0.55, '#1e0638');
+      medGrad.addColorStop(0.85, '#be123c');
+      medGrad.addColorStop(1, '#ca8a04');
     } else {
       medGrad.addColorStop(0, '#dc2626');
       medGrad.addColorStop(1, '#7f1d1d');
     }
     ctx.fillStyle = medGrad;
-    ctx.strokeStyle = isSnifferBoss
+    ctx.strokeStyle = isSnifferBoss || isTaxmanBoss
       ? '#67e8f9'
       : isStreamerBoss
         ? '#fbcfe8'
@@ -23160,6 +25988,42 @@ export class GameRenderer {
       }
       ctx.restore();
       drawCanvasIcon(ctx, 'zap', medX, medY, 16, '#fef9c3', 2.4, '#facc15');
+    } else if (isTaxmanBoss) {
+      // Arctic Treasury Marshal crystalline frost-gold seal ring + snowflake emblem!
+      ctx.save();
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 3.5]);
+      ctx.lineDashOffset = -t * 15;
+      ctx.beginPath();
+      ctx.arc(medX, medY, 12.6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+      drawCanvasIcon(ctx, 'snowflake', medX, medY, 15.5, '#f0f9ff', 2.3);
+    } else if (isOmegaBoss) {
+      // Ultimate Singularity pitch-black eclipse orb + blazing tilted molten-gold & crimson event-horizon ring!
+      ctx.save();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.ellipse(medX, medY, 13.5, 4.8, -0.32 + Math.sin(t * 1.5) * 0.08, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#000000';
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.arc(medX, medY, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      const satA = t * 2.6;
+      this.drawFourPointStar(
+        medX + Math.cos(satA) * 12.5,
+        medY + Math.sin(satA) * 4.8,
+        3.1,
+        '#fef08a'
+      );
+      ctx.restore();
     } else {
       for (let i = 0; i < 8; i++) {
         const a = t * 0.65 + (i * Math.PI * 2) / 8;
@@ -23281,6 +26145,16 @@ export class GameRenderer {
         fillGrad.addColorStop(0.42, '#0284c7');
         fillGrad.addColorStop(0.74, '#facc15');
         fillGrad.addColorStop(1, '#fffef7');
+      } else if (isTaxmanBoss) {
+        fillGrad.addColorStop(0, '#075985');
+        fillGrad.addColorStop(0.44, '#0284c7');
+        fillGrad.addColorStop(0.78, '#67e8f9');
+        fillGrad.addColorStop(1, '#fef08a');
+      } else if (isOmegaBoss) {
+        fillGrad.addColorStop(0, '#4c0519');
+        fillGrad.addColorStop(0.38, '#e11d48');
+        fillGrad.addColorStop(0.72, '#f59e0b');
+        fillGrad.addColorStop(1, '#fef9c3');
       } else {
         fillGrad.addColorStop(0, '#991b1b');
         fillGrad.addColorStop(0.55, '#dc2626');

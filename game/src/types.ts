@@ -32,7 +32,9 @@ export type StageId =
   | 'moon'
   | 'meta'
   | 'casino'
-  | 'olympus';
+  | 'olympus'
+  | 'arctic'
+  | 'blackhole';
 export type HeroId = 'theo' | 'pr_queen' | 'intern' | 'ai_bot' | 'vc_whale';
 export type TargetPriority = 'first' | 'strong' | 'weak';
 
@@ -42,7 +44,9 @@ export type RelicId =
   | 'burner_phone'
   | 'kevlar_suit'
   | 'overtime_coffee'
-  | 'glass_cannon';
+  | 'glass_cannon'
+  | 'mirror_shield'
+  | 'golden_parachute';
 
 export interface RelicDef {
   id: RelicId;
@@ -103,7 +107,13 @@ export type PolicyId =
   | 'ring_light_filter'
   | 'nda_blanket'
   | 'shell_company'
-  | 'pro_bono_stunt';
+  | 'pro_bono_stunt'
+  | 'drone_bounty'
+  | 'overclock_surge'
+  | 'combo_banker'
+  | 'stealth_floodlight'
+  | 'vip_bodyguards'
+  | 'zero_day_patch';
 
 export interface StageGadgetState {
   kind:
@@ -115,7 +125,9 @@ export interface StageGadgetState {
     | 'thruster'
     | 'killswitch'
     | 'slot'
-    | 'zeus';
+    | 'zeus'
+    | 'freeze'
+    | 'vortex';
   x: number;
   y: number;
   cost: number;
@@ -162,7 +174,11 @@ export interface ComedyEffect {
     | 'slotJackpot'
     | 'zeusBolt'
     | 'buyoutRain'
-    | 'dealerDice';
+    | 'dealerDice'
+    | 'cryoNova'
+    | 'vortexPull'
+    | 'mirrorZap'
+    | 'taxBeam';
   x: number;
   y: number;
   vx?: number;
@@ -219,7 +235,13 @@ export type AchievementId =
   | 'vegas_highroller'
   | 'olympus_god'
   | 'ten_day_legend'
-  | 'whale_tycoon';
+  | 'whale_tycoon'
+  | 'arctic_vault'
+  | 'singularity_lord'
+  | 'twelve_day_complete'
+  | 'apex_36'
+  | 'policy_mogul'
+  | 'perfect_wave_streak';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -307,7 +329,9 @@ export type EnemyKind =
   | 'stealth'
   | 'tanker'
   | 'dealer'
-  | 'titan';
+  | 'titan'
+  | 'taxman'
+  | 'omega';
 
 export type TargetingMode = 'none' | 'rally' | 'rug' | 'delete';
 
@@ -448,6 +472,9 @@ export interface Enemy {
   camouflaged?: boolean;
   eliteAffix?: EliteAffix;
   vampTimer?: number;
+  brittleTimer?: number;
+  arcticToasted?: boolean;
+  vortexToasted?: boolean;
 }
 
 export interface VipUnit {
@@ -470,6 +497,8 @@ export interface VipUnit {
   beaconBoostedIds?: number[];
   killswitchToasted?: boolean;
   zeusBlessed?: boolean;
+  arcticToasted?: boolean;
+  vortexToasted?: boolean;
   fleeing: boolean;
   fleeTimer: number;
   facing?: 1 | -1;

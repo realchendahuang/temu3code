@@ -7,7 +7,7 @@ export interface SharePosterData {
   ironBadgeText?: string; // optional metallic crimson-steel Iron Crest pill beside stage/difficulty
   modeBadgeText?: string; // optional Boss Rush Crown or Daily Challenge date badge beside ironBadgeText
   waveText: string;
-  seriesStarsText?: string; // optional e.g. '★ 28/30' or '30 / 30' (Golden Apex Prestige tint when earned > 24)
+  seriesStarsText?: string; // optional e.g. '★ 30/36' or '36 / 36' (Golden Apex Prestige tint when earned > 24, radiant Apex 36★ Crown shimmer at >= 36)
   stars: number; // 0..3
   badgeText: string; // e.g. ending badge or defeat rank
   titleText: string; // big headline
@@ -1047,15 +1047,16 @@ function drawTopPillRow(
     ironW = Math.ceil(13 + 15 + 6 + ironFit.width + 14);
   }
 
-  // 2c. Optional Series Stars Progress Pill (e.g. "★ 25/30" or "30 / 30", golden Apex Prestige tint when > 24!)
+  // 2c. Optional Series Stars Progress Pill (e.g. "★ 28/36" or "36 / 36", golden Apex Prestige tint when > 24, extra-radiant Apex 36★ Crown shimmer at >= 36!)
   const seriesStarMatch = cleanSeriesStars.match(/(\d+)\s*\/\s*(\d+)/);
   const earnedSeriesStars = seriesStarMatch ? parseInt(seriesStarMatch[1], 10) : 0;
   const isApexPrestigeStars = Number.isFinite(earnedSeriesStars) && earnedSeriesStars > 24;
+  const isApex36Crown = Number.isFinite(earnedSeriesStars) && earnedSeriesStars >= 36;
   let seriesW = 0;
   let seriesFit: { text: string; fontSize: number; width: number } | null = null;
   if (cleanSeriesStars) {
     ctx.direction = 'ltr';
-    const seriesCap = activeOptionalCount >= 3 ? 118 : 144;
+    const seriesCap = activeOptionalCount >= 3 ? 124 : 152;
     seriesFit = fitSingleLine(
       ctx,
       isolateLtr(cleanSeriesStars),
@@ -1065,7 +1066,9 @@ function drawTopPillRow(
       13.5,
       10
     );
-    seriesW = Math.ceil(13 + 15 + 6 + seriesFit.width + (isApexPrestigeStars ? 18 : 14));
+    seriesW = Math.ceil(
+      13 + (isApex36Crown ? 31 : 15) + 6 + seriesFit.width + (isApex36Crown ? 22 : isApexPrestigeStars ? 18 : 14)
+    );
   }
 
   // 3. Stage & Difficulty Pill occupies remaining space (gracefully fit with zero collision!)
@@ -1257,14 +1260,23 @@ function drawTopPillRow(
   // Draw Optional Series Stars Progress Pill right next to Stage + Difficulty (or Iron Crest)
   if (seriesFit && seriesW > 0) {
     ctx.save();
-    if (isApexPrestigeStars) {
+    if (isApex36Crown) {
+      ctx.shadowColor = 'rgba(254, 240, 138, 0.72)';
+      ctx.shadowBlur = 18;
+    } else if (isApexPrestigeStars) {
       ctx.shadowColor = 'rgba(250, 204, 21, 0.46)';
       ctx.shadowBlur = 12;
     }
     roundRectPath(ctx, seriesX, rowY, seriesW, pillH, pillH / 2);
     const starPillGrad = ctx.createLinearGradient(seriesX, rowY, seriesX, rowY + pillH);
-    if (isApexPrestigeStars) {
-      // Radiant Golden Apex Prestige tint for > 24 earned stars (up to 30 / 30!)
+    if (isApex36Crown) {
+      // Extra-radiant Apex 36★ Grand Complete Crown gilded royal gradient!
+      starPillGrad.addColorStop(0, 'rgba(250, 204, 21, 0.94)');
+      starPillGrad.addColorStop(0.32, 'rgba(202, 138, 4, 0.92)');
+      starPillGrad.addColorStop(0.68, 'rgba(133, 77, 14, 0.95)');
+      starPillGrad.addColorStop(1, 'rgba(54, 28, 6, 0.98)');
+    } else if (isApexPrestigeStars) {
+      // Radiant Golden Apex Prestige tint for > 24 earned stars (up to 36 / 36!)
       starPillGrad.addColorStop(0, 'rgba(202, 138, 4, 0.80)');
       starPillGrad.addColorStop(0.42, 'rgba(133, 77, 14, 0.88)');
       starPillGrad.addColorStop(1, 'rgba(42, 22, 6, 0.96)');
@@ -1276,7 +1288,44 @@ function drawTopPillRow(
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    if (isApexPrestigeStars) {
+    if (isApex36Crown) {
+      // Diagonal radiant gold-ivory shimmer band clipped cleanly inside the 36★ Crown pill!
+      ctx.save();
+      roundRectPath(ctx, seriesX, rowY, seriesW, pillH, pillH / 2);
+      ctx.clip();
+      const shimmerGrad = ctx.createLinearGradient(
+        seriesX + seriesW * 0.12,
+        rowY,
+        seriesX + seriesW * 0.88,
+        rowY + pillH
+      );
+      shimmerGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      shimmerGrad.addColorStop(0.38, 'rgba(255, 253, 232, 0.24)');
+      shimmerGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.44)');
+      shimmerGrad.addColorStop(0.62, 'rgba(254, 240, 138, 0.22)');
+      shimmerGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = shimmerGrad;
+      ctx.fillRect(seriesX, rowY, seriesW, pillH);
+      ctx.restore();
+
+      const crownBorder = ctx.createLinearGradient(seriesX, rowY, seriesX + seriesW, rowY + pillH);
+      crownBorder.addColorStop(0, '#ffffff');
+      crownBorder.addColorStop(0.26, '#fef08a');
+      crownBorder.addColorStop(0.52, '#facc15');
+      crownBorder.addColorStop(0.76, '#ffffff');
+      crownBorder.addColorStop(1, '#f59e0b');
+      ctx.lineWidth = 1.9;
+      ctx.strokeStyle = crownBorder;
+      ctx.stroke();
+
+      // Luminous top specular shimmer hairline
+      ctx.beginPath();
+      ctx.moveTo(seriesX + pillH * 0.42, rowY + 1.5);
+      ctx.lineTo(seriesX + seriesW - pillH * 0.42, rowY + 1.5);
+      ctx.lineWidth = 1.15;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.stroke();
+    } else if (isApexPrestigeStars) {
       const apexBorder = ctx.createLinearGradient(seriesX, rowY, seriesX + seriesW, rowY + pillH);
       apexBorder.addColorStop(0, '#fef9c3');
       apexBorder.addColorStop(0.35, '#facc15');
@@ -1299,20 +1348,34 @@ function drawTopPillRow(
       ctx.stroke();
     }
 
-    const starCx = isRtl ? seriesX + seriesW - 20 : seriesX + 20;
-    drawVectorStar(ctx, starCx, rowY + pillH / 2, isApexPrestigeStars ? 8.1 : 7.6, true);
-    if (isApexPrestigeStars) {
-      // Gleaming Apex 4-point prestige sparkle perched beside the star
-      const spX = isRtl ? seriesX + 11 : seriesX + seriesW - 11;
-      drawFourPointSparkle(ctx, spX, rowY + pillH / 2 - 5, 3.8, '#fef9c3', 0.92);
+    if (isApex36Crown) {
+      // Gleaming Apex 36★ Crown + radiant star + dual four-point diamond shimmers!
+      const crownCx = isRtl ? seriesX + seriesW - 19 : seriesX + 19;
+      const starCx = isRtl ? seriesX + seriesW - 36 : seriesX + 36;
+      drawMiniCrownIcon(ctx, crownCx, rowY + pillH / 2, 15.5);
+      drawVectorStar(ctx, starCx, rowY + pillH / 2, 8.2, true);
+      const sp1X = isRtl ? seriesX + 12 : seriesX + seriesW - 12;
+      const sp2X = isRtl ? seriesX + seriesW - 8 : seriesX + 8;
+      drawFourPointSparkle(ctx, sp1X, rowY + pillH / 2 - 6, 4.8, '#ffffff', 0.96);
+      drawFourPointSparkle(ctx, sp1X + (isRtl ? 5 : -5), rowY + pillH / 2 + 6, 3.0, '#fef08a', 0.88);
+      drawFourPointSparkle(ctx, sp2X, rowY + 6.5, 3.4, '#fef9c3', 0.9);
+    } else {
+      const starCx = isRtl ? seriesX + seriesW - 20 : seriesX + 20;
+      drawVectorStar(ctx, starCx, rowY + pillH / 2, isApexPrestigeStars ? 8.1 : 7.6, true);
+      if (isApexPrestigeStars) {
+        // Gleaming Apex 4-point prestige sparkle perched beside the star
+        const spX = isRtl ? seriesX + 11 : seriesX + seriesW - 11;
+        drawFourPointSparkle(ctx, spX, rowY + pillH / 2 - 5, 3.8, '#fef9c3', 0.92);
+      }
     }
 
     ctx.direction = 'ltr';
     ctx.font = `800 ${seriesFit.fontSize}px ${FONT_DISPLAY}`;
-    ctx.fillStyle = isApexPrestigeStars ? '#fef9c3' : '#fef08a';
+    ctx.fillStyle = isApex36Crown ? '#ffffff' : isApexPrestigeStars ? '#fef9c3' : '#fef08a';
     ctx.textAlign = isRtl ? 'right' : 'left';
     ctx.textBaseline = 'middle';
-    const starTextX = isRtl ? seriesX + seriesW - 33 : seriesX + 33;
+    const textInset = isApex36Crown ? 49 : 33;
+    const starTextX = isRtl ? seriesX + seriesW - textInset : seriesX + textInset;
     ctx.fillText(seriesFit.text, starTextX, rowY + pillH / 2 + 0.5);
     ctx.restore();
   }

@@ -9,6 +9,8 @@ export type AssetKey =
   | 'map-meta'
   | 'map-casino'
   | 'map-olympus'
+  | 'map-arctic'
+  | 'map-blackhole'
   | 'castle-t3'
   | 'tower-barracks'
   | 'tower-archer'
@@ -42,6 +44,8 @@ export type AssetKey =
   | 'enemy-tanker'
   | 'enemy-dealer'
   | 'enemy-titan'
+  | 'enemy-taxman'
+  | 'enemy-omega'
   | 'hero-rage-walk'
   | 'hero-vip-walk'
   | 'hero-queen-walk'
@@ -68,7 +72,9 @@ export type AssetKey =
   | 'enemy-stealth-walk'
   | 'enemy-tanker-walk'
   | 'enemy-dealer-walk'
-  | 'enemy-titan-walk';
+  | 'enemy-titan-walk'
+  | 'enemy-taxman-walk'
+  | 'enemy-omega-walk';
 
 const ALL_KEYS: AssetKey[] = [
   'map-meadow',
@@ -81,6 +87,8 @@ const ALL_KEYS: AssetKey[] = [
   'map-meta',
   'map-casino',
   'map-olympus',
+  'map-arctic',
+  'map-blackhole',
   'castle-t3',
   'tower-barracks',
   'tower-archer',
@@ -114,6 +122,8 @@ const ALL_KEYS: AssetKey[] = [
   'enemy-tanker',
   'enemy-dealer',
   'enemy-titan',
+  'enemy-taxman',
+  'enemy-omega',
   'hero-rage-walk',
   'hero-vip-walk',
   'hero-queen-walk',
@@ -141,6 +151,8 @@ const ALL_KEYS: AssetKey[] = [
   'enemy-tanker-walk',
   'enemy-dealer-walk',
   'enemy-titan-walk',
+  'enemy-taxman-walk',
+  'enemy-omega-walk',
 ];
 
 class AssetStore {
