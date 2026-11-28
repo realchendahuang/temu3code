@@ -5,6 +5,7 @@ export interface SharePosterData {
   stageName: string;
   difficultyLabel: string;
   ironBadgeText?: string; // optional metallic crimson-steel Iron Crest pill beside stage/difficulty
+  modeBadgeText?: string; // optional Boss Rush Crown or Daily Challenge date badge beside ironBadgeText
   waveText: string;
   seriesStarsText?: string; // optional e.g. '★ 12/15' or '12 / 15'
   stars: number; // 0..3
@@ -861,6 +862,81 @@ function drawMiniIronCrestIcon(
   ctx.restore();
 }
 
+function drawMiniCrownIcon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number
+): void {
+  const s = size * 0.48;
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  const grad = ctx.createLinearGradient(0, -s, 0, s);
+  grad.addColorStop(0, '#fef9c3');
+  grad.addColorStop(0.5, '#facc15');
+  grad.addColorStop(1, '#d97706');
+  ctx.fillStyle = grad;
+  ctx.strokeStyle = '#78350f';
+  ctx.lineWidth = 1.1;
+  ctx.lineJoin = 'round';
+
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.92, s * 0.52);
+  ctx.lineTo(-s * 0.82, -s * 0.45);
+  ctx.lineTo(-s * 0.34, s * 0.04);
+  ctx.lineTo(0, -s * 0.72);
+  ctx.lineTo(s * 0.34, s * 0.04);
+  ctx.lineTo(s * 0.82, -s * 0.45);
+  ctx.lineTo(s * 0.92, s * 0.52);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(-s * 0.86, s * 0.62, s * 1.72, Math.max(1.6, s * 0.22));
+  ctx.restore();
+}
+
+function drawMiniCalendarIcon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number
+): void {
+  const r = size * 0.46;
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Calendar frame
+  roundRectPath(ctx, -r, -r * 0.8, r * 2, r * 1.75, 2.2);
+  ctx.fillStyle = '#082f49';
+  ctx.fill();
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = '#67e8f9';
+  ctx.stroke();
+
+  // Header strip
+  roundRectPath(ctx, -r + 0.5, -r * 0.78, r * 2 - 1, r * 0.56, 1.5);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fill();
+
+  // Top binding pins
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.42, -r * 1.02);
+  ctx.lineTo(-r * 0.42, -r * 0.56);
+  ctx.moveTo(r * 0.42, -r * 1.02);
+  ctx.lineTo(r * 0.42, -r * 0.56);
+  ctx.stroke();
+
+  // Crisp golden spark dot marking today's challenge
+  drawFourPointSparkle(ctx, 0, r * 0.34, r * 0.42, '#fde047', 1);
+  ctx.restore();
+}
+
 function drawTopPillRow(
   ctx: CanvasRenderingContext2D,
   data: SharePosterData,
@@ -872,7 +948,14 @@ function drawTopPillRow(
   const safeLeft = 54;
   const safeRight = POSTER_W - 54;
   const totalW = safeRight - safeLeft;
-  const gap = 12;
+
+  const cleanModeBadge = (data.modeBadgeText ?? '').trim();
+  const cleanIronBadge = (data.ironBadgeText ?? '').trim();
+  const rawSeriesStars = (data.seriesStarsText ?? '').trim();
+  const cleanSeriesStars = rawSeriesStars.replace(/^[★☆⭐]\s*/, '').trim();
+  const activeOptionalCount =
+    (cleanModeBadge ? 1 : 0) + (cleanIronBadge ? 1 : 0) + (cleanSeriesStars ? 1 : 0);
+  const gap = activeOptionalCount >= 3 ? 9 : 12;
 
   // 1. Measure Brand Pill ("Temu3 Kingdom")
   ctx.save();
@@ -884,54 +967,71 @@ function drawTopPillRow(
 
   // 2. Measure Wave Pill
   ctx.direction = data.dir;
-  const waveFit = fitSingleLine(ctx, data.waveText, 240, 800, FONT_DISPLAY, 13.5, 10.5);
+  const waveMaxW = activeOptionalCount >= 3 ? 190 : 240;
+  const waveFit = fitSingleLine(ctx, data.waveText, waveMaxW, 800, FONT_DISPLAY, 13.5, 10.5);
   const waveW = Math.ceil(14 + 16 + 7 + waveFit.width + 15);
 
-  // 2a. Optional Iron Mode Crest Pill beside Stage + Difficulty (100% backward compatible when omitted)
-  const cleanIronBadge = (data.ironBadgeText ?? '').trim();
+  // 2a. Optional Mode Badge Pill (Boss Rush Crown or Daily Challenge Date, 100% backward compatible when omitted)
+  const isDailyModeBadge =
+    cleanModeBadge.length > 0 &&
+    (/\d{4}[-/.]\d{2}[-/.]\d{2}/.test(cleanModeBadge) ||
+      /daily|今日|每日|днев|quotid|diari|tägl|günl|harian|hàng ngày/i.test(cleanModeBadge));
+  let modeW = 0;
+  let modeFit: { text: string; fontSize: number; width: number } | null = null;
+  if (cleanModeBadge) {
+    ctx.direction = data.dir;
+    const modeCap = activeOptionalCount >= 3 ? 164 : 186;
+    modeFit = fitSingleLine(ctx, cleanModeBadge, modeCap, 800, FONT_DISPLAY, 13, 9.8);
+    modeW = Math.ceil(13 + 15 + 6 + modeFit.width + 14);
+  }
+
+  // 2b. Optional Iron Mode Crest Pill beside Stage + Difficulty (100% backward compatible when omitted)
   let ironW = 0;
   let ironFit: { text: string; fontSize: number; width: number } | null = null;
   if (cleanIronBadge) {
     ctx.direction = data.dir;
-    ironFit = fitSingleLine(ctx, cleanIronBadge, 152, 800, FONT_DISPLAY, 13, 10);
+    const ironCap = activeOptionalCount >= 3 ? 128 : 152;
+    ironFit = fitSingleLine(ctx, cleanIronBadge, ironCap, 800, FONT_DISPLAY, 13, 9.8);
     ironW = Math.ceil(13 + 15 + 6 + ironFit.width + 14);
   }
 
-  // 2b. Optional Series Stars Pill (e.g. "★ 12/18" or "12 / 18")
-  const rawSeriesStars = (data.seriesStarsText ?? '').trim();
-  const cleanSeriesStars = rawSeriesStars.replace(/^[★☆⭐]\s*/, '').trim();
+  // 2c. Optional Series Stars Pill (e.g. "★ 12/21" or "12 / 21")
   let seriesW = 0;
   let seriesFit: { text: string; fontSize: number; width: number } | null = null;
   if (cleanSeriesStars) {
     ctx.direction = 'ltr';
+    const seriesCap = activeOptionalCount >= 3 ? 112 : 138;
     seriesFit = fitSingleLine(
       ctx,
       isolateLtr(cleanSeriesStars),
-      138,
+      seriesCap,
       800,
       FONT_DISPLAY,
       13.5,
-      10.5
+      10
     );
     seriesW = Math.ceil(13 + 15 + 6 + seriesFit.width + 14);
   }
 
-  // 3. Stage & Difficulty Pill occupies remaining space (gracefully fit)
+  // 3. Stage & Difficulty Pill occupies remaining space (gracefully fit with zero collision!)
   const stageDiffRaw = [data.stageName.trim(), data.difficultyLabel.trim()]
     .filter(Boolean)
     .join(' · ');
+  const modeBudget = modeW > 0 ? modeW + gap : 0;
   const ironBudget = ironW > 0 ? ironW + gap : 0;
   const seriesBudget = seriesW > 0 ? seriesW + gap : 0;
-  const maxStageW = Math.max(120, totalW - brandW - waveW - ironBudget - seriesBudget - gap * 2);
+  const remainingForStage =
+    totalW - brandW - waveW - modeBudget - ironBudget - seriesBudget - gap * 2;
+  const maxStageW = Math.max(96, remainingForStage);
   ctx.direction = data.dir;
   const stageFit = fitSingleLine(
     ctx,
     stageDiffRaw,
-    maxStageW - 30,
+    Math.max(66, maxStageW - 30),
     700,
     FONT_BODY,
     13.5,
-    10.5
+    10
   );
   const stageW = Math.min(maxStageW, Math.ceil(stageFit.width + 30));
 
@@ -945,9 +1045,12 @@ function drawTopPillRow(
     : isRtl
       ? brandX - gap
       : brandX + brandW + gap;
-  const ironX = isRtl ? afterStageEdge - ironW : afterStageEdge;
+  const modeX = isRtl ? afterStageEdge - modeW : afterStageEdge;
+  const afterModeEdge =
+    modeW > 0 ? (isRtl ? modeX - gap : modeX + modeW + gap) : afterStageEdge;
+  const ironX = isRtl ? afterModeEdge - ironW : afterModeEdge;
   const afterIronEdge =
-    ironW > 0 ? (isRtl ? ironX - gap : ironX + ironW + gap) : afterStageEdge;
+    ironW > 0 ? (isRtl ? ironX - gap : ironX + ironW + gap) : afterModeEdge;
   const seriesX = isRtl ? afterIronEdge - seriesW : afterIronEdge;
   const waveX = isRtl ? safeLeft : safeRight - waveW;
 
@@ -988,7 +1091,70 @@ function drawTopPillRow(
     ctx.fillText(stageFit.text, stageX + stageW / 2, rowY + pillH / 2 + 0.5);
   }
 
-  // Draw Optional Metallic Crimson-Steel Iron Crest Pill right beside Stage + Difficulty
+  // Draw Optional Mode Badge Pill (Boss Rush Crown or Daily Challenge Date) cleanly beside Stage + Difficulty & Iron Crest
+  if (modeFit && modeW > 0) {
+    ctx.save();
+    ctx.shadowColor = isDailyModeBadge ? 'rgba(56, 189, 248, 0.34)' : 'rgba(250, 204, 21, 0.34)';
+    ctx.shadowBlur = 10;
+    roundRectPath(ctx, modeX, rowY, modeW, pillH, pillH / 2);
+    const modeFill = ctx.createLinearGradient(modeX, rowY, modeX, rowY + pillH);
+    if (isDailyModeBadge) {
+      modeFill.addColorStop(0, 'rgba(14, 116, 144, 0.90)');
+      modeFill.addColorStop(0.45, 'rgba(12, 74, 110, 0.92)');
+      modeFill.addColorStop(1, 'rgba(10, 22, 42, 0.96)');
+    } else {
+      modeFill.addColorStop(0, 'rgba(107, 33, 168, 0.90)');
+      modeFill.addColorStop(0.45, 'rgba(88, 28, 135, 0.92)');
+      modeFill.addColorStop(1, 'rgba(26, 12, 44, 0.96)');
+    }
+    ctx.fillStyle = modeFill;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    const modeBorder = ctx.createLinearGradient(modeX, rowY, modeX + modeW, rowY + pillH);
+    if (isDailyModeBadge) {
+      modeBorder.addColorStop(0, '#a5f3fc');
+      modeBorder.addColorStop(0.45, '#38bdf8');
+      modeBorder.addColorStop(0.8, '#fef08a');
+      modeBorder.addColorStop(1, '#0284c7');
+    } else {
+      modeBorder.addColorStop(0, '#fef9c3');
+      modeBorder.addColorStop(0.45, '#facc15');
+      modeBorder.addColorStop(0.78, '#e9d5ff');
+      modeBorder.addColorStop(1, '#d97706');
+    }
+    ctx.lineWidth = 1.35;
+    ctx.strokeStyle = modeBorder;
+    ctx.stroke();
+
+    // Subtle specular top hairline
+    ctx.beginPath();
+    ctx.moveTo(modeX + pillH * 0.45, rowY + 1.5);
+    ctx.lineTo(modeX + modeW - pillH * 0.45, rowY + 1.5);
+    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = isDailyModeBadge
+      ? 'rgba(224, 242, 254, 0.38)'
+      : 'rgba(254, 249, 195, 0.40)';
+    ctx.stroke();
+
+    const modeIconCx = isRtl ? modeX + modeW - 20 : modeX + 20;
+    if (isDailyModeBadge) {
+      drawMiniCalendarIcon(ctx, modeIconCx, rowY + pillH / 2, 15);
+    } else {
+      drawMiniCrownIcon(ctx, modeIconCx, rowY + pillH / 2, 15);
+    }
+
+    ctx.direction = data.dir;
+    ctx.font = `800 ${modeFit.fontSize}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = isDailyModeBadge ? '#e0f2fe' : '#fef9c3';
+    ctx.textAlign = isRtl ? 'right' : 'left';
+    ctx.textBaseline = 'middle';
+    const modeTextX = isRtl ? modeX + modeW - 33 : modeX + 33;
+    ctx.fillText(modeFit.text, modeTextX, rowY + pillH / 2 + 0.5);
+    ctx.restore();
+  }
+
+  // Draw Optional Metallic Crimson-Steel Iron Crest Pill right beside Stage + Difficulty (or Mode Badge)
   if (ironFit && ironW > 0) {
     ctx.save();
     ctx.shadowColor = 'rgba(220, 38, 38, 0.34)';

@@ -22,8 +22,8 @@ export type Lang =
   | 'id'
   | 'hi';
 
-export type StageId = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht';
-export type HeroId = 'theo' | 'pr_queen' | 'intern';
+export type StageId = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht' | 'moon';
+export type HeroId = 'theo' | 'pr_queen' | 'intern' | 'ai_bot';
 export type TargetPriority = 'first' | 'strong' | 'weak';
 
 export type Difficulty = 'normal' | 'crunch' | 'gdpr';
@@ -56,7 +56,7 @@ export type PolicyId =
   | 'pro_bono_stunt';
 
 export interface StageGadgetState {
-  kind: 'roadblock' | 'reboot' | 'spotlight' | 'filibuster' | 'champagne';
+  kind: 'roadblock' | 'reboot' | 'spotlight' | 'filibuster' | 'champagne' | 'thruster';
   x: number;
   y: number;
   cost: number;
@@ -86,7 +86,11 @@ export interface ComedyEffect {
     | 'coffeeSplash'
     | 'internTaunt'
     | 'shortLaser'
-    | 'synergySpark';
+    | 'synergySpark'
+    | 'thrusterBlast'
+    | 'aiSwarm'
+    | 'orbitalFreeze'
+    | 'droneFlash';
   x: number;
   y: number;
   vx?: number;
@@ -127,7 +131,11 @@ export type AchievementId =
   | 'yacht_ipo'
   | 'six_day_mogul'
   | 'hero_trio'
-  | 'iron_mogul';
+  | 'iron_mogul'
+  | 'moon_liftoff'
+  | 'seven_day_emperor'
+  | 'boss_rush_king'
+  | 'daily_streak';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -144,7 +152,8 @@ export type StarUpgradeId =
   | 'algo_boost'
   | 'vip_carpet'
   | 'thick_rug'
-  | 'media_school';
+  | 'media_school'
+  | 'anti_air';
 
 export interface StarUpgradeDef {
   id: StarUpgradeId;
@@ -154,6 +163,22 @@ export interface StarUpgradeDef {
 }
 
 export type StarUpgradeState = Record<StarUpgradeId, 0 | 1 | 2>;
+
+export type DailyMutatorId = 'double_vip' | 'drone_swarm' | 'turbo_economy';
+
+export interface DailyChallengeConfig {
+  dateKey: string;
+  stageId: StageId;
+  heroId: HeroId;
+  difficulty: Difficulty;
+  mutator: DailyMutatorId;
+}
+
+export interface DailySaveState {
+  lastClearedDate: string | null;
+  streak: number;
+  totalCleared: number;
+}
 
 export interface FlyingCoin {
   x: number;
@@ -190,7 +215,9 @@ export type EnemyKind =
   | 'gdpr'
   | 'streamer'
   | 'judge'
-  | 'shark';
+  | 'shark'
+  | 'drone'
+  | 'orbital';
 
 export type TargetingMode = 'none' | 'rally' | 'rug' | 'delete';
 
@@ -241,6 +268,7 @@ export interface Tower {
   totalDamage?: number;
   goldEarned?: number;
   jamTimer?: number;
+  frozenTimer?: number;
 }
 
 export interface Guard {
@@ -265,7 +293,8 @@ export interface Guard {
   lungeTimer?: number;
   stunTimer?: number;
   tempLife?: number;
-  variant: 'normal' | 'vouched' | 'bot' | 'fan';
+  variant: 'normal' | 'vouched' | 'bot' | 'fan' | 'holo';
+  zapTimer?: number;
   salutingVip: boolean;
 }
 
@@ -310,6 +339,11 @@ export interface Enemy {
   soakedTimer?: number;
   confusedTimer?: number;
   champagneToasted?: boolean;
+  isFlying?: boolean;
+  burnTimer?: number;
+  burnDps?: number;
+  droneFlashed?: boolean;
+  thrusterToasted?: boolean;
 }
 
 export interface VipUnit {
@@ -327,6 +361,7 @@ export interface VipUnit {
   faceFlipped?: boolean;
   spotlightTipped?: boolean;
   champagneToasted?: boolean;
+  thrusterToasted?: boolean;
   fleeing: boolean;
   fleeTimer: number;
   facing?: 1 | -1;
@@ -391,6 +426,7 @@ export interface Projectile {
   crit?: boolean;
   hitsVip?: boolean;
   sourceTowerId?: number;
+  invoiceChance?: number;
 }
 
 export interface LightningArc {

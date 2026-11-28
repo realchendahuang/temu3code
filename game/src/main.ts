@@ -2,10 +2,12 @@ import { assets } from './assets';
 import { sfx } from './audio';
 import {
   ACHIEVEMENTS,
+  BOSS_RUSH_START_GOLD,
   closestPointOnStageRoads,
   DIFFICULTY_CONFIG,
   ENEMY_ARCHETYPES,
   getStageConfig,
+  getTodayDailyChallenge,
   getTowerStat,
   HERO_CONFIGS,
   HERO_ORDER,
@@ -25,8 +27,11 @@ import {
   getAvailableStars,
   getSpentStars,
   getTotalEarnedStars,
+  isTodayDailyCleared,
   loadCareerStats,
+  loadDailyState,
   loadStageBestRecord,
+  loadStageBossRushCleared,
   loadStageIronCleared,
   loadStarUpgrades,
   resetAllLocalProgress,
@@ -50,6 +55,7 @@ import type {
   AchievementDef,
   AchievementId,
   ActiveHeadline,
+  DailyChallengeConfig,
   Difficulty,
   EndingId,
   Enemy,
@@ -96,6 +102,11 @@ interface ExtendedSfx {
   internBlame?: () => void;
   shortCrash?: () => void;
   synergyCombo?: () => void;
+  thrusterBlast?: () => void;
+  aiCloneSwarm?: () => void;
+  orbitalFreeze?: () => void;
+  droneBuzz?: () => void;
+  bossRushHorn?: () => void;
 }
 const audioExt = sfx as unknown as ExtendedSfx;
 
@@ -199,9 +210,12 @@ const chapterCard = document.getElementById('chapter-card') as HTMLDivElement;
 const chapterTimePill = document.getElementById('chapter-time-pill') as HTMLDivElement;
 const chapterCastRow = document.getElementById('chapter-cast-row') as HTMLDivElement;
 const chapterTitle = document.getElementById('chapter-title') as HTMLHeadingElement;
+const chapterDailyMeta = document.getElementById('chapter-daily-meta') as HTMLDivElement;
 const chapterBrief = document.getElementById('chapter-brief') as HTMLParagraphElement;
+const chapterDailyMutator = document.getElementById('chapter-daily-mutator') as HTMLDivElement;
 const btnChapterGo = document.getElementById('btn-chapter-go') as HTMLButtonElement;
 const btnChapterStory = document.getElementById('btn-chapter-story') as HTMLButtonElement;
+const btnChapterBack = document.getElementById('btn-chapter-back') as HTMLButtonElement;
 const btnPauseStory = document.getElementById('btn-pause-story') as HTMLButtonElement;
 const btnReplayStory = document.getElementById('btn-replay-story') as HTMLButtonElement;
 const resultEpilogue = document.getElementById('result-epilogue') as HTMLDivElement;
@@ -214,6 +228,9 @@ const difficultyPicker = document.getElementById('difficulty-picker') as HTMLDiv
 const diffTip = document.getElementById('diff-tip') as HTMLDivElement;
 const diffPillBtns = Array.from(difficultyPicker.querySelectorAll<HTMLButtonElement>('.diff-pill'));
 const btnIronMode = document.getElementById('btn-iron-mode') as HTMLButtonElement;
+const btnBossRush = document.getElementById('btn-boss-rush') as HTMLButtonElement;
+const btnDailyChallenge = document.getElementById('btn-daily-challenge') as HTMLButtonElement;
+const dailyStatusBadge = document.getElementById('daily-status-badge') as HTMLSpanElement;
 const btnTitleHelp = document.getElementById('btn-title-help') as HTMLButtonElement;
 const btnPauseResume = document.getElementById('btn-pause-resume') as HTMLButtonElement;
 const btnPauseRestart = document.getElementById('btn-pause-restart') as HTMLButtonElement;
@@ -287,6 +304,7 @@ const DIFFICULTY_STORAGE_KEY = 'temu3_kingdom_difficulty';
 const STAGE_STORAGE_KEY = 'temu3_kingdom_stage_v1';
 const HERO_STORAGE_KEY = 'temu3_kingdom_hero_v1';
 const IRON_MODE_STORAGE_KEY = 'temu3_kingdom_iron_mode_v1';
+const BOSS_RUSH_STORAGE_KEY = 'temu3_kingdom_boss_rush_v1';
 const STAGE_ICONS: Record<StageId, IconName> = {
   meadow: 'sun',
   bridge: 'flame',
@@ -294,6 +312,7 @@ const STAGE_ICONS: Record<StageId, IconName> = {
   studio: 'radio',
   court: 'scale',
   yacht: 'anchor',
+  moon: 'rocket',
 };
 const STAGE_ICON_COLORS: Record<StageId, string> = {
   meadow: 'ico-emerald',
@@ -302,12 +321,13 @@ const STAGE_ICON_COLORS: Record<StageId, string> = {
   studio: 'ico-purple',
   court: 'ico-gold',
   yacht: 'ico-gold',
+  moon: 'ico-cyan',
 };
 interface HeroUiMeta {
   id: HeroId;
   avatar: string;
   vipAvatar: string;
-  skillKey: 'apology' | 'pr_queen' | 'intern';
+  skillKey: 'apology' | 'pr_queen' | 'intern' | 'ai_bot';
   skillIcon: IconName;
   skillIconCls: string;
   skillAccent: 'cyan' | 'purple' | 'gold' | 'crimson';
@@ -348,6 +368,17 @@ const HERO_UI_META: Record<HeroId, HeroUiMeta> = {
     tipStoryKeys: ['hero.internTipStory', 'hud.heroTipStory'],
     codexDescKey: 'codex.intern.desc',
   },
+  ai_bot: {
+    id: 'ai_bot',
+    avatar: './assets/hero-bot.webp',
+    vipAvatar: './assets/hero-bot.webp',
+    skillKey: 'ai_bot',
+    skillIcon: 'bot',
+    skillIconCls: 'ico-cyan',
+    skillAccent: 'cyan',
+    tipStoryKeys: ['hero.botTipStory', 'hud.heroTipStory'],
+    codexDescKey: 'codex.bot.desc',
+  },
 };
 const UPGRADE_ACCENTS: Record<StarUpgradeId, string> = {
   seed_cash: 'ico-gold',
@@ -356,6 +387,7 @@ const UPGRADE_ACCENTS: Record<StarUpgradeId, string> = {
   vip_carpet: 'ico-amber',
   thick_rug: 'ico-purple',
   media_school: 'ico-crimson',
+  anti_air: 'ico-cyan',
 };
 const BRANCH_ICONS: Record<TowerBaseType, { a: { ico: IconName; cls: string }; b: { ico: IconName; cls: string } }> = {
   barracks: {
@@ -642,6 +674,13 @@ const WAVE_STORY_CUTINS: Record<StageId, Partial<Record<number, WaveCutInDef>>> 
     8: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
     10: { avatar: './assets/enemy-shark.webp', speakerKey: 'story.speaker.shark', tone: 'warn' },
   },
+  moon: {
+    1: { avatar: './assets/hero-bot.webp', speakerKey: 'story.speaker.theo', tone: 'info' },
+    3: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
+    5: { avatar: './assets/vip-exec.webp', speakerKey: 'story.speaker.vip', tone: 'gold' },
+    8: { avatar: './assets/hero-bot.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
+    10: { avatar: './assets/enemy-orbital.webp', speakerKey: 'story.speaker.orbital', tone: 'purple' },
+  },
 };
 
 const CHAPTER_CAST_AVATARS: Record<StageId, string[]> = {
@@ -651,11 +690,14 @@ const CHAPTER_CAST_AVATARS: Record<StageId, string[]> = {
   studio: ['./assets/hero-vip.webp', './assets/enemy-streamer.webp', './assets/enemy-troll.webp'],
   court: ['./assets/hero-rage.webp', './assets/enemy-judge.webp', './assets/enemy-lawyer.webp'],
   yacht: ['./assets/hero-queen.webp', './assets/enemy-shark.webp', './assets/vip-exec.webp'],
+  moon: ['./assets/hero-bot.webp', './assets/enemy-orbital.webp', './assets/enemy-drone.webp'],
 };
 
 let prologueReturnTarget: 'launch' | 'title' | 'resume' | 'chapter' = 'title';
 let pausedBeforePrologue = false;
 let activeChapterStageId: StageId | null = null;
+let pendingDailyConfig: DailyChallengeConfig | null = null;
+let activeRunDaily: DailyChallengeConfig | null = null;
 let activeStoryCutIn: { stageId: StageId; waveNumber: number } | null = null;
 let storyDialogueTimer: number | null = null;
 
@@ -722,8 +764,71 @@ function closePrologueModal(): void {
 
 function renderChapterBriefingContent(stageId: StageId): void {
   const lang = engine.lang;
+  if (pendingDailyConfig) {
+    const daily = pendingDailyConfig;
+    const dailyState = loadDailyState();
+    const clearedToday = isTodayDailyCleared();
+    const heroMeta = HERO_UI_META[daily.heroId];
+    const diffIco: IconName =
+      daily.difficulty === 'gdpr' ? 'alertTriangle' : daily.difficulty === 'crunch' ? 'flame' : 'wind';
+    const diffIcoCls =
+      daily.difficulty === 'gdpr' ? 'ico-crimson' : daily.difficulty === 'crunch' ? 'ico-amber' : 'ico-cyan';
+    const clearedPill = clearedToday
+      ? `<span class="daily-cleared-chip">${iconSvg('check', { size: 11, strokeWidth: 2.8 })}<span>${escapeHtml(t(lang, 'daily.clearedBadge'))}</span></span>`
+      : '';
+
+    chapterCard.classList.add('is-daily-briefing');
+    chapterCard.dataset.stage = daily.stageId;
+    chapterTimePill.innerHTML = `${iconSvg('calendar', { size: 13, className: 'ico-gold' })}<span>${escapeHtml(
+      t(lang, 'daily.kicker', { date: daily.dateKey })
+    )}</span>${clearedPill}`;
+
+    const stageAvatars = CHAPTER_CAST_AVATARS[daily.stageId] ?? [];
+    const castAvatars = [
+      heroMeta.avatar,
+      stageAvatars[1] ?? './assets/enemy-orbital.webp',
+      stageAvatars[2] ?? './assets/vip-exec.webp',
+    ];
+    chapterCastRow.innerHTML = castAvatars
+      .map(
+        (src, idx) =>
+          `<div class="chapter-cast-chip${idx === 1 ? ' is-center' : ''}"><img src="${src}" alt="" draggable="false" /></div>`
+      )
+      .join('');
+
+    chapterTitle.textContent = t(lang, `stage.${daily.stageId}.name`);
+    chapterDailyMeta.classList.remove('hidden');
+    chapterDailyMeta.innerHTML = `
+      <span class="daily-meta-pill is-hero">
+        <img class="daily-meta-avatar" src="${heroMeta.avatar}" alt="" draggable="false" />
+        <span>${escapeHtml(t(lang, `hero.${daily.heroId}.name`))}</span>
+      </span>
+      <span class="daily-meta-pill is-diff">
+        ${iconSvg(diffIco, { size: 12, className: diffIcoCls })}
+        <span>${escapeHtml(t(lang, `diff.${daily.difficulty}`))}</span>
+      </span>
+      <span class="daily-meta-pill is-streak">
+        ${iconSvg('flame', { size: 12, className: 'ico-amber' })}
+        <span>${escapeHtml(t(lang, 'daily.streak', { n: dailyState.streak }))}</span>
+      </span>
+    `;
+    chapterBrief.textContent = t(lang, `stage.${daily.stageId}.teaser`);
+    chapterDailyMutator.classList.remove('hidden');
+    chapterDailyMutator.innerHTML = `
+      <div class="daily-mutator-kicker">${iconSvg('sparkles', { size: 12, className: 'ico-gold' })}<span>${escapeHtml(
+        t(lang, 'daily.mutatorLabel')
+      )}</span></div>
+      <div class="daily-mutator-text">${escapeHtml(t(lang, `daily.mutator.${daily.mutator}`))}</div>
+    `;
+    btnChapterGo.textContent = t(lang, 'daily.startBtn');
+    btnChapterStory.classList.add('hidden');
+    btnChapterBack.classList.remove('hidden');
+    return;
+  }
+
   const icoName = STAGE_ICONS[stageId] ?? 'sun';
   const icoCls = STAGE_ICON_COLORS[stageId] ?? 'ico-gold';
+  chapterCard.classList.remove('is-daily-briefing');
   chapterCard.dataset.stage = stageId;
   chapterTimePill.innerHTML = `${iconSvg(icoName, { size: 13, className: icoCls })}<span>${escapeHtml(t(lang, `chapter.${stageId}.time`))}</span>`;
   const avatars = CHAPTER_CAST_AVATARS[stageId] ?? [];
@@ -734,18 +839,57 @@ function renderChapterBriefingContent(stageId: StageId): void {
     )
     .join('');
   chapterTitle.textContent = t(lang, `stage.${stageId}.name`);
-  chapterBrief.textContent = t(lang, `chapter.${stageId}.brief`);
+  if (selectedBossRush || selectedIronMode) {
+    const modePills: string[] = [];
+    if (selectedBossRush) {
+      const startGold = getStageStartGold(stageId, selectedDifficulty, selectedIronMode, true);
+      modePills.push(
+        `<span class="daily-meta-pill is-rush">${iconSvg('crown', { size: 12, className: 'ico-gold' })}<span>${escapeHtml(t(lang, 'bossRush.badge'))} · <bdi dir="ltr">$${startGold}</bdi></span></span>`
+      );
+    }
+    if (selectedIronMode) {
+      modePills.push(
+        `<span class="daily-meta-pill is-iron">${iconSvg('shieldAlert', { size: 12, className: 'ico-crimson' })}<span>${escapeHtml(t(lang, 'iron.badge'))}</span></span>`
+      );
+    }
+    chapterDailyMeta.innerHTML = modePills.join('');
+    chapterDailyMeta.classList.remove('hidden');
+  } else {
+    chapterDailyMeta.classList.add('hidden');
+    chapterDailyMeta.innerHTML = '';
+  }
+  chapterBrief.textContent = selectedBossRush
+    ? t(lang, 'bossRush.tip').replace('$780', `$${getStageStartGold(stageId, selectedDifficulty, selectedIronMode, true)}`)
+    : t(lang, `chapter.${stageId}.brief`);
+  chapterDailyMutator.classList.add('hidden');
+  chapterDailyMutator.innerHTML = '';
   btnChapterGo.textContent = t(lang, 'chapter.startBtn');
+  btnChapterStory.classList.remove('hidden');
+  btnChapterBack.classList.add('hidden');
 }
 
 function openChapterBriefing(stageId: StageId): void {
   closeLangPopover(false);
   hideHudTooltip();
+  pendingDailyConfig = null;
   activeChapterStageId = stageId;
   overlayTitle.classList.add('hidden');
   overlayResult.classList.add('hidden');
   overlayPrologue.classList.add('hidden');
   renderChapterBriefingContent(stageId);
+  overlayChapter.classList.remove('hidden');
+}
+
+function openDailyChallengeBriefing(): void {
+  closeLangPopover(false);
+  hideHudTooltip();
+  const today = getTodayDailyChallenge();
+  pendingDailyConfig = today;
+  activeChapterStageId = today.stageId;
+  overlayTitle.classList.add('hidden');
+  overlayResult.classList.add('hidden');
+  overlayPrologue.classList.add('hidden');
+  renderChapterBriefingContent(today.stageId);
   overlayChapter.classList.remove('hidden');
 }
 
@@ -776,6 +920,7 @@ function renderActiveStoryDialogue(): void {
 }
 
 function handleWaveStoryDialogue(stageId: StageId, waveNumber: number): void {
+  if (engine.bossRushMode) return;
   const def = WAVE_STORY_CUTINS[stageId]?.[waveNumber];
   if (!def) return;
   activeStoryCutIn = { stageId, waveNumber };
@@ -784,7 +929,9 @@ function handleWaveStoryDialogue(stageId: StageId, waveNumber: number): void {
     def.speakerKey === 'story.speaker.theo'
       ? def.avatar.includes('hero-vip')
         ? 'theo_vip'
-        : 'theo_rage'
+        : def.avatar.includes('hero-bot')
+          ? 'ai_bot'
+          : 'theo_rage'
       : def.speakerKey === 'story.speaker.dev' || def.speakerKey === 'story.speaker.auditor'
         ? 'dev'
         : def.speakerKey === 'story.speaker.vip'
@@ -801,7 +948,9 @@ function handleWaveStoryDialogue(stageId: StageId, waveNumber: number): void {
                     ? 'judge'
                     : def.speakerKey === 'story.speaker.shark'
                       ? 'shark'
-                      : 'dev';
+                      : def.speakerKey === 'story.speaker.orbital'
+                        ? 'orbital'
+                        : 'dev';
   audioExt.playVoice?.(voiceSpeaker);
   if (storyDialogueTimer !== null) window.clearTimeout(storyDialogueTimer);
   storyDialogueTimer = window.setTimeout(() => {
@@ -1055,8 +1204,10 @@ function showGadgetInspector(g: NonNullable<GameEngine['stageGadget']>): void {
   if (activeSecs > 0) {
     const activeLabel = t(lang, `gadget.${g.kind}.active`);
     const activeText = activeLabel !== `gadget.${g.kind}.active` ? `${escapeHtml(activeLabel)} ` : '';
+    const activeIco: IconName = g.kind === 'thruster' ? 'flame' : 'sparkles';
+    const activeIcoCls = g.kind === 'thruster' ? 'ico-amber' : 'ico-gold';
     chips.push({
-      text: `${iconSvg('sparkles', { size: 12, className: 'ico-gold' })} ${activeText}<bdi dir="ltr">${activeSecs}s</bdi>`,
+      text: `${iconSvg(activeIco, { size: 12, className: activeIcoCls })} ${activeText}<bdi dir="ltr">${activeSecs}s</bdi>`,
       cls: 'chip-special',
     });
   } else if (cdSecs > 0) {
@@ -1067,8 +1218,10 @@ function showGadgetInspector(g: NonNullable<GameEngine['stageGadget']>): void {
   } else {
     const readyLabel = t(lang, `gadget.${g.kind}.ready`);
     if (readyLabel !== `gadget.${g.kind}.ready`) {
-      const readyIco: IconName = g.kind === 'champagne' ? 'sparkles' : 'zap';
-      const readyIcoCls = g.kind === 'champagne' ? 'ico-gold' : 'ico-emerald';
+      const readyIco: IconName =
+        g.kind === 'thruster' ? 'rocket' : g.kind === 'champagne' ? 'sparkles' : 'zap';
+      const readyIcoCls =
+        g.kind === 'thruster' ? 'ico-cyan' : g.kind === 'champagne' ? 'ico-gold' : 'ico-emerald';
       chips.push({
         text: `${iconSvg(readyIco, { size: 12, className: readyIcoCls })} ${escapeHtml(readyLabel)}`,
         cls: 'chip-vip-safe',
@@ -1191,10 +1344,20 @@ function detectInitialIronMode(): boolean {
   return false;
 }
 
+function detectInitialBossRush(): boolean {
+  try {
+    return localStorage.getItem(BOSS_RUSH_STORAGE_KEY) === '1';
+  } catch {
+    // ignore storage restrictions
+  }
+  return false;
+}
+
 let selectedDifficulty: Difficulty = detectInitialDifficulty();
 let selectedStageId: StageId = detectInitialStage();
 let selectedHeroId: HeroId = detectInitialHero();
 let selectedIronMode: boolean = detectInitialIronMode();
+let selectedBossRush: boolean = detectInitialBossRush();
 
 syncCanvasHiDpi();
 
@@ -1246,16 +1409,26 @@ const engine = new GameEngine({
 engine.lang = 'en';
 engine.setHero(selectedHeroId);
 engine.setIronMode(selectedIronMode);
+engine.setBossRushMode(selectedBossRush);
+engine.setDailyChallenge(null);
 engine.setDifficulty(selectedDifficulty);
 engine.setStage(selectedStageId);
 const renderer = new GameRenderer(canvas);
 
-function getStageStartGold(stageId: StageId, diff: Difficulty, iron = selectedIronMode): number {
-  const stage = getStageConfig(stageId);
-  const delta = DIFFICULTY_CONFIG[diff].startGold - DIFFICULTY_CONFIG.normal.startGold;
+function getStageStartGold(
+  stageId: StageId,
+  diff: Difficulty,
+  iron = selectedIronMode,
+  bossRush = selectedBossRush
+): number {
   const upgrades = loadStarUpgrades();
   const seedBonus = upgrades.seed_cash === 2 ? 65 : upgrades.seed_cash === 1 ? 30 : 0;
   const ironBonus = iron ? IRON_START_GOLD_BONUS : 0;
+  if (bossRush) {
+    return BOSS_RUSH_START_GOLD + seedBonus + ironBonus;
+  }
+  const stage = getStageConfig(stageId);
+  const delta = DIFFICULTY_CONFIG[diff].startGold - DIFFICULTY_CONFIG.normal.startGold;
   return Math.max(150, stage.startingGold + delta) + seedBonus + ironBonus;
 }
 
@@ -1273,11 +1446,21 @@ function updateHeroPickTip(heroId: HeroId = selectedHeroId): void {
   }
 }
 
-function updateDifficultyTip(diff: Difficulty = selectedDifficulty, ironPreview?: boolean): void {
+function updateDifficultyTip(
+  diff: Difficulty = selectedDifficulty,
+  preview?: { iron?: boolean; bossRush?: boolean }
+): void {
   const lang = engine.lang;
-  const showIron = ironPreview ?? selectedIronMode;
-  const startGold = getStageStartGold(selectedStageId, diff, showIron);
-  if (showIron) {
+  const showIron = preview?.iron ?? selectedIronMode;
+  const showBossRush = preview?.bossRush ?? selectedBossRush;
+  const startGold = getStageStartGold(selectedStageId, diff, showIron, showBossRush);
+  if (showBossRush) {
+    diffTip.dataset.diff = 'boss_rush';
+    const rawRushTip = t(lang, 'bossRush.tip').replace('$780', `$${startGold}`);
+    const text = showIron ? `${t(lang, 'iron.toggle')} · ${rawRushTip}` : rawRushTip;
+    diffTip.textContent = text;
+    diffTip.title = text;
+  } else if (showIron) {
     diffTip.dataset.diff = 'iron';
     const text = `$${startGold} · ${t(lang, 'iron.tip')}`;
     diffTip.textContent = text;
@@ -1289,11 +1472,30 @@ function updateDifficultyTip(diff: Difficulty = selectedDifficulty, ironPreview?
     diffTip.title = text;
   }
   btnIronMode.title = t(lang, 'iron.tip');
+  btnBossRush.title = t(lang, 'bossRush.tip');
   for (const btn of diffPillBtns) {
     const d = btn.dataset.diff as Difficulty | undefined;
     if (!d) continue;
-    btn.title = t(lang, `diff.${d}Tip`, { g: getStageStartGold(selectedStageId, d, selectedIronMode) });
+    btn.title = t(lang, `diff.${d}Tip`, { g: getStageStartGold(selectedStageId, d, selectedIronMode, selectedBossRush) });
   }
+}
+
+function updateDailyChallengeButton(): void {
+  const lang = engine.lang;
+  const cleared = isTodayDailyCleared();
+  const dailyState = loadDailyState();
+  const today = getTodayDailyChallenge();
+  btnDailyChallenge.classList.toggle('is-cleared', cleared);
+  if (cleared) {
+    dailyStatusBadge.className = 'daily-status-badge is-cleared';
+    dailyStatusBadge.innerHTML = iconSvg('check', { size: 11, strokeWidth: 2.8 });
+    dailyStatusBadge.setAttribute('aria-label', t(lang, 'daily.clearedBadge'));
+  } else {
+    dailyStatusBadge.className = 'daily-status-badge is-live';
+    dailyStatusBadge.innerHTML = '<span class="daily-flame-dot" aria-hidden="true"></span>';
+    dailyStatusBadge.removeAttribute('aria-label');
+  }
+  btnDailyChallenge.title = `${t(lang, 'daily.kicker', { date: today.dateKey })} · ${t(lang, 'daily.streak', { n: dailyState.streak })}`;
 }
 
 function renderStageTeaser(stageId: StageId = selectedStageId): void {
@@ -1355,15 +1557,19 @@ function renderStagePicker(): void {
       recordCls = 'is-empty';
     }
 
-    const goldVal = getStageStartGold(id, selectedDifficulty, selectedIronMode);
+    const goldVal = getStageStartGold(id, selectedDifficulty, selectedIronMode, selectedBossRush);
     const ironCleared = loadStageIronCleared(id);
+    const bossRushCleared = loadStageBossRushCleared(id);
     const ironCrestHtml = ironCleared
       ? `<span class="stage-iron-crest" title="${escapeHtml(t(lang, 'iron.clearedTag'))}" aria-label="${escapeHtml(t(lang, 'iron.clearedTag'))}">${iconSvg('shieldAlert', { size: 10, strokeWidth: 2.3 })}</span>`
+      : '';
+    const bossRushCrestHtml = bossRushCleared
+      ? `<span class="stage-rush-crest" title="${escapeHtml(t(lang, 'bossRush.clearedTag'))}" aria-label="${escapeHtml(t(lang, 'bossRush.clearedTag'))}">${iconSvg('crown', { size: 10, strokeWidth: 2.3 })}</span>`
       : '';
 
     return `
       <button
-        class="stage-card stage-card-minimal${isActive ? ' active' : ''}${ironCleared ? ' is-iron-cleared' : ''}"
+        class="stage-card stage-card-minimal${isActive ? ' active' : ''}${ironCleared ? ' is-iron-cleared' : ''}${bossRushCleared ? ' is-rush-cleared' : ''}"
         type="button"
         role="radio"
         aria-checked="${isActive ? 'true' : 'false'}"
@@ -1375,7 +1581,8 @@ function renderStagePicker(): void {
           <span class="stage-num-pill">${escapeHtml(dayLabel)}</span>
           <span class="stage-card-top-right">
             ${ironCrestHtml}
-            <span class="stage-card-ico ${icoCls}">${iconSvg(icoName, { size: 14 })}</span>
+            ${bossRushCrestHtml}
+            <span class="stage-card-ico ${icoCls}">${iconSvg(icoName, { size: 13 })}</span>
           </span>
         </div>
         <div class="stage-card-title">
@@ -1405,8 +1612,10 @@ function applyStage(id: StageId, persist = true): void {
   disarmRestart();
   lastPreviewCacheKey = '';
   lastPoliciesCacheKey = '';
+  engine.setDailyChallenge(null);
   engine.setHero(selectedHeroId);
   engine.setIronMode(selectedIronMode);
+  engine.setBossRushMode(selectedBossRush);
   engine.setDifficulty(selectedDifficulty);
   audioExt.setStageTheme?.(id);
   engine.setStage(id);
@@ -1450,6 +1659,24 @@ function applyIronMode(on: boolean, persist = true): void {
   btnIronMode.classList.toggle('active', on);
   btnIronMode.setAttribute('aria-pressed', on ? 'true' : 'false');
   difficultyPicker.classList.toggle('is-iron', on);
+  renderStagePicker();
+  updateDifficultyTip(selectedDifficulty);
+  refreshHud();
+}
+
+function applyBossRushMode(on: boolean, persist = true): void {
+  selectedBossRush = on;
+  engine.setBossRushMode(on);
+  if (persist) {
+    try {
+      localStorage.setItem(BOSS_RUSH_STORAGE_KEY, on ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }
+  btnBossRush.classList.toggle('active', on);
+  btnBossRush.setAttribute('aria-pressed', on ? 'true' : 'false');
+  difficultyPicker.classList.toggle('is-boss-rush', on);
   renderStagePicker();
   updateDifficultyTip(selectedDifficulty);
   refreshHud();
@@ -1512,10 +1739,21 @@ function restartCurrentStage(showRestartToast = true): void {
   wavePreviewTooltip.classList.add('hidden');
   lastPreviewCacheKey = '';
   lastPoliciesCacheKey = '';
-  engine.setHero(selectedHeroId);
-  engine.setIronMode(selectedIronMode);
-  engine.setDifficulty(selectedDifficulty);
-  engine.reset();
+  if (activeRunDaily) {
+    engine.setBossRushMode(false);
+    engine.setIronMode(false);
+    engine.setDailyChallenge(activeRunDaily);
+    engine.setHero(activeRunDaily.heroId);
+    engine.setDifficulty(activeRunDaily.difficulty);
+    engine.setStage(activeRunDaily.stageId);
+  } else {
+    engine.setDailyChallenge(null);
+    engine.setHero(selectedHeroId);
+    engine.setIronMode(selectedIronMode);
+    engine.setBossRushMode(selectedBossRush);
+    engine.setDifficulty(selectedDifficulty);
+    engine.reset();
+  }
   audioExt.setStageTheme?.(engine.stageId);
   audioExt.startBgm?.();
   lastAudioIntensity = -1;
@@ -1691,6 +1929,7 @@ function applyLanguage(): void {
   refreshActiveAchievementToastLang();
   updateHeroPickTip(selectedHeroId);
   updateDifficultyTip(selectedDifficulty);
+  updateDailyChallengeButton();
   syncHeroHudStatic(true);
   if (activeHeadlineState) {
     lastHeadlineRenderKey = '';
@@ -2180,7 +2419,7 @@ function renderFieldCodex(): void {
     })
     .join('')}</div>`;
 
-  const enemyOrder: EnemyKind[] = ['dev', 'fork', 'auditor', 'veteran', 'troll', 'lawyer'];
+  const enemyOrder: EnemyKind[] = ['dev', 'fork', 'auditor', 'veteran', 'troll', 'lawyer', 'drone'];
   const enemyReceiptHref: Partial<Record<EnemyKind, string>> = {
     fork: `../story/?lang=${qLang}`,
   };
@@ -2192,9 +2431,15 @@ function renderFieldCodex(): void {
       const armPct = Math.round(arch.armor * 100);
       const mrPct = Math.round(arch.magicResist * 100);
 
-      const pills: string[] = [
-        `<span class="codex-pill is-hp">${iconSvg('heart', { size: 11, className: 'ico-crimson' })} <bdi dir="ltr">${arch.hp}</bdi></span>`,
-      ];
+      const pills: string[] = [];
+      if (arch.isFlying) {
+        pills.push(
+          `<span class="codex-pill is-flying">${iconSvg('plane', { size: 11, className: 'ico-cyan' })} ${escapeHtml(t(lang, 'codex.flyingTag'))}</span>`
+        );
+      }
+      pills.push(
+        `<span class="codex-pill is-hp">${iconSvg('heart', { size: 11, className: 'ico-crimson' })} <bdi dir="ltr">${arch.hp}</bdi></span>`
+      );
       if (arch.speed >= 70) {
         pills.push(
           `<span class="codex-pill is-speed">${iconSvg('gauge', { size: 11, className: 'ico-cyan' })} <bdi dir="ltr">${arch.speed}</bdi></span>`
@@ -2213,7 +2458,7 @@ function renderFieldCodex(): void {
 
       const receiptHref = enemyReceiptHref[kind];
       return `
-      <article class="codex-card codex-enemy-card">
+      <article class="codex-card codex-enemy-card${arch.isFlying ? ' is-flying-card' : ''}">
         <div class="codex-thumb">
           <img src="./assets/enemy-${kind}.webp" alt="${escapeHtml(name)}" loading="eager" decoding="async" draggable="false" />
         </div>
@@ -2231,8 +2476,8 @@ function renderFieldCodex(): void {
     .join('')}</div>`;
 
   const bossSpecs: Array<{
-    kind: 'blogger' | 'sniffer' | 'gdpr' | 'streamer' | 'judge' | 'shark';
-    day: 1 | 2 | 3 | 4 | 5 | 6;
+    kind: 'blogger' | 'sniffer' | 'gdpr' | 'streamer' | 'judge' | 'shark' | 'orbital';
+    day: 1 | 2 | 3 | 4 | 5 | 6 | 7;
     toneCls: string;
     receiptHref: string;
   }> = [
@@ -2242,6 +2487,7 @@ function renderFieldCodex(): void {
     { kind: 'streamer', day: 4, toneCls: 'is-boss-streamer', receiptHref: `../story/?lang=${qLang}` },
     { kind: 'judge', day: 5, toneCls: 'is-boss-judge', receiptHref: `../?lang=${qLang}#facts` },
     { kind: 'shark', day: 6, toneCls: 'is-boss-shark', receiptHref: `../?lang=${qLang}#facts` },
+    { kind: 'orbital', day: 7, toneCls: 'is-boss-orbital', receiptHref: `../?lang=${qLang}#facts` },
   ];
 
   const bossesHtml = `<div class="codex-grid codex-boss-grid">${bossSpecs
@@ -2451,13 +2697,15 @@ const ENTITY_META: Record<EnemyKind | 'vip', { ico: IconName; icoCls: string; or
   streamer: { ico: 'radio', icoCls: 'ico-purple', order: 0 },
   judge: { ico: 'hammer', icoCls: 'ico-gold', order: 0 },
   shark: { ico: 'crown', icoCls: 'ico-crimson', order: 0 },
+  orbital: { ico: 'rocket', icoCls: 'ico-cyan', order: 0 },
   vip: { ico: 'briefcase', icoCls: 'ico-gold', order: 1 },
   lawyer: { ico: 'scrollText', icoCls: 'ico-gold', order: 2 },
-  auditor: { ico: 'search', icoCls: 'ico-slate', order: 3 },
-  veteran: { ico: 'terminal', icoCls: 'ico-emerald', order: 4 },
-  troll: { ico: 'smartphone', icoCls: 'ico-cyan', order: 5 },
-  fork: { ico: 'gitFork', icoCls: 'ico-cyan', order: 6 },
-  dev: { ico: 'bug', icoCls: 'ico-amber', order: 7 },
+  drone: { ico: 'plane', icoCls: 'ico-cyan', order: 3 },
+  auditor: { ico: 'search', icoCls: 'ico-slate', order: 4 },
+  veteran: { ico: 'terminal', icoCls: 'ico-emerald', order: 5 },
+  troll: { ico: 'smartphone', icoCls: 'ico-cyan', order: 6 },
+  fork: { ico: 'gitFork', icoCls: 'ico-cyan', order: 7 },
+  dev: { ico: 'bug', icoCls: 'ico-amber', order: 8 },
 };
 
 function summarizeWave(def: WaveDef): {
@@ -2479,7 +2727,7 @@ function summarizeWave(def: WaveDef): {
 function refreshWavePreview(): void {
   const def = engine.getNextWaveDef();
   const stage = engine.getStage();
-  const cacheKey = `${engine.stageId}:${def.waveNumber}:${engine.lang}`;
+  const cacheKey = `${engine.stageId}:${engine.bossRushMode ? 'BR' : 'C'}:${engine.activeDaily?.dateKey ?? ''}:${def.waveNumber}:${engine.lang}`;
   if (cacheKey === lastPreviewCacheKey) return;
   lastPreviewCacheKey = cacheKey;
 
@@ -2503,10 +2751,19 @@ function refreshWavePreview(): void {
       : laneMask === 2
         ? `↓ ${t(lang, `stage.${stage.id}.entry1`)}`
         : `↑ ${t(lang, `stage.${stage.id}.entry0`)}`;
-  const waveTitle =
-    def.waveNumber > stage.waves.length
-      ? t(lang, 'wave.endless', { n: def.waveNumber })
-      : t(lang, `wave.${stage.id}.${def.waveNumber}`);
+  const totalCampaignWaves = engine.getTotalCampaignWaves();
+  let waveTitle: string;
+  if (def.waveNumber > totalCampaignWaves) {
+    waveTitle = t(lang, 'wave.endless', { n: def.waveNumber });
+  } else if (engine.bossRushMode) {
+    const bossEntry = counts.find((c) => c.kind !== 'vip' && ENEMY_ARCHETYPES[c.kind].isBoss);
+    const bossName = bossEntry
+      ? tAny(lang, [`enemy.${bossEntry.kind}.name`, `enemy.${bossEntry.kind}`])
+      : def.titleEn;
+    waveTitle = t(lang, 'bossRush.waveTitle', { n: def.waveNumber, boss: bossName });
+  } else {
+    waveTitle = t(lang, `wave.${stage.id}.${def.waveNumber}`);
+  }
 
   const rowsHtml = counts
     .map(({ kind, count }) => {
@@ -2656,18 +2913,22 @@ function showHeroInspector(): void {
 // ---- HUD Refresh ----
 
 function refreshHud(): void {
-  const stage = engine.getStage();
   statHp.textContent = String(engine.lives);
   statHpWrap.classList.toggle('is-iron', engine.ironMode);
   statGold.textContent = String(engine.gold);
   renderHeadlineBanner(engine.activeHeadline);
-  const waveKey = engine.endlessMode ? `E:${engine.waveIndex}` : `N:${engine.waveIndex}/${stage.waves.length}`;
+  const totalCampaignWaves = engine.getTotalCampaignWaves();
+  statWaveWrap.classList.toggle('is-boss-rush', engine.bossRushMode);
+  statWaveWrap.classList.toggle('is-daily', Boolean(engine.activeDaily));
+  const waveKey = engine.endlessMode
+    ? `E:${engine.waveIndex}`
+    : `${engine.bossRushMode ? 'BR' : 'N'}:${engine.waveIndex}/${totalCampaignWaves}`;
   if (waveKey !== lastWaveRenderKey) {
     lastWaveRenderKey = waveKey;
     if (engine.endlessMode) {
       statWave.innerHTML = `${iconSvg('infinity', { size: 14, className: 'ico-cyan' })}<span>${engine.waveIndex}</span>`;
     } else {
-      statWave.textContent = `${engine.waveIndex} / ${stage.waves.length}`;
+      statWave.textContent = `${engine.waveIndex} / ${totalCampaignWaves}`;
     }
   }
 
@@ -3015,10 +3276,12 @@ function renderTowerInspector(tower: Tower, dock: 'left' | 'right', costBadge = 
   inspectedTowerRenderKey = expectedKey;
 
   const isJammed = (tower.jamTimer ?? 0) > 0;
+  const isFrozen = (tower.frozenTimer ?? 0) > 0;
   const jammedChipHtml = `<span class="stat-chip chip-jammed${isJammed ? '' : ' hidden'}" data-field="jammed">${iconSvg('radio', { size: 12, className: 'ico-cyan' })} ${escapeHtml(t(lang, 'inspect.statusJammed'))}</span>`;
+  const frozenChipHtml = `<span class="stat-chip chip-frozen${isFrozen ? '' : ' hidden'}" data-field="frozen">${iconSvg('snowflake', { size: 12, className: 'ico-cyan' })} ${escapeHtml(t(lang, 'float.orbitalFreeze'))}</span>`;
   const chipsHtml = `<div class="inspector-chips">${chips
     .map((c) => `<span class="stat-chip ${c.cls ?? ''}">${c.text}</span>`)
-    .join('')}${jammedChipHtml}</div>`;
+    .join('')}${jammedChipHtml}${frozenChipHtml}</div>`;
   const costHtml = costBadge ? `<span class="insp-cost" dir="ltr">${costBadge}</span>` : '';
 
   let prioHtml = '';
@@ -3065,6 +3328,10 @@ function refreshSelectedTowerCombatStats(): void {
   const jammedEl = inspectorCard.querySelector<HTMLElement>('[data-field="jammed"]');
   if (jammedEl) {
     jammedEl.classList.toggle('hidden', (tower.jamTimer ?? 0) <= 0);
+  }
+  const frozenEl = inspectorCard.querySelector<HTMLElement>('[data-field="frozen"]');
+  if (frozenEl) {
+    frozenEl.classList.toggle('hidden', (tower.frozenTimer ?? 0) <= 0);
   }
 
   const statsEl = inspectorCard.querySelector<HTMLDivElement>('.insp-combat-stats');
@@ -3202,6 +3469,9 @@ function renderEnemyInspector(enemy: Enemy): void {
   const mrPct = Math.round(enemy.magicResist * 100);
 
   const chips: Array<{ text: string; cls?: string }> = [];
+  if (enemy.isFlying) {
+    chips.push({ text: `${iconSvg('plane', { size: 12, className: 'ico-cyan' })} ${escapeHtml(t(lang, 'codex.flyingTag'))}`, cls: 'chip-flying' });
+  }
   if (armorPct >= 25) {
     chips.push({ text: `${iconSvg('shield', { size: 12 })} ${t(lang, 'inspect.armor')} <bdi dir="ltr">${armorPct}%</bdi>`, cls: 'chip-armor' });
   }
@@ -3328,7 +3598,7 @@ function triggerUnaffordableFeedback(btnEl: HTMLButtonElement, missingGold: numb
 
 function buildRadialRenderKey(padId: string, existing: Tower | undefined, stageW: number, stageH: number): string {
   const towerSig = existing ? `${existing.id}:${existing.level}:${existing.branch}` : 'empty';
-  const discountSig = engine.hasPolicy('temu_flash_sale') ? 'sale' : 'std';
+  const discountSig = `${engine.hasPolicy('temu_flash_sale') ? 'sale' : 'std'}:${engine.activeDaily?.mutator === 'turbo_economy' ? 'turbo' : 'std'}`;
   return `${engine.stageId}:${padId}:${towerSig}:${discountSig}:${engine.lang}:${Math.round(stageW)}x${Math.round(stageH)}`;
 }
 
@@ -3851,6 +4121,8 @@ function buildRunRecapText(kind: 'victory' | 'defeat' | 'endless_over'): string 
   const isSaint = kind === 'victory' && engine.isTrueMitSaint();
   const tags = [
     kind === 'victory' && engine.ironMode ? t(lang, 'iron.badge') : '',
+    kind === 'victory' && engine.bossRushMode ? t(lang, 'bossRush.badge') : '',
+    kind === 'victory' && engine.activeDaily ? t(lang, 'daily.posterBadge', { date: engine.activeDaily.dateKey }) : '',
     isSaint ? t(lang, 'result.saintShort') : '',
     kind === 'victory' && isTrilogyComplete() ? t(lang, 'result.trilogyShort') : '',
   ]
@@ -3895,8 +4167,9 @@ function renderResultModalContent(kind: 'victory' | 'defeat' | 'endless_over'): 
 
   const stageIdx = STAGE_ORDER.indexOf(engine.stageId);
   const isFinalStage = stageIdx === STAGE_ORDER.length - 1;
+  const totalCampaignWaves = engine.getTotalCampaignWaves();
   const nextStageId: StageId | null =
-    kind === 'victory' && stageIdx >= 0 && stageIdx + 1 < STAGE_ORDER.length
+    kind === 'victory' && !engine.bossRushMode && !engine.activeDaily && stageIdx >= 0 && stageIdx + 1 < STAGE_ORDER.length
       ? STAGE_ORDER[stageIdx + 1]
       : null;
 
@@ -3925,11 +4198,18 @@ function renderResultModalContent(kind: 'victory' | 'defeat' | 'endless_over'): 
     const ironChipHtml = engine.ironMode
       ? `<span class="result-iron-chip">${iconSvg('shieldAlert', { size: 11 })}<span>${escapeHtml(t(lang, 'iron.badge'))}</span></span>`
       : '';
+    const modeChipHtml = engine.bossRushMode
+      ? `<span class="result-mode-chip is-rush">${iconSvg('crown', { size: 11 })}<span>${escapeHtml(t(lang, 'bossRush.badge'))}</span></span>`
+      : engine.activeDaily
+        ? `<span class="result-mode-chip is-daily">${iconSvg('calendar', { size: 11 })}<span>${escapeHtml(
+            t(lang, 'daily.posterBadge', { date: engine.activeDaily.dateKey })
+          )}</span></span>`
+        : '';
     if (isSaint) {
-      resultRank.innerHTML = `${iconSvg('feather', { size: 15, className: 'ico-emerald' })}<span>${escapeHtml(t(lang, 'result.rankSaint'))}</span>${ironChipHtml}`;
+      resultRank.innerHTML = `${iconSvg('feather', { size: 15, className: 'ico-emerald' })}<span>${escapeHtml(t(lang, 'result.rankSaint'))}</span>${modeChipHtml}${ironChipHtml}`;
     } else {
       const rankIco: IconName = stars >= 3 ? 'crown' : stars === 2 ? 'award' : 'shield';
-      resultRank.innerHTML = `${iconSvg(rankIco, { size: 15, className: 'ico-gold' })}<span>${escapeHtml(t(lang, `result.rank${stars}`))}</span>${ironChipHtml}`;
+      resultRank.innerHTML = `${iconSvg(rankIco, { size: 15, className: 'ico-gold' })}<span>${escapeHtml(t(lang, `result.rank${stars}`))}</span>${modeChipHtml}${ironChipHtml}`;
     }
 
     if (trilogyDone) {
@@ -3940,7 +4220,7 @@ function renderResultModalContent(kind: 'victory' | 'defeat' | 'endless_over'): 
       resultTitle.textContent = isFinalStage ? t(lang, 'result.trilogyTitle') : t(lang, 'result.victoryTitle');
       resultSubtitle.textContent = isFinalStage
         ? t(lang, 'result.victorySubTrilogy')
-        : t(lang, 'result.victorySubStage', { stage: stageName, w: stage.waves.length });
+        : t(lang, 'result.victorySubStage', { stage: stageName, w: totalCampaignWaves });
     } else if (isFinalStage) {
       resultTrilogyBanner.innerHTML = `${iconSvg('flame', { size: 15, className: 'ico-amber' })}<span>${escapeHtml(
         t(lang, 'result.finalePartialBanner', { done: clearedCount, total: totalStages })
@@ -3949,13 +4229,13 @@ function renderResultModalContent(kind: 'victory' | 'defeat' | 'endless_over'): 
       resultTitle.textContent = t(lang, 'result.finaleTitle');
       resultSubtitle.textContent = t(lang, 'result.victorySubStage', {
         stage: stageName,
-        w: stage.waves.length,
+        w: totalCampaignWaves,
       });
     } else {
       resultTitle.textContent = t(lang, 'result.victoryTitle');
       resultSubtitle.textContent = t(lang, 'result.victorySubStage', {
         stage: stageName,
-        w: stage.waves.length,
+        w: totalCampaignWaves,
       });
     }
     btnEndless.classList.remove('hidden');
@@ -4069,6 +4349,7 @@ function showResultModal(kind: 'victory' | 'defeat' | 'endless_over'): void {
   renderAchievementsWall();
   updateStarUpgradeIndicators();
   renderStarUpgradesPanel();
+  updateDailyChallengeButton();
   renderResultModalContent(kind);
   overlayResult.classList.remove('hidden');
   // Note: engine.ts already triggers playEndingJingle on victory/defeat; avoid double-firing here.
@@ -4458,12 +4739,24 @@ btnIronMode.addEventListener('click', () => {
   audioExt.inspect?.();
   applyIronMode(!selectedIronMode, true);
 });
-btnIronMode.addEventListener('pointerenter', () => updateDifficultyTip(selectedDifficulty, true));
-btnIronMode.addEventListener('focus', () => updateDifficultyTip(selectedDifficulty, true));
+btnIronMode.addEventListener('pointerenter', () => updateDifficultyTip(selectedDifficulty, { iron: true }));
+btnIronMode.addEventListener('focus', () => updateDifficultyTip(selectedDifficulty, { iron: true }));
+btnBossRush.addEventListener('click', () => {
+  audioExt.inspect?.();
+  applyBossRushMode(!selectedBossRush, true);
+});
+btnBossRush.addEventListener('pointerenter', () => updateDifficultyTip(selectedDifficulty, { bossRush: true }));
+btnBossRush.addEventListener('focus', () => updateDifficultyTip(selectedDifficulty, { bossRush: true }));
 difficultyPicker.addEventListener('pointerleave', () => updateDifficultyTip(selectedDifficulty));
 difficultyPicker.addEventListener('focusout', (ev) => {
   if (ev.relatedTarget instanceof Node && difficultyPicker.contains(ev.relatedTarget)) return;
   updateDifficultyTip(selectedDifficulty);
+});
+
+btnDailyChallenge.addEventListener('click', () => {
+  closeLangPopover(false);
+  audioExt.inspect?.();
+  openDailyChallengeBriefing();
 });
 
 // ---- Help Modal 4-Tab Switcher + Title Upgrades & Achievements Pills ----
@@ -4553,6 +4846,7 @@ achievementsContent.addEventListener('click', (ev) => {
   renderAchievementsWall();
   updateStarUpgradeIndicators();
   renderStarUpgradesPanel();
+  updateDailyChallengeButton();
   updateDifficultyTip(selectedDifficulty);
   audioExt.inspect?.();
   showToast(t(engine.lang, 'career.resetDone'), 'info', 'trash2');
@@ -4575,7 +4869,7 @@ skillsBar.addEventListener('pointerdown', (ev) => {
 });
 
 // ---- Instant Rich Dark-Glass HUD Hover/Focus Tooltip Wiring ----
-type SkillTooltipKey = 'steal' | 'rug' | 'delete' | 'apology' | 'pr_queen' | 'intern';
+type SkillTooltipKey = 'steal' | 'rug' | 'delete' | 'apology' | 'pr_queen' | 'intern' | 'ai_bot';
 interface SkillTooltipSpec {
   btn: HTMLButtonElement;
   getKey: () => SkillTooltipKey;
@@ -4667,7 +4961,9 @@ function renderHeroTooltipHtml(): string {
         ? 'sparkles'
         : heroId === 'intern'
           ? 'flame'
-          : 'megaphone';
+          : heroId === 'ai_bot'
+            ? 'bot'
+            : 'megaphone';
   const heroIcoCls =
     h.stance === 'vip'
       ? 'ico-gold'
@@ -4793,6 +5089,8 @@ function launchSelectedStage(): void {
   hideStoryDialogue();
   renderHeadlineBanner(null);
   started = true;
+  pendingDailyConfig = null;
+  activeRunDaily = null;
   lastResultKind = null;
   overlayTitle.classList.add('hidden');
   overlayPrologue.classList.add('hidden');
@@ -4804,8 +5102,10 @@ function launchSelectedStage(): void {
   clearSelectedEntity();
   lastPreviewCacheKey = '';
   lastPoliciesCacheKey = '';
+  engine.setDailyChallenge(null);
   engine.setHero(selectedHeroId);
   engine.setIronMode(selectedIronMode);
+  engine.setBossRushMode(selectedBossRush);
   engine.setDifficulty(selectedDifficulty);
   engine.setStage(selectedStageId);
   audioExt.setStageTheme?.(selectedStageId);
@@ -4818,16 +5118,57 @@ function launchSelectedStage(): void {
       : selectedStageId === 'bridge' || selectedStageId === 'court' || selectedStageId === 'yacht'
         ? 'good'
         : 'info';
-  const welcomeIco: IconName = STAGE_ICONS[selectedStageId] ?? 'sun';
+  const welcomeIco: IconName = selectedBossRush ? 'crown' : STAGE_ICONS[selectedStageId] ?? 'sun';
   if (isTutorialCompleted()) {
-    showToast(t(engine.lang, `stage.${selectedStageId}.welcome`), welcomeTone, welcomeIco);
+    const welcomeMsg = selectedBossRush
+      ? t(engine.lang, 'bossRush.tip').replace('$780', `$${engine.gold}`)
+      : t(engine.lang, `stage.${selectedStageId}.welcome`);
+    showToast(welcomeMsg, selectedBossRush ? 'good' : welcomeTone, welcomeIco);
   }
+  startTutorial(false);
+}
+
+function launchDailyChallenge(cfg: DailyChallengeConfig): void {
+  disarmRestart();
+  hideHudTooltip();
+  hideStoryDialogue();
+  renderHeadlineBanner(null);
+  started = true;
+  pendingDailyConfig = null;
+  activeRunDaily = cfg;
+  lastResultKind = null;
+  overlayTitle.classList.add('hidden');
+  overlayPrologue.classList.add('hidden');
+  overlayChapter.classList.add('hidden');
+  overlayResult.classList.add('hidden');
+  closePolicyDraft();
+  closeRadialMenu();
+  cancelTargeting();
+  clearSelectedEntity();
+  lastPreviewCacheKey = '';
+  lastPoliciesCacheKey = '';
+  engine.setBossRushMode(false);
+  engine.setIronMode(false);
+  engine.setDailyChallenge(cfg);
+  engine.setHero(cfg.heroId);
+  engine.setDifficulty(cfg.difficulty);
+  engine.setStage(cfg.stageId);
+  audioExt.setStageTheme?.(cfg.stageId);
+  audioExt.startBgm?.();
+  lastAudioIntensity = -1;
+  applyLanguage();
+  showToast(
+    `${t(engine.lang, 'daily.kicker', { date: cfg.dateKey })} · ${t(engine.lang, `daily.mutator.${cfg.mutator}`)}`,
+    'good',
+    'calendar'
+  );
   startTutorial(false);
 }
 
 document.getElementById('btn-start-game')!.addEventListener('click', () => {
   closeLangPopover(false);
   audioExt.inspect?.();
+  pendingDailyConfig = null;
   if (!isPrologueSeen()) {
     openPrologueModal('launch');
   } else {
@@ -4853,12 +5194,23 @@ btnPrologueSkip.addEventListener('click', () => {
 btnChapterGo.addEventListener('click', () => {
   audioExt.inspect?.();
   overlayChapter.classList.add('hidden');
-  launchSelectedStage();
+  if (pendingDailyConfig) {
+    launchDailyChallenge(pendingDailyConfig);
+  } else {
+    launchSelectedStage();
+  }
 });
 
 btnChapterStory.addEventListener('click', () => {
   audioExt.inspect?.();
   openPrologueModal('chapter');
+});
+
+btnChapterBack.addEventListener('click', () => {
+  audioExt.inspect?.();
+  pendingDailyConfig = null;
+  overlayChapter.classList.add('hidden');
+  overlayTitle.classList.remove('hidden');
 });
 
 btnReplayStory.addEventListener('click', (ev) => {
@@ -5123,15 +5475,23 @@ btnSavePoster.addEventListener('click', async () => {
         ? './assets/hero-queen.webp'
         : activeHeroId === 'intern'
           ? './assets/hero-intern.webp'
-          : kind === 'victory' && ending !== 'unhinged'
-            ? './assets/hero-vip.webp'
-            : './assets/hero-rage.webp';
+          : activeHeroId === 'ai_bot'
+            ? './assets/hero-bot.webp'
+            : kind === 'victory' && ending !== 'unhinged'
+              ? './assets/hero-vip.webp'
+              : './assets/hero-rage.webp';
+    const modeBadgeText = engine.bossRushMode
+      ? t(lang, 'bossRush.badge')
+      : engine.activeDaily
+        ? t(lang, 'daily.posterBadge', { date: engine.activeDaily.dateKey })
+        : undefined;
     const posterData: SharePosterData = {
       kind,
       endingId: ending,
       dir: getLangMeta(lang).dir,
       stageName,
       difficultyLabel,
+      modeBadgeText,
       ironBadgeText: kind === 'victory' && engine.ironMode ? t(lang, 'iron.badge') : undefined,
       waveText: t(lang, 'hud.callWave', { n: engine.waveIndex }),
       seriesStarsText: `${getTotalEarnedStars()} / ${STAGE_ORDER.length * 3}`,
@@ -5198,6 +5558,8 @@ btnStageSelect.addEventListener('click', () => {
   hideStoryDialogue();
   renderHeadlineBanner(null);
   started = false;
+  pendingDailyConfig = null;
+  activeRunDaily = null;
   lastResultKind = null;
   overlayResult.classList.add('hidden');
   overlayPrologue.classList.add('hidden');
@@ -5210,14 +5572,17 @@ btnStageSelect.addEventListener('click', () => {
   renderTutorialCard();
   audioExt.stopBgm?.();
   lastAudioIntensity = 0;
+  engine.setDailyChallenge(null);
   engine.setHero(selectedHeroId);
   engine.setIronMode(selectedIronMode);
+  engine.setBossRushMode(selectedBossRush);
   engine.setDifficulty(selectedDifficulty);
   engine.setStage(selectedStageId);
   renderStagePicker();
   updateTitleBestRecord();
   updateAchievementIndicators();
   updateStarUpgradeIndicators();
+  updateDailyChallengeButton();
   updateHeroPickTip(selectedHeroId);
   updateDifficultyTip(selectedDifficulty);
   overlayTitle.classList.remove('hidden');
@@ -5257,9 +5622,14 @@ window.addEventListener('keydown', (ev) => {
     if (key === 'Enter' || key === ' ') {
       ev.preventDefault();
       overlayChapter.classList.add('hidden');
-      launchSelectedStage();
+      if (pendingDailyConfig) {
+        launchDailyChallenge(pendingDailyConfig);
+      } else {
+        launchSelectedStage();
+      }
     } else if (key === 'Escape') {
       ev.preventDefault();
+      pendingDailyConfig = null;
       overlayChapter.classList.add('hidden');
       overlayTitle.classList.remove('hidden');
     }
@@ -5376,6 +5746,7 @@ async function bootstrap(): Promise<void> {
 
   applyHero(selectedHeroId, false);
   applyIronMode(selectedIronMode, false);
+  applyBossRushMode(selectedBossRush, false);
   applyDifficulty(selectedDifficulty, false);
   applyStage(selectedStageId, false);
   setHelpTab('guide');

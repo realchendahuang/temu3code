@@ -1,10 +1,13 @@
 import { sfx } from './audio';
 import {
   ACHIEVEMENTS,
+  BOSS_RUSH_START_GOLD,
+  BOSS_RUSH_WAVES,
   closestStageRoadSample,
   DIFFICULTY_CONFIG,
   ENEMY_ARCHETYPES,
   generateEndlessWave,
+  getLocalDateKey,
   getStageConfig,
   getTowerStat,
   HERO_CONFIGS,
@@ -29,6 +32,8 @@ import type {
   AchievementId,
   ActiveHeadline,
   ComedyEffect,
+  DailyChallengeConfig,
+  DailySaveState,
   Difficulty,
   EndingId,
   Enemy,
@@ -73,6 +78,8 @@ const ACHIEVEMENTS_STORAGE_KEY = 'temu3_kingdom_achievements_v1';
 const CAREER_STORAGE_KEY = 'temu3_kingdom_career_v1';
 const IRON_STORAGE_KEY = 'temu3_kingdom_iron_v1';
 const HERO_WINS_STORAGE_KEY = 'temu3_kingdom_hero_wins_v1';
+const BOSSRUSH_STORAGE_KEY = 'temu3_kingdom_bossrush_v1';
+const DAILY_STORAGE_KEY = 'temu3_kingdom_daily_v1';
 const GOLD_HUD_TARGET_X = 135;
 const GOLD_HUD_TARGET_Y = 32;
 const MAX_FLYING_COINS = 35;
@@ -223,6 +230,7 @@ function createEmptyStarUpgrades(): StarUpgradeState {
     vip_carpet: 0,
     thick_rug: 0,
     media_school: 0,
+    anti_air: 0,
   };
 }
 
@@ -383,6 +391,96 @@ export function saveHeroWin(heroId: HeroId): void {
   }
 }
 
+export function loadStageBossRushCleared(stageId: StageId): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    const raw = localStorage.getItem(BOSSRUSH_STORAGE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as Partial<Record<StageId, unknown>> | null;
+    if (!parsed || typeof parsed !== 'object') return false;
+    return parsed[stageId] === true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveStageBossRushCleared(stageId: StageId): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const map: Partial<Record<StageId, boolean>> = {};
+    const raw = localStorage.getItem(BOSSRUSH_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<Record<StageId, unknown>> | null;
+      if (parsed && typeof parsed === 'object') {
+        for (const id of STAGE_ORDER) {
+          if (parsed[id] === true) map[id] = true;
+        }
+      }
+    }
+    map[stageId] = true;
+    localStorage.setItem(BOSSRUSH_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function createEmptyDailyState(): DailySaveState {
+  return {
+    lastClearedDate: null,
+    streak: 0,
+    totalCleared: 0,
+  };
+}
+
+export function loadDailyState(): DailySaveState {
+  try {
+    if (typeof localStorage === 'undefined') return createEmptyDailyState();
+    const raw = localStorage.getItem(DAILY_STORAGE_KEY);
+    if (!raw) return createEmptyDailyState();
+    const parsed = JSON.parse(raw) as Partial<DailySaveState> | null;
+    if (!parsed || typeof parsed !== 'object') return createEmptyDailyState();
+    return {
+      lastClearedDate:
+        typeof parsed.lastClearedDate === 'string' && parsed.lastClearedDate.length > 0
+          ? parsed.lastClearedDate
+          : null,
+      streak: sanitizeNonNegInt(parsed.streak),
+      totalCleared: sanitizeNonNegInt(parsed.totalCleared),
+    };
+  } catch {
+    return createEmptyDailyState();
+  }
+}
+
+export function isTodayDailyCleared(): boolean {
+  const state = loadDailyState();
+  return state.lastClearedDate === getLocalDateKey();
+}
+
+export function markTodayDailyCleared(): DailySaveState {
+  const today = getLocalDateKey();
+  const cur = loadDailyState();
+  if (cur.lastClearedDate === today) {
+    return cur;
+  }
+  const yesterdayDate = new Date();
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const yesterday = getLocalDateKey(yesterdayDate);
+  const next: DailySaveState = {
+    lastClearedDate: today,
+    streak: cur.lastClearedDate === yesterday ? cur.streak + 1 : 1,
+    totalCleared: cur.totalCleared + 1,
+  };
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(DAILY_STORAGE_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
 export function resetAllLocalProgress(): void {
   try {
     if (typeof localStorage === 'undefined') return;
@@ -393,11 +491,14 @@ export function resetAllLocalProgress(): void {
       'temu3_kingdom_best_studio_v1',
       'temu3_kingdom_best_court_v1',
       'temu3_kingdom_best_yacht_v1',
+      'temu3_kingdom_best_moon_v1',
       STAR_UPGRADE_STORAGE_KEY,
       ACHIEVEMENTS_STORAGE_KEY,
       CAREER_STORAGE_KEY,
       IRON_STORAGE_KEY,
       HERO_WINS_STORAGE_KEY,
+      BOSSRUSH_STORAGE_KEY,
+      DAILY_STORAGE_KEY,
     ];
     for (const key of keysToRemove) {
       try {
@@ -417,6 +518,8 @@ export class GameEngine {
   public heroId: HeroId = 'theo';
   public difficulty: Difficulty = 'normal';
   public ironMode = false;
+  public bossRushMode = false;
+  public activeDaily: DailyChallengeConfig | null = null;
   public activeHeadline: ActiveHeadline | null = null;
   public activePolicies: PolicyId[] = [];
   public pendingPolicies: PolicyChoice[] | null = null;
@@ -583,6 +686,19 @@ export class GameEngine {
         radius: 210,
       };
     }
+    if (this.stageId === 'moon') {
+      return {
+        kind: 'thruster',
+        x: 575,
+        y: 355,
+        cost: 55,
+        cd: 0,
+        maxCd: 25,
+        activeTimer: 0,
+        maxActive: 3.8,
+        radius: 215,
+      };
+    }
     return null;
   }
 
@@ -590,8 +706,16 @@ export class GameEngine {
     return getStageConfig(this.stageId);
   }
 
+  public getTotalCampaignWaves(): number {
+    return this.bossRushMode ? BOSS_RUSH_WAVES.length : this.getStage().waves.length;
+  }
+
   public setStage(id: StageId): void {
-    this.stageId = getStageConfig(id).id;
+    const nextStage = getStageConfig(id).id;
+    if (this.activeDaily && this.activeDaily.stageId !== nextStage) {
+      this.activeDaily = null;
+    }
+    this.stageId = nextStage;
     this.reset();
   }
 
@@ -614,6 +738,37 @@ export class GameEngine {
     this.callbacks.onHudDirty();
   }
 
+  public setBossRushMode(on: boolean): void {
+    this.bossRushMode = Boolean(on);
+    if (this.bossRushMode && this.activeDaily) {
+      this.activeDaily = null;
+    }
+    if (this.waveIndex === 0 && this.towers.length === 0 && this.time === 0) {
+      this.gold = this.getStartingGold();
+      this.maxLives = this.getInitialMaxLives();
+      this.lives = this.maxLives;
+    }
+    this.callbacks.onHudDirty();
+  }
+
+  public setDailyChallenge(cfg: DailyChallengeConfig | null): void {
+    if (!cfg) {
+      this.activeDaily = null;
+      if (this.waveIndex === 0 && this.towers.length === 0 && this.time === 0) {
+        this.gold = this.getStartingGold();
+      }
+      this.callbacks.onHudDirty();
+      return;
+    }
+    this.activeDaily = { ...cfg };
+    this.stageId = getStageConfig(cfg.stageId).id;
+    this.heroId = HERO_CONFIGS[cfg.heroId] ? cfg.heroId : 'theo';
+    this.difficulty = cfg.difficulty;
+    this.bossRushMode = false;
+    this.ironMode = false;
+    this.reset();
+  }
+
   private getInitialMaxLives(): number {
     if (this.ironMode) return 1;
     const lv = this.starUpgrades.media_school;
@@ -621,12 +776,12 @@ export class GameEngine {
   }
 
   private getStartingGold(): number {
-    const stageGold = this.getStage().startingGold;
+    const baseGold = this.bossRushMode ? BOSS_RUSH_START_GOLD : this.getStage().startingGold;
     const diffDelta = DIFFICULTY_CONFIG[this.difficulty].startGold - INITIAL_GOLD;
     const cashLv = this.starUpgrades.seed_cash;
     const cashBonus = cashLv === 2 ? 65 : cashLv === 1 ? 30 : 0;
     const ironBonus = this.ironMode ? IRON_START_GOLD_BONUS : 0;
-    return Math.max(100, stageGold + diffDelta + cashBonus + ironBonus);
+    return Math.max(100, baseGold + diffDelta + cashBonus + ironBonus);
   }
 
   private getGuardHpMult(): number {
@@ -667,12 +822,23 @@ export class GameEngine {
     return lv === 2 ? 0.76 : lv === 1 ? 0.88 : 1;
   }
 
+  private getAntiAirDamageMult(): number {
+    const lv = this.starUpgrades.anti_air;
+    return lv === 2 ? 1.32 : lv === 1 ? 1.15 : 1;
+  }
+
+  private getHeroRespawnMult(): number {
+    const lv = this.starUpgrades.anti_air;
+    return lv === 2 ? 0.65 : lv === 1 ? 0.8 : 1;
+  }
+
   public reloadStarUpgrades(): void {
     this.starUpgrades = loadStarUpgrades();
     if (this.waveIndex === 0 && this.towers.length === 0 && this.time === 0) {
       this.gold = this.getStartingGold();
       this.maxLives = this.getInitialMaxLives();
       this.lives = this.maxLives;
+      this.hero = this.createInitialHero();
     } else {
       for (const tw of this.towers) {
         if (tw.type === 'barracks') {
@@ -687,19 +853,22 @@ export class GameEngine {
   private createInitialHero(): Hero {
     const start = this.getStage().heroStart;
     const cfg = HERO_CONFIGS[this.heroId] ?? HERO_CONFIGS.theo;
+    const startLv2 = this.starUpgrades.anti_air >= 2;
+    const startHp = cfg.hp + (startLv2 ? 50 : 0);
+    const startDmg = cfg.damage + (startLv2 ? 7 : 0);
     return {
       heroId: cfg.id,
       x: start.x,
       y: start.y,
       targetX: start.x,
       targetY: start.y,
-      hp: cfg.hp,
-      maxHp: cfg.hp,
-      level: 1,
+      hp: startHp,
+      maxHp: startHp,
+      level: startLv2 ? 2 : 1,
       xp: 0,
-      nextXp: 80,
+      nextXp: startLv2 ? Math.round(80 * 1.55) : 80,
       speed: cfg.speed,
-      damage: cfg.damage,
+      damage: startDmg,
       attackTimer: 0,
       stance: 'idle',
       escortingVipId: null,
@@ -845,7 +1014,7 @@ export class GameEngine {
     let bestEnemy: Enemy | null = null;
     let bestEnemyDist = Infinity;
     for (const e of this.enemies) {
-      const yOff = e.isBoss ? 22 : 12;
+      const yOff = e.isFlying ? 26 : e.isBoss ? 22 : 12;
       const d = Math.min(Math.hypot(x - e.x, y - e.y), Math.hypot(x - e.x, y - (e.y - yOff)));
       if (d <= e.radius + 16 && d < bestEnemyDist) {
         bestEnemyDist = d;
@@ -875,8 +1044,9 @@ export class GameEngine {
   }
 
   private getPendingDraftMilestone(completedWave: number): number | null {
-    const milestones = [3, 6, 9];
-    for (let w = 14; w <= completedWave; w += 4) {
+    const milestones = this.bossRushMode ? [1, 3, 5] : [3, 6, 9];
+    const endlessStart = this.bossRushMode ? 10 : 14;
+    for (let w = endlessStart; w <= completedWave; w += 4) {
       milestones.push(w);
     }
     for (const m of milestones) {
@@ -993,6 +1163,7 @@ export class GameEngine {
       this.gold = this.getStartingGold();
       this.maxLives = this.getInitialMaxLives();
       this.lives = this.maxLives;
+      this.hero = this.createInitialHero();
     }
     if (this.careerRunCounted) {
       this.careerRunCounted = false;
@@ -1024,7 +1195,7 @@ export class GameEngine {
     this.careerRecordedVips = this.stats.vipsEscorted;
     this.careerRecordedGoldStolen = this.stats.goldStolen;
 
-    if (this.endlessMode && this.waveIndex > this.getStage().waves.length) {
+    if (this.endlessMode && this.waveIndex > this.getTotalCampaignWaves()) {
       career.bestEndlessWave = Math.max(career.bestEndlessWave, this.waveIndex);
     }
 
@@ -1073,12 +1244,20 @@ export class GameEngine {
     if (fiveDayCleared) {
       this.unlockAchievement('series_grandmaster');
     }
-    const sixDayCleared = STAGE_ORDER.every((id) => {
+    const sixDayIds: StageId[] = ['meadow', 'bridge', 'furnace', 'studio', 'court', 'yacht'];
+    const sixDayCleared = sixDayIds.every((id) => {
       const rec = loadStageBestRecord(id);
       return rec !== null && rec.wave >= 10 && rec.stars >= 1;
     });
     if (sixDayCleared) {
       this.unlockAchievement('six_day_mogul');
+    }
+    const sevenDayCleared = STAGE_ORDER.every((id) => {
+      const rec = loadStageBestRecord(id);
+      return rec !== null && rec.wave >= 10 && rec.stars >= 1;
+    });
+    if (sevenDayCleared) {
+      this.unlockAchievement('seven_day_emperor');
     }
   }
 
@@ -1162,17 +1341,43 @@ export class GameEngine {
     return 1;
   }
 
+  private applyDailyWaveMutator(def: WaveDef): WaveDef {
+    if (this.activeDaily?.mutator !== 'drone_swarm') return def;
+    const bonusCount = def.waveNumber >= 5 ? 3 : 2;
+    const lowerUnlock = this.getStage().entryMarkers[1].unlockWave;
+    const dualActive = this.bossRushMode || def.waveNumber >= lowerUnlock || lowerUnlock <= 1;
+    const absEvents: Array<{ t: number; lane: 0 | 1; entityType: EnemyKind | 'vip' }> = [];
+    let acc = 0;
+    for (const ev of def.events) {
+      acc += ev.delay;
+      absEvents.push({ t: acc, lane: ev.lane, entityType: ev.entityType });
+    }
+    for (let i = 0; i < bonusCount; i++) {
+      const tSpawn = 2.8 + i * 4.4;
+      const lane = (dualActive ? i % 2 : 0) as 0 | 1;
+      absEvents.push({ t: tSpawn, lane, entityType: 'drone' });
+    }
+    absEvents.sort((a, b) => a.t - b.t);
+    let prev = 0;
+    const merged: SpawnEvent[] = absEvents.map((r) => {
+      const delay = Math.max(0, r.t - prev);
+      prev = r.t;
+      return { delay, lane: r.lane, entityType: r.entityType };
+    });
+    return { ...def, events: merged };
+  }
+
   public getNextWaveDef(): WaveDef {
     const nextNum = this.waveIndex + 1;
-    const waves = this.getStage().waves;
-    if (nextNum <= waves.length) return waves[nextNum - 1];
-    return generateEndlessWave(nextNum);
+    const waves = this.bossRushMode ? BOSS_RUSH_WAVES : this.getStage().waves;
+    const baseDef = nextNum <= waves.length ? waves[nextNum - 1] : generateEndlessWave(nextNum);
+    return this.applyDailyWaveMutator(baseDef);
   }
 
   public canCallNextWave(): boolean {
     if (this.gameOver || this.pendingPolicies !== null) return false;
     if (this.victoryShown && !this.endlessMode) return false;
-    if (!this.endlessMode && this.waveIndex >= this.getStage().waves.length) return false;
+    if (!this.endlessMode && this.waveIndex >= this.getTotalCampaignWaves()) return false;
     if (this.waveIndex === 0) return true;
     // Allow early call once current wave's spawns are done
     return this.spawnQueue.length === 0;
@@ -1188,7 +1393,7 @@ export class GameEngine {
   public callNextWave(): void {
     if (!this.canCallNextWave()) return;
     const stage = this.getStage();
-    const totalCampaignWaves = stage.waves.length;
+    const totalCampaignWaves = this.getTotalCampaignWaves();
     const badge0 = stage.entryBadges[0];
     const bonusFxX = badge0.x + 72;
     const bonusFxY = badge0.y - 10;
@@ -1228,10 +1433,19 @@ export class GameEngine {
         : def.waveNumber > totalCampaignWaves
           ? 'endless'
           : 'normal';
-    const localizedDesc =
-      def.waveNumber <= totalCampaignWaves
-        ? t(this.lang, `wave.${stage.id}.${def.waveNumber}`)
-        : t(this.lang, 'wave.endless', { n: def.waveNumber });
+    let localizedDesc: string;
+    if (def.waveNumber > totalCampaignWaves) {
+      localizedDesc = t(this.lang, 'wave.endless', { n: def.waveNumber });
+    } else if (this.bossRushMode) {
+      const bossEv = def.events.find(
+        (ev) => ev.entityType !== 'vip' && ENEMY_ARCHETYPES[ev.entityType].isBoss
+      );
+      const bossKind = bossEv && bossEv.entityType !== 'vip' ? bossEv.entityType : 'orbital';
+      const bossName = t(this.lang, `enemy.${bossKind}.name`);
+      localizedDesc = t(this.lang, 'bossRush.waveTitle', { n: def.waveNumber, boss: bossName });
+    } else {
+      localizedDesc = t(this.lang, `wave.${stage.id}.${def.waveNumber}`);
+    }
     let bannerTitle: string;
     let bannerSubtitle: string;
     if (tone === 'boss') {
@@ -1258,7 +1472,13 @@ export class GameEngine {
       tone,
     };
 
-    sfx.waveHorn();
+    if (this.bossRushMode && def.waveNumber === 1) {
+      const extRushSfx = sfx as unknown as { bossRushHorn?: () => void };
+      if (extRushSfx.bossRushHorn) extRushSfx.bossRushHorn();
+      else sfx.waveHorn();
+    } else {
+      sfx.waveHorn();
+    }
     if (def.waveNumber === totalCampaignWaves) {
       const bossToastKey = def.events.some((ev) => ev.entityType === 'blogger')
         ? 'toast.bossIncomingBlogger'
@@ -1270,7 +1490,9 @@ export class GameEngine {
               ? 'toast.bossIncomingJudge'
               : def.events.some((ev) => ev.entityType === 'shark')
                 ? 'toast.bossIncomingShark'
-                : 'toast.bossIncoming';
+                : def.events.some((ev) => ev.entityType === 'orbital')
+                  ? 'toast.bossIncomingOrbital'
+                  : 'toast.bossIncoming';
       this.callbacks.onToast(t(this.lang, bossToastKey), 'warn');
     } else {
       this.callbacks.onToast(
@@ -1314,7 +1536,10 @@ export class GameEngine {
   }
 
   public getTowerCost(baseCost: number): number {
-    return this.hasPolicy('temu_flash_sale') ? Math.max(10, Math.round(baseCost * 0.8)) : baseCost;
+    let mult = 1;
+    if (this.hasPolicy('temu_flash_sale')) mult *= 0.8;
+    if (this.activeDaily?.mutator === 'turbo_economy') mult *= 0.85;
+    return mult === 1 ? baseCost : Math.max(10, Math.round(baseCost * mult));
   }
 
   public buildTower(padId: string, type: TowerBaseType): boolean {
@@ -1346,6 +1571,7 @@ export class GameEngine {
       totalDamage: 0,
       goldEarned: 0,
       jamTimer: 0,
+      frozenTimer: 0,
     };
     this.towers.push(tower);
     this.builtBaseTypes.add(type);
@@ -1645,7 +1871,7 @@ export class GameEngine {
         py = pick.y + (Math.random() - 0.5) * 18;
       } else {
         const lowerUnlockWave = this.getStage().entryMarkers[1].unlockWave;
-        const dualActive = this.waveIndex >= lowerUnlockWave || lowerUnlockWave <= 1;
+        const dualActive = this.bossRushMode || this.waveIndex >= lowerUnlockWave || lowerUnlockWave <= 1;
         const lane = (dualActive ? i % 2 : 0) as 0 | 1;
         const pt = sampleStagePathAt(this.stageId, lane, 320 + Math.random() * 520, 0);
         px = pt.x;
@@ -1696,7 +1922,7 @@ export class GameEngine {
     const trapped: Enemy[] = [];
     const remainingEnemies: Enemy[] = [];
     for (const e of this.enemies) {
-      if (!e.isBoss && trapped.length < 8 && Math.hypot(e.x - x, e.y - y) <= radius) {
+      if (!e.isBoss && !e.isFlying && trapped.length < 8 && Math.hypot(e.x - x, e.y - y) <= radius) {
         if (e.engagedByGuardId !== null) {
           this.releaseGuardFromEnemy(e.engagedByGuardId, e.id);
           e.engagedByGuardId = null;
@@ -1846,12 +2072,12 @@ export class GameEngine {
       this.screenShake = Math.max(this.screenShake, 9);
 
       for (const e of [...this.enemies]) {
-        if (Math.hypot(e.x - this.hero.x, e.y - this.hero.y) <= 170) {
+        if (!e.isFlying && Math.hypot(e.x - this.hero.x, e.y - this.hero.y) <= 170) {
           this.damageEnemy(e, 140, 'true');
         }
       }
       for (const e of this.enemies) {
-        if (Math.hypot(e.x - this.hero.x, e.y - this.hero.y) <= 230) {
+        if (!e.isFlying && Math.hypot(e.x - this.hero.x, e.y - this.hero.y) <= 230) {
           if (e.engagedByGuardId !== null) {
             this.releaseGuardFromEnemy(e.engagedByGuardId, e.id);
             e.engagedByGuardId = null;
@@ -1888,6 +2114,85 @@ export class GameEngine {
       else sfx.apology();
       extInternSfx.playVoice?.('intern');
       this.callbacks.onToast(t(this.lang, 'toast.internBlame'), 'good');
+      this.callbacks.onHudDirty();
+      return true;
+    }
+
+    if (this.heroId === 'ai_bot') {
+      this.hero.apologyAuraTimer = 3.2;
+      this.leakAlarm = Math.max(0, this.leakAlarm - 20);
+      this.screenShake = Math.max(this.screenShake, 7);
+
+      const holoOffsets = [
+        { x: -32, y: -16 },
+        { x: 32, y: -16 },
+        { x: -28, y: 22 },
+        { x: 28, y: 22 },
+      ];
+      for (const off of holoOffsets) {
+        const gx = Math.max(40, Math.min(1180, this.hero.x + off.x));
+        const gy = Math.max(75, Math.min(660, this.hero.y + off.y));
+        this.guards.push({
+          id: this.nextId++,
+          towerId: null,
+          x: gx,
+          y: gy,
+          homeX: gx,
+          homeY: gy,
+          hp: 150,
+          maxHp: 150,
+          damage: 18,
+          armor: 0.2,
+          attackTimer: 0,
+          attackCooldown: 0.78,
+          engagedEnemyId: null,
+          respawnTimer: 0,
+          alive: true,
+          facing: -1,
+          walkPhase: Math.random() * 6,
+          hitFlash: 0,
+          lungeTimer: 0,
+          tempLife: 9.0,
+          variant: 'holo',
+          zapTimer: 0.25,
+          salutingVip: false,
+        });
+      }
+
+      for (const e of [...this.enemies]) {
+        if (Math.hypot(e.x - this.hero.x, e.y - this.hero.y) <= 165) {
+          this.damageEnemy(e, 90, 'true');
+        }
+      }
+
+      this.pushComedyEffect({
+        kind: 'aiSwarm',
+        x: this.hero.x,
+        y: this.hero.y - 14,
+        radius: 165,
+        life: 1.35,
+        maxLife: 1.35,
+      });
+      this.pushParticle({
+        x: this.hero.x,
+        y: this.hero.y - 14,
+        vx: 0,
+        vy: 0,
+        size: 165,
+        color: '#22d3ee',
+        life: 0.5,
+        maxLife: 0.5,
+        ring: true,
+      });
+      this.spawnBurst(this.hero.x, this.hero.y - 14, '#22d3ee', 26, 150);
+      const extAiSfx = sfx as unknown as {
+        aiCloneSwarm?: () => void;
+        playVoice?: (s: string) => void;
+      };
+      if (extAiSfx.aiCloneSwarm) extAiSfx.aiCloneSwarm();
+      else sfx.apology();
+      extAiSfx.playVoice?.('ai_bot');
+      this.callbacks.onToast(t(this.lang, 'toast.aiSwarm'), 'good');
       this.callbacks.onHudDirty();
       return true;
     }
@@ -1995,7 +2300,7 @@ export class GameEngine {
     if (g.kind === 'roadblock') {
       this.screenShake = Math.max(this.screenShake, 7);
       for (const e of this.enemies) {
-        if (Math.hypot(e.x - g.x, e.y - g.y) <= g.radius) {
+        if (!e.isFlying && Math.hypot(e.x - g.x, e.y - g.y) <= g.radius) {
           e.stunTimer = Math.max(e.stunTimer, 0.7);
         }
       }
@@ -2129,7 +2434,7 @@ export class GameEngine {
       if (extFiliSfx.filibusterDump) extFiliSfx.filibusterDump();
       else sfx.rugSweep();
       this.callbacks.onToast(t(this.lang, 'gadget.filibuster.toast'), 'good');
-    } else {
+    } else if (g.kind === 'champagne') {
       // 'champagne' (Day 6 IPO Yacht Champagne Cannon)
       this.screenShake = Math.max(this.screenShake, 8);
       for (const e of this.enemies) {
@@ -2190,6 +2495,67 @@ export class GameEngine {
       if (extChampSfx.champagnePop) extChampSfx.champagnePop();
       else sfx.vipSuccess();
       this.callbacks.onToast(t(this.lang, 'gadget.champagne.toast'), 'good');
+    } else if (g.kind === 'thruster') {
+      // 'thruster' (Day 7 Launchpad Rocket Thruster Test)
+      this.screenShake = Math.max(this.screenShake, 12);
+      for (const e of [...this.enemies]) {
+        if (Math.hypot(e.x - g.x, e.y - g.y) <= g.radius + e.radius * 0.4) {
+          e.burnTimer = Math.max(e.burnTimer ?? 0, 3.5);
+          e.burnDps = Math.max(e.burnDps ?? 0, 24);
+          e.thrusterToasted = true;
+          this.damageEnemy(e, 165, 'true');
+        }
+      }
+      if (this.leakPuddles.length > 0) {
+        const keptPuddles: LeakPuddle[] = [];
+        for (const lp of this.leakPuddles) {
+          if (Math.hypot(lp.x - g.x, lp.y - g.y) <= g.radius + lp.radius) {
+            this.spawnBurst(lp.x, lp.y, '#fb923c', 7, 70);
+          } else {
+            keptPuddles.push(lp);
+          }
+        }
+        this.leakPuddles = keptPuddles;
+      }
+      for (const v of this.vips) {
+        if (
+          !v.fleeing &&
+          !v.thrusterToasted &&
+          Math.hypot(v.x - g.x, v.y - g.y) <= g.radius
+        ) {
+          v.thrusterToasted = true;
+          this.gold += 35;
+          this.spawnFlyingCoins(v.x, v.y - 18, 35, 3);
+          this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.thrusterVip'), '#fde047', 1.2);
+          this.spawnBurst(v.x, v.y - 14, '#fb923c', 10, 85);
+        }
+      }
+      this.pushComedyEffect({
+        kind: 'thrusterBlast',
+        x: g.x,
+        y: g.y,
+        radius: g.radius,
+        life: 1.4,
+        maxLife: 1.4,
+      });
+      this.pushParticle({
+        x: g.x,
+        y: g.y,
+        vx: 0,
+        vy: 0,
+        size: g.radius,
+        color: '#fb923c',
+        life: 0.56,
+        maxLife: 0.56,
+        ring: true,
+      });
+      this.spawnBurst(g.x, g.y, '#fb923c', 32, 175);
+      this.spawnBurst(g.x, g.y, '#38bdf8', 16, 130);
+      this.addFloatText(g.x, g.y - 68, t(this.lang, 'float.thrusterBlast'), '#fb923c', 1.28);
+      const extThrusterSfx = sfx as unknown as { thrusterBlast?: () => void };
+      if (extThrusterSfx.thrusterBlast) extThrusterSfx.thrusterBlast();
+      else sfx.mortarBoom();
+      this.callbacks.onToast(t(this.lang, 'gadget.thruster.toast'), 'good');
     }
 
     this.callbacks.onHudDirty();
@@ -2223,7 +2589,7 @@ export class GameEngine {
 
     // Spawn 3–6 armored auditors rushing from left entrances (scales in Endless)
     const stage = this.getStage();
-    const totalCampaignWaves = stage.waves.length;
+    const totalCampaignWaves = this.getTotalCampaignWaves();
     const lowerUnlockWave = stage.entryMarkers[1].unlockWave;
     const count =
       this.waveIndex > totalCampaignWaves
@@ -2232,7 +2598,7 @@ export class GameEngine {
           ? 4
           : 3;
     for (let i = 0; i < count; i++) {
-      const dualActive = this.waveIndex >= lowerUnlockWave || lowerUnlockWave <= 1;
+      const dualActive = this.bossRushMode || this.waveIndex >= lowerUnlockWave || lowerUnlockWave <= 1;
       const lane = (dualActive ? i % 2 : 0) as 0 | 1;
       const e = this.spawnEnemy('auditor', lane);
       e.enraged = true;
@@ -2251,7 +2617,7 @@ export class GameEngine {
   private createEnemyInstance(kind: EnemyKind, lane: 0 | 1): Enemy {
     const arch = ENEMY_ARCHETYPES[kind];
     const diff = DIFFICULTY_CONFIG[this.difficulty];
-    const endlessTier = Math.max(0, this.waveIndex - this.getStage().waves.length);
+    const endlessTier = Math.max(0, this.waveIndex - this.getTotalCampaignWaves());
     const endlessHpScale =
       endlessTier > 0 ? 1 + endlessTier * 0.16 + endlessTier * endlessTier * 0.015 : 1;
     const endlessDmgScale = endlessTier > 0 ? 1 + endlessTier * 0.08 : 1;
@@ -2275,6 +2641,7 @@ export class GameEngine {
       lifeCost: arch.lifeCost,
       radius: arch.radius,
       isBoss: arch.isBoss,
+      isFlying: Boolean(arch.isFlying),
       engagedByGuardId: null,
       engagedByHero: false,
       attackTimer: 0.4,
@@ -2300,7 +2667,9 @@ export class GameEngine {
                 ? 4.4
                 : kind === 'shark'
                   ? 4.5
-                  : 4.5,
+                  : kind === 'orbital'
+                    ? 4.6
+                    : 4.5,
       spotlightDebuffTimer: 0,
       clipTimer: kind === 'troll' ? 3.8 : undefined,
       healAuraTimer: kind === 'lawyer' ? 3.6 : undefined,
@@ -2308,6 +2677,10 @@ export class GameEngine {
       soakedTimer: 0,
       confusedTimer: 0,
       champagneToasted: false,
+      burnTimer: 0,
+      burnDps: 0,
+      droneFlashed: false,
+      thrusterToasted: false,
     };
   }
 
@@ -2322,7 +2695,8 @@ export class GameEngine {
         kind === 'gdpr' ||
         kind === 'streamer' ||
         kind === 'judge' ||
-        kind === 'shark'
+        kind === 'shark' ||
+        kind === 'orbital'
       ) {
         (sfx as unknown as { playVoice?: (s: string) => void }).playVoice?.(kind);
       }
@@ -2339,6 +2713,7 @@ export class GameEngine {
     const vipSpeedMult = (hasFirstClass ? 1.25 : 1) * (hasTinyTos ? 0.88 : 1);
     const vipBonus =
       (hasFirstClass ? 45 : 0) + (hasTinyTos ? 20 : 0) + this.getVipPayoutUpgradeBonus();
+    const dailyVipMult = this.activeDaily?.mutator === 'double_vip' ? 2 : 1;
     const v: VipUnit = {
       id: this.nextId++,
       lane,
@@ -2347,13 +2722,14 @@ export class GameEngine {
       y: pos.y,
       laneOffset,
       baseSpeed: 54 * vipSpeedMult,
-      payout: VIP_PAYOUT + vipBonus,
+      payout: (VIP_PAYOUT + vipBonus) * dailyVipMult,
       escortedByHero: false,
       escortTime: 0,
       aoeShieldUsed: false,
       faceFlipped: false,
       spotlightTipped: false,
       champagneToasted: false,
+      thrusterToasted: false,
       fleeing: false,
       fleeTimer: 0,
       walkPhase: Math.random() * 6,
@@ -2731,6 +3107,23 @@ export class GameEngine {
         this.callbacks.onHudDirty();
       }
 
+      // Day 7 Launchpad Rocket Thruster fireworks bonus: each VIP inside pays +$35 once!
+      if (
+        this.stageGadget &&
+        this.stageGadget.kind === 'thruster' &&
+        this.stageGadget.activeTimer > 0 &&
+        !v.thrusterToasted &&
+        Math.hypot(v.x - this.stageGadget.x, v.y - this.stageGadget.y) <= this.stageGadget.radius
+      ) {
+        v.thrusterToasted = true;
+        this.gold += 35;
+        this.spawnFlyingCoins(v.x, v.y - 18, 35, 3);
+        this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.thrusterVip'), '#fde047', 1.2);
+        this.spawnBurst(v.x, v.y - 14, '#fb923c', 10, 85);
+        sfx.coin();
+        this.callbacks.onHudDirty();
+      }
+
       if (v.dist >= path.totalLength - 8) {
         // Reached Castle!
         const doubled = v.escortTime >= 1.2 || heroNear;
@@ -2739,8 +3132,9 @@ export class GameEngine {
           (this.hasPolicy('tiny_grey_tos') ? 20 : 0) +
           this.getVipPayoutUpgradeBonus();
         const basePay = (doubled ? VIP_ESCORT_PAYOUT : VIP_PAYOUT) + policyBonus;
-        const pay =
-          this.activeHeadline?.id === 'vip_bonus' ? Math.round(basePay * 1.5) : basePay;
+        const headlineMult = this.activeHeadline?.id === 'vip_bonus' ? 1.5 : 1;
+        const dailyVipMult = this.activeDaily?.mutator === 'double_vip' ? 2 : 1;
+        const pay = Math.round(basePay * headlineMult * dailyVipMult);
         this.gold += pay;
         this.stats.vipsEscorted++;
         if (doubled) {
@@ -2845,7 +3239,10 @@ export class GameEngine {
     ) {
       const auraR = cfg.auraRadius ?? 155;
       const buffedTower = this.towers.find(
-        (tw) => (tw.jamTimer ?? 0) <= 0 && Math.hypot(tw.x - h.x, tw.y - h.y) <= auraR
+        (tw) =>
+          (tw.jamTimer ?? 0) <= 0 &&
+          (tw.frozenTimer ?? 0) <= 0 &&
+          Math.hypot(tw.x - h.x, tw.y - h.y) <= auraR
       );
       if (buffedTower) {
         this.lastInternAuraFloatAt = this.time;
@@ -2955,7 +3352,13 @@ export class GameEngine {
         h.bubbleText = list[Math.floor(Math.random() * list.length)];
         h.bubbleTimer = 2.4;
         const vipVoice =
-          h.heroId === 'pr_queen' ? 'pr_queen' : h.heroId === 'intern' ? 'intern' : 'theo_vip';
+          h.heroId === 'pr_queen'
+            ? 'pr_queen'
+            : h.heroId === 'intern'
+              ? 'intern'
+              : h.heroId === 'ai_bot'
+                ? 'ai_bot'
+                : 'theo_vip';
         (sfx as unknown as { playVoice?: (s: string) => void }).playVoice?.(vipVoice);
       }
       this.heroRegenIdle += dt;
@@ -2967,8 +3370,9 @@ export class GameEngine {
       }
     } else {
       h.escortingVipId = null;
-      if (h.heroId === 'pr_queen') {
-        // Ranged controller: fires crisp cyan Spin Memo projectiles up to 148px (never hurts VIPs!)
+      if (h.heroId === 'pr_queen' || h.heroId === 'ai_bot') {
+        // Ranged anti-air & ground hero ('pr_queen' Spin Memo or 'ai_bot' Plasma Bolt — never hurts VIPs!)
+        const isAiBot = h.heroId === 'ai_bot';
         let target: Enemy | null = null;
         for (const e of this.enemies) {
           if (Math.hypot(e.x - h.x, e.y - h.y) > cfg.attackRange) continue;
@@ -2988,6 +3392,7 @@ export class GameEngine {
             this.lastHeroRageAt = this.time;
             h.attackTimer = cfg.attackCooldown;
             h.lungeTimer = 0.2;
+            const tgtYOff = target.isFlying ? 32 : 14;
             this.projectiles.push({
               id: this.nextId++,
               kind: 'magic',
@@ -2996,25 +3401,28 @@ export class GameEngine {
               startX: h.x + h.facing * 12,
               startY: h.y - 24,
               targetX: target.x,
-              targetY: target.y - 14,
+              targetY: target.y - tgtYOff,
               targetEnemyId: target.id,
               progress: 0,
-              duration: 0.24,
-              arcHeight: 16,
+              duration: isAiBot ? 0.2 : 0.24,
+              arcHeight: isAiBot ? 10 : 16,
               damage: h.damage,
               damageType: 'magic',
               splashRadius: 0,
-              slowAmount: 0.25,
-              slowDuration: 1.8,
+              slowAmount: isAiBot ? undefined : 0.25,
+              slowDuration: isAiBot ? undefined : 1.8,
               hitsVip: false,
+              invoiceChance: isAiBot ? 0.25 : undefined,
             });
-            this.spawnBurst(h.x + h.facing * 14, h.y - 22, '#22d3ee', 5, 65);
+            this.spawnBurst(h.x + h.facing * 14, h.y - 22, isAiBot ? '#38bdf8' : '#22d3ee', 5, 65);
             sfx.magic();
             if (!h.bubbleText && Math.random() < 0.24) {
               const list = getHeroBubbles(this.lang).rage;
               h.bubbleText = list[Math.floor(Math.random() * list.length)];
               h.bubbleTimer = 2.0;
-              (sfx as unknown as { playVoice?: (s: string) => void }).playVoice?.('pr_queen');
+              (sfx as unknown as { playVoice?: (s: string) => void }).playVoice?.(
+                isAiBot ? 'ai_bot' : 'pr_queen'
+              );
             }
           }
         } else {
@@ -3023,10 +3431,11 @@ export class GameEngine {
           this.heroRegenIdle += dt;
         }
       } else {
-        // Melee hero ('theo' or 'intern')
+        // Melee ground hero ('theo' or 'intern') — cannot engage or hit flying enemies!
         let target: Enemy | null = null;
         let bestDist = Math.max(78, cfg.attackRange + 34);
         for (const e of this.enemies) {
+          if (e.isFlying) continue;
           const d = Math.hypot(e.x - h.x, e.y - h.y);
           if (d < bestDist) {
             bestDist = d;
@@ -3052,14 +3461,14 @@ export class GameEngine {
             sfx.megaphone();
 
             if (h.heroId === 'intern') {
-              // Coffee Splash melee + 65% AoE in 50px radius (never hurts VIPs!)
+              // Coffee Splash melee + 65% AoE in 50px radius (skips flying enemies & never hurts VIPs!)
               const splashX = target.x;
               const splashY = target.y;
               const splashR = cfg.splashRadius ?? 50;
               const splashDmg = Math.max(1, Math.round(h.damage * 0.65));
               this.damageEnemy(target, h.damage, 'physical');
               for (const other of [...this.enemies]) {
-                if (other.id === target.id) continue;
+                if (other.id === target.id || other.isFlying) continue;
                 if (Math.hypot(other.x - splashX, other.y - splashY) <= splashR) {
                   this.damageEnemy(other, splashDmg, 'physical');
                 }
@@ -3080,9 +3489,9 @@ export class GameEngine {
                 (sfx as unknown as { playVoice?: (s: string) => void }).playVoice?.('intern');
               }
             } else {
-              // Theo Megaphone sonic cone hits up to 3 nearby enemies with instant knockback!
+              // Theo Megaphone sonic cone hits up to 3 nearby ground enemies with instant knockback!
               const hitTargets = this.enemies
-                .filter((e) => Math.hypot(e.x - h.x, e.y - h.y) <= 86)
+                .filter((e) => !e.isFlying && Math.hypot(e.x - h.x, e.y - h.y) <= 86)
                 .slice(0, 3);
               for (const ht of hitTargets) {
                 this.damageEnemy(ht, h.damage, 'physical');
@@ -3194,7 +3603,7 @@ export class GameEngine {
       if (!g.alive) {
         if (g.tempLife !== undefined) continue;
         const tw = this.towers.find((t0) => t0.id === g.towerId);
-        if (!tw || (tw.jamTimer ?? 0) <= 0) {
+        if (!tw || ((tw.jamTimer ?? 0) <= 0 && (tw.frozenTimer ?? 0) <= 0)) {
           g.respawnTimer -= dt;
           if (g.respawnTimer <= 0) {
             g.alive = true;
@@ -3214,6 +3623,41 @@ export class GameEngine {
         continue;
       }
 
+      // Holo AI clones ALSO fire ranged anti-air/ground zaps every 0.95s within 115px!
+      if (g.variant === 'holo') {
+        g.zapTimer = Math.max(0, (g.zapTimer ?? 0) - dt * baseGuardRate);
+        if (g.zapTimer <= 0) {
+          let zapTarget: Enemy | null = null;
+          for (const e of this.enemies) {
+            if (Math.hypot(e.x - g.x, e.y - g.y) > 115) continue;
+            if (
+              !zapTarget ||
+              (e.isFlying && !zapTarget.isFlying) ||
+              (Boolean(e.isFlying) === Boolean(zapTarget.isFlying) && e.dist > zapTarget.dist)
+            ) {
+              zapTarget = e;
+            }
+          }
+          if (zapTarget) {
+            g.zapTimer = 0.95;
+            g.facing = zapTarget.x >= g.x ? 1 : -1;
+            g.lungeTimer = 0.2;
+            const targetY = zapTarget.y - (zapTarget.isFlying ? 34 : 14);
+            this.lightningArcs.push({
+              points: [
+                { x: g.x, y: g.y - 16 },
+                { x: zapTarget.x, y: targetY },
+              ],
+              life: 0.22,
+              maxLife: 0.22,
+              color: '#22d3ee',
+            });
+            this.spawnBurst(zapTarget.x, targetY, '#22d3ee', 5, 60);
+            this.damageEnemy(zapTarget, g.damage, 'magic');
+          }
+        }
+      }
+
       // Check if a VIP is walking right by — auto-salute!
       g.salutingVip = this.vips.some(
         (v) => !v.fleeing && Math.hypot(v.x - g.x, v.y - g.y) <= 56
@@ -3223,18 +3667,18 @@ export class GameEngine {
       let engaged: Enemy | undefined;
       if (g.engagedEnemyId !== null) {
         engaged = this.enemies.find((e) => e.id === g.engagedEnemyId);
-        if (!engaged || Math.hypot(engaged.x - g.homeX, engaged.y - g.homeY) > 155) {
+        if (!engaged || engaged.isFlying || Math.hypot(engaged.x - g.homeX, engaged.y - g.homeY) > 155) {
           if (engaged && engaged.engagedByGuardId === g.id) engaged.engagedByGuardId = null;
           g.engagedEnemyId = null;
           engaged = undefined;
         }
       }
 
-      // Look for an unengaged enemy near rally point (even stunned enemies!)
+      // Look for an unengaged ground enemy near rally point (never engages flying drones!)
       if (!engaged) {
         let bestDist = 82;
         for (const e of this.enemies) {
-          if (e.engagedByGuardId !== null || e.engagedByHero) continue;
+          if (e.isFlying || e.engagedByGuardId !== null || e.engagedByHero) continue;
           const d = Math.hypot(e.x - g.homeX, e.y - g.homeY);
           if (d < bestDist) {
             bestDist = d;
@@ -3328,10 +3772,16 @@ export class GameEngine {
   private updateEnemies(dt: number): void {
     const alive: Enemy[] = [];
     const summonedDuringTick: Enemy[] = [];
+    const burnKilled: Enemy[] = [];
+    const bossPhasesFromBurn: Enemy[] = [];
     let pendingLeakAlarm = 0;
     const spotlightActive =
       this.stageGadget !== null &&
       this.stageGadget.kind === 'spotlight' &&
+      this.stageGadget.activeTimer > 0;
+    const thrusterActive =
+      this.stageGadget !== null &&
+      this.stageGadget.kind === 'thruster' &&
       this.stageGadget.activeTimer > 0;
     const spotlightDebuffDuration = this.hasPolicy('ring_light_filter') ? 2.8 : 2.0;
 
@@ -3357,6 +3807,42 @@ export class GameEngine {
       }
       if (e.soakedTimer && e.soakedTimer > 0) {
         e.soakedTimer = Math.max(0, e.soakedTimer - dt);
+      }
+      if (
+        thrusterActive &&
+        this.stageGadget &&
+        !e.thrusterToasted &&
+        Math.hypot(e.x - this.stageGadget.x, e.y - this.stageGadget.y) <= this.stageGadget.radius
+      ) {
+        e.thrusterToasted = true;
+        e.burnTimer = Math.max(e.burnTimer ?? 0, 2.5);
+        e.burnDps = Math.max(e.burnDps ?? 0, 24);
+      }
+      if (e.burnTimer && e.burnTimer > 0) {
+        e.burnTimer = Math.max(0, e.burnTimer - dt);
+        const shieldMult = (e.bossShieldTimer ?? 0) > 0 ? 0.55 : 1;
+        const burnDmg = (e.burnDps ?? 24) * dt * shieldMult;
+        if (burnDmg > 0) {
+          if (e.hp - burnDmg <= 0) {
+            e.hp = 0.01;
+            burnKilled.push(e);
+            alive.push(e);
+            continue;
+          }
+          e.hp -= burnDmg;
+          if (e.kind === 'fork' && e.hp <= e.maxHp * 0.5 && !this.forkBoostTriggered.has(e.id)) {
+            this.forkBoostTriggered.add(e.id);
+            this.forkBoostTimers.set(e.id, 2.2);
+            e.bubbleText = t(this.lang, 'bubble.forkBurst');
+            e.bubbleTimer = 2.1;
+            this.addFloatText(e.x, e.y - 26, t(this.lang, 'float.forked'), '#38bdf8', 0.96);
+            this.spawnBurst(e.x, e.y - 10, '#38bdf8', 8, 80);
+          }
+          if (e.isBoss && e.hp <= e.maxHp * 0.5 && !this.bossPhaseTriggered.has(e.id)) {
+            this.bossPhaseTriggered.add(e.id);
+            bossPhasesFromBurn.push(e);
+          }
+        }
       }
       if (
         spotlightActive &&
@@ -3627,6 +4113,56 @@ export class GameEngine {
             e.bubbleTimer = 2.6;
             this.addFloatText(e.x, e.y - 46, t(this.lang, 'float.sharkShort'), '#f87171', 1.18);
             this.callbacks.onHudDirty();
+          } else if (e.kind === 'orbital') {
+            e.bossAuraTimer = 6.2;
+            let bestTower: Tower | null = null;
+            let bestDist = Infinity;
+            for (const tw of this.towers) {
+              if ((tw.frozenTimer ?? 0) > 0) continue;
+              const d = Math.hypot(tw.x - e.x, tw.y - e.y);
+              if (d < bestDist) {
+                bestDist = d;
+                bestTower = tw;
+              }
+            }
+            if (bestTower) {
+              bestTower.frozenTimer = 3.5;
+              this.pushComedyEffect({
+                kind: 'orbitalFreeze',
+                x: e.x,
+                y: e.y - 30,
+                toX: bestTower.x,
+                toY: bestTower.y - 24,
+                radius: 46,
+                life: 0.9,
+                maxLife: 0.9,
+              });
+              this.spawnBurst(bestTower.x, bestTower.y - 22, '#38bdf8', 14, 90);
+              this.addFloatText(
+                bestTower.x,
+                bestTower.y - 44,
+                t(this.lang, 'float.orbitalFreeze'),
+                '#38bdf8',
+                1.15
+              );
+            }
+            (sfx as unknown as { orbitalFreeze?: () => void }).orbitalFreeze?.();
+            const droneOffsets = [
+              { back: 30, side: -16 },
+              { back: 52, side: 16 },
+            ];
+            for (const off of droneOffsets) {
+              const m = this.createEnemyInstance('drone', e.lane);
+              m.dist = Math.max(10, e.dist - off.back);
+              m.laneOffset = off.side;
+              const pos = sampleStagePathAt(this.stageId, m.lane, m.dist, m.laneOffset);
+              m.x = pos.x;
+              m.y = pos.y;
+              summonedDuringTick.push(m);
+              this.spawnBurst(m.x, m.y - 26, '#38bdf8', 7, 70);
+            }
+            e.bubbleText = t(this.lang, 'bubble.orbitalFreeze');
+            e.bubbleTimer = 2.6;
           } else {
             e.bossAuraTimer = 6.0;
             this.pushParticle({
@@ -3681,11 +4217,12 @@ export class GameEngine {
         }
       }
 
-      // Intern's active Take The Blame taunt pulls nearby critics within 230px to focus Intern!
+      // Intern's active Take The Blame taunt pulls nearby ground critics within 230px to focus Intern!
       if (
         this.hero.alive &&
         (this.hero.tauntTimer ?? 0) > 0 &&
         this.hero.stance !== 'vip' &&
+        !e.isFlying &&
         !e.engagedByHero &&
         Math.hypot(e.x - this.hero.x, e.y - this.hero.y) <= 230
       ) {
@@ -3743,7 +4280,9 @@ export class GameEngine {
       const hasteBoost = (e.hasteTimer ?? 0) > 0 ? 1.28 : 1;
       const trademarkBoost = this.hasPolicy('fake_trademark') ? 1.1 : 1;
       const headlineSpeedBoost = this.activeHeadline?.id === 'viral_surge' ? 1.15 : 1;
+      const dailySpeedBoost = this.activeDaily?.mutator === 'turbo_economy' ? 1.1 : 1;
       const roadblockSlow =
+        !e.isFlying &&
         this.stageGadget &&
         this.stageGadget.kind === 'roadblock' &&
         this.stageGadget.activeTimer > 0 &&
@@ -3761,6 +4300,7 @@ export class GameEngine {
         hasteBoost *
         trademarkBoost *
         headlineSpeedBoost *
+        dailySpeedBoost *
         (1 - effectiveSlow);
 
       e.dist += speed * dt;
@@ -3774,6 +4314,24 @@ export class GameEngine {
       }
       e.x = pos.x;
       e.y = pos.y;
+
+      // Paparazzi Drone mid-path aerial flash (once per drone at >= 48% path length!)
+      if (e.kind === 'drone' && !e.droneFlashed && e.dist >= path.totalLength * 0.48) {
+        e.droneFlashed = true;
+        const droneAlarm = 3 * (this.hasPolicy('nda_blanket') ? 0.5 : 1);
+        pendingLeakAlarm += droneAlarm;
+        this.pushComedyEffect({
+          kind: 'droneFlash',
+          x: e.x,
+          y: e.y - 26,
+          radius: 56,
+          life: 0.45,
+          maxLife: 0.45,
+        });
+        this.addFloatText(e.x, e.y - 48, t(this.lang, 'float.droneFlash'), '#38bdf8', 1.0);
+        this.spawnBurst(e.x, e.y - 26, '#38bdf8', 7, 70);
+        (sfx as unknown as { droneBuzz?: () => void }).droneBuzz?.();
+      }
 
       // Normal Armored Code Auditors walking over uncleaned IP LOG puddles inspect each puddle once (+7% alarm, 3s CD)!
       // Already-enraged raid/boss/rug auditors are excluded to prevent exponential leak-raid loops.
@@ -3876,6 +4434,15 @@ export class GameEngine {
     }
     this.enemies = alive;
 
+    for (const bk of burnKilled) {
+      this.damageEnemy(bk, 999, 'true');
+    }
+    for (const bp of bossPhasesFromBurn) {
+      if (this.enemies.includes(bp)) {
+        this.triggerBossEnforcement(bp);
+      }
+    }
+
     // Apply puddle-inspection alarm AFTER finalizing `this.enemies` so any triggered raid appends safely
     if (pendingLeakAlarm > 0) {
       this.addLeakAlarm(pendingLeakAlarm);
@@ -3885,9 +4452,10 @@ export class GameEngine {
 
   private handleHeroDefeated(): void {
     const h = this.hero;
+    const respawnSecs = Math.max(4, Math.round(12 * this.getHeroRespawnMult() * 10) / 10);
     h.hp = 0;
     h.alive = false;
-    h.respawnTimer = 12;
+    h.respawnTimer = respawnSecs;
     h.engagedEnemyId = null;
     h.escortingVipId = null;
     h.stance = 'idle';
@@ -3907,18 +4475,25 @@ export class GameEngine {
       v.escortedByHero = false;
     }
     this.spawnBurst(h.x, h.y - 16, '#f87171', 16, 95);
-    this.addFloatText(h.x, h.y - 32, t(this.lang, 'float.ko', { s: 12 }), '#f87171', 1.25);
+    this.addFloatText(
+      h.x,
+      h.y - 32,
+      t(this.lang, 'float.ko', { s: Math.round(respawnSecs) }),
+      '#f87171',
+      1.25
+    );
     this.callbacks.onHudDirty();
   }
 
   private updateTowers(dt: number): void {
-    // Precompute active (unjammed) @bot scraper speed aura sources
+    // Precompute active (unjammed & unfrozen) @bot scraper speed aura sources
     const botAuras = this.towers.filter(
       (tw) =>
         tw.type === 'barracks' &&
         tw.level === 3 &&
         tw.branch === 'b' &&
-        (tw.jamTimer ?? 0) <= 0
+        (tw.jamTimer ?? 0) <= 0 &&
+        (tw.frozenTimer ?? 0) <= 0
     );
     const internAuraActive = this.hero.alive && this.hero.heroId === 'intern';
     const internAuraRadius = HERO_CONFIGS.intern.auraRadius ?? 155;
@@ -3928,6 +4503,10 @@ export class GameEngine {
       if (tw.recoil > 0) tw.recoil = Math.max(0, tw.recoil - dt * 5);
       if (tw.jamTimer && tw.jamTimer > 0) {
         tw.jamTimer = Math.max(0, tw.jamTimer - dt);
+        continue;
+      }
+      if (tw.frozenTimer && tw.frozenTimer > 0) {
+        tw.frozenTimer = Math.max(0, tw.frozenTimer - dt);
         continue;
       }
       if (tw.type === 'barracks') continue;
@@ -3951,8 +4530,10 @@ export class GameEngine {
       const algoMult = this.getAlgoDamageMult();
       const priority: TargetPriority = tw.targetPriority ?? 'first';
       // Honor tower targetPriority ('first' | 'strong' | 'weak') — NEVER targets Golden VIPs!
+      // Artillery cannot target flying enemies!
       let best: Enemy | null = null;
       for (const e of this.enemies) {
+        if (tw.type === 'artillery' && e.isFlying) continue;
         if (Math.hypot(e.x - tw.x, e.y - tw.y) > effectiveRange) continue;
         if (!best) {
           best = e;
@@ -4000,7 +4581,7 @@ export class GameEngine {
           startX: tw.x,
           startY: tw.y - 34,
           targetX: best.x,
-          targetY: best.y - 12,
+          targetY: best.y - (best.isFlying ? 32 : 12),
           targetEnemyId: best.id,
           progress: 0,
           duration: isSniper ? 0.16 : 0.23,
@@ -4061,7 +4642,10 @@ export class GameEngine {
               hit.push(extraConduct);
             }
           }
-          const pts = [{ x: tw.x, y: tw.y - 38 }, ...hit.map((h0) => ({ x: h0.x, y: h0.y - 14 }))];
+          const pts = [
+            { x: tw.x, y: tw.y - 38 },
+            ...hit.map((h0) => ({ x: h0.x, y: h0.y - (h0.isFlying ? 32 : 14) })),
+          ];
           this.lightningArcs.push({
             points: pts,
             life: 0.28,
@@ -4094,7 +4678,7 @@ export class GameEngine {
             startX: tw.x,
             startY: tw.y - 38,
             targetX: best.x,
-            targetY: best.y - 14,
+            targetY: best.y - (best.isFlying ? 32 : 14),
             targetEnemyId: best.id,
             progress: 0,
             duration: 0.25,
@@ -4116,10 +4700,13 @@ export class GameEngine {
         const isShock = tw.level === 3 && tw.branch === 'b';
         const shells = isYolo ? 3 : 1;
 
-        // Gather extra nearby targets in range so YOLO 3-shell volley blankets the pack
+        // Gather extra nearby ground targets in range so YOLO 3-shell volley blankets the pack
         const packTargets = isYolo
           ? this.enemies.filter(
-              (e) => e.id !== best.id && Math.hypot(e.x - tw.x, e.y - tw.y) <= effectiveRange + 20
+              (e) =>
+                !e.isFlying &&
+                e.id !== best.id &&
+                Math.hypot(e.x - tw.x, e.y - tw.y) <= effectiveRange + 20
             )
           : [];
 
@@ -4168,7 +4755,7 @@ export class GameEngine {
         const tgt = this.enemies.find((e) => e.id === p.targetEnemyId);
         if (tgt) {
           p.targetX = tgt.x;
-          p.targetY = tgt.y - 14;
+          p.targetY = tgt.y - (tgt.isFlying ? 32 : 14);
         }
       }
 
@@ -4239,6 +4826,7 @@ export class GameEngine {
 
       let dunkTriggered = false;
       for (const e of [...this.enemies]) {
+        if (e.isFlying) continue;
         const dist = Math.hypot(e.x - p.targetX, e.y - p.targetY);
         if (dist <= p.splashRadius + e.radius * 0.5) {
           const falloff = dist < p.splashRadius * 0.5 ? 1 : 0.72;
@@ -4375,6 +4963,13 @@ export class GameEngine {
       sfx.coin();
       this.callbacks.onHudDirty();
     }
+    if (p.invoiceChance && Math.random() < p.invoiceChance) {
+      this.gold += 3;
+      this.spawnFlyingCoins(tgtX, tgtY - 18, 3, 1);
+      this.addFloatText(tgtX, tgtY - 34, t(this.lang, 'float.aiInvoice'), '#22d3ee', 0.96);
+      sfx.coin();
+      this.callbacks.onHudDirty();
+    }
   }
 
   private maybePopSlash99(x: number, y: number, isCrit = false): void {
@@ -4417,6 +5012,12 @@ export class GameEngine {
     if (this.hasPolicy('ring_light_filter') && e.slowTimer > 0 && e.slowFactor > 0) {
       dmg = Math.max(1, Math.round(dmg * 1.15));
     }
+    if (sourceTowerId !== undefined && (e.isFlying || e.isBoss) && this.starUpgrades.anti_air > 0) {
+      const srcTw = this.towers.find((t0) => t0.id === sourceTowerId);
+      if (srcTw && (srcTw.type === 'archer' || srcTw.type === 'mage')) {
+        dmg = Math.max(1, Math.round(dmg * this.getAntiAirDamageMult()));
+      }
+    }
     if ((e.bossShieldTimer ?? 0) > 0) {
       dmg = Math.max(1, Math.round(dmg * 0.55));
     }
@@ -4443,7 +5044,12 @@ export class GameEngine {
       const baseReward = e.reward + (this.hasPolicy('star_patch') ? 4 : 0);
       const ironMult = this.ironMode ? IRON_KILL_GOLD_MULT : 1;
       const headlineGoldMult = this.activeHeadline?.id === 'viral_surge' ? 1.35 : 1;
-      const reward = Math.max(1, Math.round(baseReward * ironMult * headlineGoldMult));
+      const dailyDroneGoldMult =
+        this.activeDaily?.mutator === 'drone_swarm' && e.kind === 'drone' ? 1.4 : 1;
+      const reward = Math.max(
+        1,
+        Math.round(baseReward * ironMult * headlineGoldMult * dailyDroneGoldMult)
+      );
       this.gold += reward;
       this.stats.enemiesBlocked++;
       if (Math.hypot(this.hero.x - e.x, this.hero.y - e.y) <= 135) {
@@ -4499,7 +5105,9 @@ export class GameEngine {
               ? '#facc15'
               : boss.kind === 'shark'
                 ? '#ef4444'
-                : '#60a5fa';
+                : boss.kind === 'orbital'
+                  ? '#38bdf8'
+                  : '#60a5fa';
     this.spawnBurst(boss.x, boss.y - 16, accentColor, 26, 155);
     this.spawnBurst(boss.x, boss.y - 16, '#fde047', 16, 120);
     this.pushParticle({
@@ -4654,6 +5262,36 @@ export class GameEngine {
         { kind: 'troll', bubbleKey: 'bubble.trollClip', back: 84, side: 14 },
         { kind: 'troll', bubbleKey: 'bubble.trollClip', back: 100, side: 0 }
       );
+    } else if (boss.kind === 'orbital') {
+      (sfx as unknown as { orbitalFreeze?: () => void }).orbitalFreeze?.();
+      this.pushComedyEffect({
+        kind: 'orbitalFreeze',
+        x: boss.x,
+        y: boss.y - 24,
+        toX: boss.x,
+        toY: boss.y - 24,
+        radius: 170,
+        life: 0.95,
+        maxLife: 0.95,
+      });
+      boss.bossShieldTimer = 4.0;
+      boss.bubbleText = t(this.lang, 'bubble.orbitalPhase2');
+      boss.bubbleTimer = 3.4;
+      this.addLeakAlarm(10);
+      this.addFloatText(
+        boss.x,
+        boss.y - 54,
+        t(this.lang, 'float.orbitalPhase2'),
+        '#38bdf8',
+        1.38
+      );
+      this.callbacks.onToast(t(this.lang, 'float.orbitalPhase2'), 'warn');
+      escortsToSpawn.push(
+        { kind: 'drone', bubbleKey: 'float.droneFlash', back: 28, side: -16 },
+        { kind: 'drone', bubbleKey: 'float.droneFlash', back: 48, side: 16 },
+        { kind: 'lawyer', bubbleKey: 'bubble.lawyerHeal', back: 68, side: -14 },
+        { kind: 'lawyer', bubbleKey: 'bubble.lawyerHeal', back: 88, side: 14 }
+      );
     } else {
       boss.bubbleText = t(this.lang, 'bubble.gdprPhase2');
       boss.bubbleTimer = 3.2;
@@ -4772,7 +5410,10 @@ export class GameEngine {
     const anyTrapped = this.fakeRugs.some((r) => r.trapped.length > 0);
     if (this.spawnQueue.length === 0 && this.enemies.length === 0 && this.vips.length === 0 && !anyTrapped) {
       this.waveActive = false;
-      saveStageBestRecord(this.stageId, this.waveIndex, this.getStars());
+      const totalCampaignWaves = this.getTotalCampaignWaves();
+      if (!this.bossRushMode) {
+        saveStageBestRecord(this.stageId, this.waveIndex, this.getStars());
+      }
       if (this.hasPolicy('shell_company')) {
         this.gold += 18;
         this.leakAlarm = Math.max(0, this.leakAlarm - 4);
@@ -4781,12 +5422,20 @@ export class GameEngine {
         this.addFloatText(castle.x - 36, castle.y - 56, '+$18', '#fde047', 1.12);
       }
 
-      if (!this.endlessMode && this.waveIndex >= this.getStage().waves.length) {
+      if (!this.endlessMode && this.waveIndex >= totalCampaignWaves) {
         this.victoryShown = true;
         saveHeroWin(this.heroId);
         if (this.ironMode) {
           saveStageIronCleared(this.stageId);
           this.unlockAchievement('iron_mogul');
+        }
+        if (this.bossRushMode) {
+          saveStageBossRushCleared(this.stageId);
+          this.unlockAchievement('boss_rush_king');
+        }
+        if (this.activeDaily) {
+          markTodayDailyCleared();
+          this.unlockAchievement('daily_streak');
         }
         if (this.stats.vipsScared === 0) {
           this.unlockAchievement('zero_vip_harm');
@@ -4806,6 +5455,9 @@ export class GameEngine {
         if (this.stageId === 'yacht') {
           this.unlockAchievement('yacht_ipo');
         }
+        if (this.stageId === 'moon') {
+          this.unlockAchievement('moon_liftoff');
+        }
         if (loadHeroWins().length >= 3) {
           this.unlockAchievement('hero_trio');
         }
@@ -4820,7 +5472,7 @@ export class GameEngine {
         this.syncBgmIntensity();
         this.callbacks.onGameEnd('victory');
       } else {
-        if (this.endlessMode && this.waveIndex > this.getStage().waves.length) {
+        if (this.endlessMode && this.waveIndex > totalCampaignWaves) {
           const career = loadCareerStats();
           if (this.waveIndex > career.bestEndlessWave) {
             career.bestEndlessWave = this.waveIndex;
@@ -4843,7 +5495,9 @@ export class GameEngine {
   private triggerDefeat(): void {
     if (this.gameOver) return;
     this.gameOver = true;
-    saveStageBestRecord(this.stageId, Math.max(1, this.waveIndex), 0);
+    if (!this.bossRushMode) {
+      saveStageBestRecord(this.stageId, Math.max(1, this.waveIndex), 0);
+    }
     const kind: 'defeat' | 'endless_over' = this.endlessMode ? 'endless_over' : 'defeat';
     this.recordCareerOutcome(kind);
     const extLoseSfx = sfx as unknown as {

@@ -1,5 +1,7 @@
 import type {
   AchievementDef,
+  DailyChallengeConfig,
+  DailyMutatorId,
   Difficulty,
   EnemyKind,
   HeroId,
@@ -27,9 +29,10 @@ export interface HeroConfig {
   auraRadius?: number;
   splashRadius?: number;
   icon: IconName;
+  canHitFlying?: boolean;
 }
 
-export const HERO_ORDER: HeroId[] = ['theo', 'pr_queen', 'intern'];
+export const HERO_ORDER: HeroId[] = ['theo', 'pr_queen', 'intern', 'ai_bot'];
 
 export const HERO_CONFIGS: Record<HeroId, HeroConfig> = {
   theo: {
@@ -53,6 +56,7 @@ export const HERO_CONFIGS: Record<HeroId, HeroConfig> = {
     escortRadius: 120,
     skillCd: 28,
     icon: 'sparkles',
+    canHitFlying: true,
   },
   intern: {
     id: 'intern',
@@ -66,6 +70,18 @@ export const HERO_CONFIGS: Record<HeroId, HeroConfig> = {
     auraRadius: 155,
     splashRadius: 50,
     icon: 'flame',
+  },
+  ai_bot: {
+    id: 'ai_bot',
+    hp: 215,
+    damage: 24,
+    speed: 280,
+    attackRange: 158,
+    attackCooldown: 0.72,
+    escortRadius: 96,
+    skillCd: 27,
+    icon: 'bot',
+    canHitFlying: true,
   },
 };
 
@@ -81,6 +97,7 @@ export const STAR_UPGRADES: StarUpgradeDef[] = [
   { id: 'vip_carpet', icon: 'briefcase', maxLevel: 2, costs: [1, 2] },
   { id: 'thick_rug', icon: 'eraser', maxLevel: 2, costs: [1, 2] },
   { id: 'media_school', icon: 'shieldCheck', maxLevel: 2, costs: [1, 2] },
+  { id: 'anti_air', icon: 'target', maxLevel: 2, costs: [1, 2] },
 ];
 
 export const LOGICAL_W = 1280;
@@ -377,6 +394,38 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     descZh: '在铁人 1 血挑战模式下零漏怪通关任意一天。',
     descEn: 'Clear any day in Iron 1-HP Challenge mode with zero leaks.',
   },
+  {
+    id: 'moon_liftoff',
+    icon: 'flame',
+    titleZh: '发射台点火升空',
+    titleEn: 'Liftoff Achieved',
+    descZh: '挺过第七天：画饼登月，击退银河反垄断总长顺利点火。',
+    descEn: 'Survive Day 7: Mars Rocket and repel the Orbital Regulator.',
+  },
+  {
+    id: 'seven_day_emperor',
+    icon: 'crown',
+    titleZh: '七日星际公关之王',
+    titleEn: '7-Day Saga Legend',
+    descZh: '打通全部七天完整大结局，从口水战一路画饼到火星。',
+    descEn: 'Clear all 7 days of the complete Temu3 Kingdom saga.',
+  },
+  {
+    id: 'boss_rush_king',
+    icon: 'swords',
+    titleZh: '七大 Boss 终结者',
+    titleEn: 'Boss Rush Champion',
+    descZh: '在 Boss 车轮战模式下连破全部 7 大 Boss。',
+    descEn: 'Defeat all 7 Series Bosses back-to-back in Boss Rush mode.',
+  },
+  {
+    id: 'daily_streak',
+    icon: 'award',
+    titleZh: '今日热搜常胜军',
+    titleEn: 'Daily Trendsetter',
+    descZh: '完成任意一场今日热搜挑战并拿下胜利。',
+    descEn: 'Clear a Daily Hot-Topic Challenge run.',
+  },
 ];
 
 export const VIP_PAYOUT = 80;
@@ -621,6 +670,7 @@ export interface EnemyArchetype {
   radius: number;
   attackDamage: number;
   isBoss: boolean;
+  isFlying?: boolean;
   nameZh: string;
   nameEn: string;
 }
@@ -794,6 +844,35 @@ export const ENEMY_ARCHETYPES: Record<EnemyKind, EnemyArchetype> = {
     nameZh: '华尔街做空鲨',
     nameEn: 'Short-Seller Shark',
   },
+  drone: {
+    kind: 'drone',
+    hp: 92,
+    speed: 74,
+    armor: 0,
+    magicResist: 0.15,
+    reward: 20,
+    lifeCost: 1,
+    radius: 17,
+    attackDamage: 0,
+    isBoss: false,
+    isFlying: true,
+    nameZh: '偷拍无人机',
+    nameEn: 'Paparazzi Drone',
+  },
+  orbital: {
+    kind: 'orbital',
+    hp: 4600,
+    speed: 24,
+    armor: 0.42,
+    magicResist: 0.42,
+    reward: 420,
+    lifeCost: 12,
+    radius: 37,
+    attackDamage: 48,
+    isBoss: true,
+    nameZh: '银河反垄断总长',
+    nameEn: 'Orbital Regulator',
+  },
 };
 
 function makeSeq(
@@ -964,6 +1043,7 @@ const ENDLESS_BOSS_CYCLE: readonly EnemyKind[] = [
   'streamer',
   'judge',
   'shark',
+  'orbital',
 ];
 
 export function generateEndlessWave(waveNumber: number): WaveDef {
@@ -972,12 +1052,15 @@ export function generateEndlessWave(waveNumber: number): WaveDef {
   const heavySpacing = Math.max(0.55, 1.25 - tier * 0.055);
   const forkCount = 6 + Math.min(14, tier * 2);
   const forkSpacing = Math.max(0.42, 0.56 - tier * 0.012);
+  const droneCount = 3 + Math.min(8, tier);
+  const droneSpacing = Math.max(0.55, 1.05 - tier * 0.03);
   const primaryLane = (waveNumber % 2) as 0 | 1;
   const secondaryLane = ((waveNumber + 1) % 2) as 0 | 1;
 
   const items: Array<[number, 0 | 1, EnemyKind | 'vip', number?, number?]> = [
     [0.3, primaryLane, 'auditor', heavyCount, heavySpacing],
     [0.8, secondaryLane, 'veteran', heavyCount, heavySpacing],
+    [4.2, secondaryLane, 'drone', droneCount, droneSpacing],
     [5.4, primaryLane, 'vip', 1, 1],
     [6.8, 0, 'fork', forkCount, forkSpacing],
     [8.0, 1, 'fork', forkCount, forkSpacing],
@@ -991,6 +1074,7 @@ export function generateEndlessWave(waveNumber: number): WaveDef {
   }
   if (tier >= 3) {
     // Late mixed push to keep Endless tactically demanding
+    items.push([12.4, primaryLane, 'drone', Math.min(6, 2 + Math.floor(tier / 2)), 0.72]);
     items.push([15.2, secondaryLane, 'auditor', Math.min(6, 2 + Math.floor(tier / 2)), 0.95]);
     items.push([15.8, primaryLane, 'veteran', Math.min(6, 2 + Math.floor(tier / 2)), 0.95]);
   }
@@ -1016,7 +1100,7 @@ export function generateEndlessWave(waveNumber: number): WaveDef {
 }
 
 // =========================================================================
-// Multi-Stage Campaign Configuration (6-Day PR Survival Series)
+// Multi-Stage Campaign Configuration (7-Day PR Survival Saga)
 // =========================================================================
 
 export interface StageEntryMarker {
@@ -1029,7 +1113,14 @@ export interface StageEntryMarker {
 
 export interface StageConfig {
   id: StageId;
-  bgAsset: 'map-meadow' | 'map-bridge' | 'map-furnace' | 'map-studio' | 'map-court' | 'map-yacht';
+  bgAsset:
+    | 'map-meadow'
+    | 'map-bridge'
+    | 'map-furnace'
+    | 'map-studio'
+    | 'map-court'
+    | 'map-yacht'
+    | 'map-moon';
   nameZh: string;
   nameEn: string;
   descZh: string;
@@ -1042,7 +1133,7 @@ export interface StageConfig {
   sampledPaths: [SampledPath, SampledPath];
   pads: TowerPad[];
   waves: WaveDef[];
-  roadTheme: 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht';
+  roadTheme: 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht' | 'moon';
   startingGold: number;
 }
 
@@ -1580,6 +1671,7 @@ const STUDIO_CAMPAIGN_WAVES: WaveDef[] = [
     events: makeSeq([
       [0.2, 0, 'troll', 8, 0.58],
       [0.6, 1, 'fork', 8, 0.58],
+      [3.8, 0, 'drone', 3, 1.2],
       [5.4, 0, 'vip', 1, 1],
       [6.8, 0, 'lawyer', 3, 1.9],
       [7.2, 1, 'lawyer', 3, 1.9],
@@ -1596,6 +1688,7 @@ const STUDIO_CAMPAIGN_WAVES: WaveDef[] = [
       [0.3, 0, 'lawyer', 4, 1.75],
       [0.6, 1, 'auditor', 5, 1.35],
       [1.8, 1, 'troll', 8, 0.6],
+      [4.2, 1, 'drone', 3, 1.1],
       [5.8, 0, 'vip', 1, 1],
       [7.4, 0, 'veteran', 5, 1.25],
       [8.2, 1, 'lawyer', 3, 1.7],
@@ -1614,6 +1707,7 @@ const STUDIO_CAMPAIGN_WAVES: WaveDef[] = [
       [1.2, 1, 'lawyer', 4, 1.6],
       [2.2, 0, 'auditor', 5, 1.25],
       [2.4, 1, 'veteran', 5, 1.25],
+      [5.0, 0, 'drone', 4, 1.0],
       [6.8, 1, 'vip', 1, 1],
       [8.2, 0, 'troll', 10, 0.52],
       [8.8, 1, 'troll', 10, 0.52],
@@ -1630,6 +1724,7 @@ const STUDIO_CAMPAIGN_WAVES: WaveDef[] = [
       [0.4, 0, 'streamer', 1, 1],
       [1.8, 0, 'troll', 8, 0.65],
       [2.2, 1, 'lawyer', 4, 1.7],
+      [4.5, 1, 'drone', 4, 1.05],
       [6.8, 1, 'vip', 1, 1],
       [8.4, 1, 'auditor', 5, 1.3],
       [10.2, 0, 'lawyer', 3, 1.65],
@@ -1764,6 +1859,7 @@ const COURT_CAMPAIGN_WAVES: WaveDef[] = [
     events: makeSeq([
       [0.2, 0, 'fork', 9, 0.56],
       [0.6, 1, 'troll', 9, 0.56],
+      [3.8, 0, 'drone', 3, 1.15],
       [5.6, 0, 'vip', 1, 1],
       [6.8, 0, 'auditor', 5, 1.35],
       [7.2, 1, 'veteran', 5, 1.35],
@@ -1781,6 +1877,7 @@ const COURT_CAMPAIGN_WAVES: WaveDef[] = [
       [0.5, 1, 'lawyer', 4, 1.65],
       [1.4, 0, 'auditor', 5, 1.3],
       [1.6, 1, 'veteran', 5, 1.3],
+      [4.4, 1, 'drone', 3, 1.1],
       [6.6, 0, 'vip', 1, 1],
       [8.2, 0, 'troll', 9, 0.54],
       [8.8, 1, 'fork', 9, 0.54],
@@ -1796,6 +1893,7 @@ const COURT_CAMPAIGN_WAVES: WaveDef[] = [
     events: makeSeq([
       [0.2, 0, 'troll', 10, 0.52],
       [0.6, 1, 'troll', 10, 0.52],
+      [3.6, 0, 'drone', 4, 0.95],
       [5.2, 0, 'vip', 1, 1],
       [6.4, 0, 'lawyer', 4, 1.55],
       [6.8, 1, 'lawyer', 4, 1.55],
@@ -1816,6 +1914,7 @@ const COURT_CAMPAIGN_WAVES: WaveDef[] = [
       [1.2, 1, 'veteran', 6, 1.15],
       [2.2, 0, 'lawyer', 4, 1.5],
       [2.6, 1, 'lawyer', 4, 1.5],
+      [4.8, 1, 'drone', 4, 0.95],
       [6.8, 1, 'vip', 1, 1],
       [8.2, 0, 'fork', 10, 0.48],
       [8.6, 1, 'troll', 10, 0.5],
@@ -1835,6 +1934,7 @@ const COURT_CAMPAIGN_WAVES: WaveDef[] = [
       [2.2, 1, 'lawyer', 4, 1.6],
       [3.2, 0, 'auditor', 5, 1.3],
       [3.6, 1, 'veteran', 5, 1.3],
+      [5.2, 0, 'drone', 5, 0.9],
       [7.4, 1, 'vip', 1, 1],
       [9.4, 0, 'troll', 10, 0.52],
       [10.2, 1, 'fork', 10, 0.5],
@@ -1955,6 +2055,7 @@ const YACHT_CAMPAIGN_WAVES: WaveDef[] = [
       [0.2, 0, 'vip', 1, 1],
       [0.8, 0, 'troll', 8, 0.6],
       [1.0, 1, 'fork', 8, 0.6],
+      [3.6, 0, 'drone', 3, 1.1],
       [5.2, 1, 'vip', 1, 1],
       [6.6, 0, 'lawyer', 3, 1.7],
       [7.0, 1, 'auditor', 5, 1.35],
@@ -1970,6 +2071,7 @@ const YACHT_CAMPAIGN_WAVES: WaveDef[] = [
     events: makeSeq([
       [0.2, 0, 'fork', 10, 0.54],
       [0.6, 1, 'troll', 9, 0.56],
+      [4.0, 1, 'drone', 3, 1.05],
       [5.4, 0, 'vip', 1, 1],
       [6.6, 0, 'auditor', 5, 1.3],
       [7.0, 1, 'veteran', 5, 1.3],
@@ -1987,6 +2089,7 @@ const YACHT_CAMPAIGN_WAVES: WaveDef[] = [
       [0.5, 1, 'lawyer', 4, 1.6],
       [1.4, 0, 'auditor', 5, 1.25],
       [1.6, 1, 'veteran', 5, 1.25],
+      [4.2, 0, 'drone', 4, 0.95],
       [6.4, 0, 'vip', 1, 1],
       [8.0, 0, 'troll', 10, 0.52],
       [8.6, 1, 'fork', 10, 0.52],
@@ -2002,6 +2105,7 @@ const YACHT_CAMPAIGN_WAVES: WaveDef[] = [
     events: makeSeq([
       [0.2, 0, 'troll', 10, 0.5],
       [0.6, 1, 'troll', 10, 0.5],
+      [3.8, 1, 'drone', 4, 0.92],
       [5.0, 0, 'vip', 1, 1],
       [6.2, 0, 'lawyer', 4, 1.5],
       [6.6, 1, 'lawyer', 4, 1.5],
@@ -2022,6 +2126,8 @@ const YACHT_CAMPAIGN_WAVES: WaveDef[] = [
       [1.2, 1, 'veteran', 6, 1.12],
       [2.2, 0, 'lawyer', 4, 1.45],
       [2.6, 1, 'lawyer', 4, 1.45],
+      [4.6, 0, 'drone', 3, 0.9],
+      [5.0, 1, 'drone', 2, 0.95],
       [6.6, 1, 'vip', 1, 1],
       [8.0, 0, 'fork', 11, 0.46],
       [8.4, 1, 'troll', 11, 0.48],
@@ -2041,6 +2147,8 @@ const YACHT_CAMPAIGN_WAVES: WaveDef[] = [
       [2.2, 1, 'lawyer', 4, 1.55],
       [3.2, 0, 'auditor', 5, 1.25],
       [3.6, 1, 'veteran', 5, 1.25],
+      [5.0, 0, 'drone', 3, 0.9],
+      [5.4, 1, 'drone', 2, 0.95],
       [7.2, 1, 'vip', 1, 1],
       [9.2, 0, 'troll', 10, 0.5],
       [10.0, 1, 'fork', 10, 0.48],
@@ -2048,6 +2156,332 @@ const YACHT_CAMPAIGN_WAVES: WaveDef[] = [
       [15.2, 0, 'vip', 1, 1],
       [16.8, 1, 'lawyer', 4, 1.45],
       [17.6, 1, 'veteran', 6, 1.12],
+    ]),
+  },
+];
+
+// Stage 7: Midnight Rocket Launchpad — Twin crawlerways converge at center Thruster Blast Pit (575, 355), split across fuel conduits, and rejoin at Rocket Gantry!
+const MOON_RAW_PATHS: [Vec2[], Vec2[]] = [
+  // Lane 0: North Launch (active from Wave 1!)
+  [
+    { x: -30, y: 166 },
+    { x: 160, y: 166 },
+    { x: 355, y: 252 },
+    { x: 575, y: 355 },
+    { x: 725, y: 202 },
+    { x: 920, y: 218 },
+    { x: 1022, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+  // Lane 1: South Conduit (active from Wave 1!)
+  [
+    { x: -30, y: 548 },
+    { x: 160, y: 548 },
+    { x: 355, y: 458 },
+    { x: 575, y: 355 },
+    { x: 725, y: 508 },
+    { x: 920, y: 490 },
+    { x: 1022, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+];
+
+const MOON_SAMPLED_PATHS: [SampledPath, SampledPath] = [
+  buildSmoothPath(MOON_RAW_PATHS[0]),
+  buildSmoothPath(MOON_RAW_PATHS[1]),
+];
+
+const MOON_TOWER_PADS: TowerPad[] = [
+  { id: 'm1', x: 190, y: 290, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 190, 178) },
+  { id: 'm2', x: 190, y: 428, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 190, 536) },
+  { id: 'm3', x: 378, y: 142, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 355, 252) },
+  { id: 'm4', x: 378, y: 568, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 355, 458) },
+  { id: 'm5', x: 575, y: 224, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 575, 355) },
+  { id: 'm6', x: 575, y: 488, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 575, 355) },
+  { id: 'm7', x: 835, y: 355, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 835, 210) },
+  { id: 'm8', x: 835, y: 118, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 835, 210) },
+  { id: 'm9', x: 835, y: 594, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 835, 498) },
+  { id: 'm10', x: 1024, y: 232, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 1024, 350) },
+];
+
+const MOON_CAMPAIGN_WAVES: WaveDef[] = [
+  {
+    waveNumber: 1,
+    titleZh: '午夜试车：南北发射道双路齐发！',
+    titleEn: 'Midnight Pad Check: Twin-Lane Opening!',
+    events: makeSeq([
+      [0.3, 0, 'dev', 4, 1.15],
+      [0.8, 1, 'troll', 4, 1.05],
+      [5.0, 0, 'vip', 1, 1],
+      [6.6, 1, 'fork', 5, 0.9],
+      [8.0, 0, 'troll', 4, 0.95],
+      [10.2, 1, 'dev', 4, 0.95],
+    ]),
+  },
+  {
+    waveNumber: 2,
+    titleZh: '空中狗仔首秀：偷拍无人机掠过禁飞区！',
+    titleEn: 'Airspace Breach: Paparazzi Drones Inbound!',
+    events: makeSeq([
+      [0.4, 0, 'drone', 4, 1.15],
+      [1.0, 1, 'dev', 5, 0.95],
+      [4.6, 1, 'vip', 1, 1],
+      [5.8, 1, 'drone', 3, 1.15],
+      [7.2, 0, 'troll', 6, 0.82],
+      [9.4, 1, 'lawyer', 2, 2.1],
+      [12.0, 0, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 3,
+    titleZh: '发射坑试车点火：空地一体全烤熟！',
+    titleEn: 'Thruster Test Fire: Roast Ground & Air!',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 4, 1.6],
+      [0.8, 1, 'lawyer', 3, 1.9],
+      [2.8, 0, 'drone', 4, 0.95],
+      [5.2, 0, 'vip', 1, 1],
+      [6.6, 1, 'drone', 4, 0.95],
+      [8.2, 0, 'veteran', 4, 1.5],
+      [11.4, 1, 'vip', 1, 1],
+      [12.8, 1, 'auditor', 3, 1.5],
+    ]),
+  },
+  {
+    waveNumber: 4,
+    titleZh: '航拍加压：双抗查账团 × 无人机编队',
+    titleEn: 'Orbital Recon: Dual-Armor & Drone Wing',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 4, 1.48],
+      [0.6, 1, 'veteran', 4, 1.48],
+      [1.8, 0, 'lawyer', 3, 1.75],
+      [3.6, 0, 'drone', 5, 0.88],
+      [5.8, 1, 'vip', 1, 1],
+      [7.2, 1, 'lawyer', 3, 1.75],
+      [8.4, 1, 'drone', 4, 0.9],
+      [12.0, 0, 'vip', 1, 1],
+      [13.4, 0, 'troll', 8, 0.62],
+    ]),
+  },
+  {
+    waveNumber: 5,
+    titleZh: '玻璃观礼厅：三路金主围观火箭礼花！',
+    titleEn: 'Glass Lounge Parade: Triple VIP Fireworks!',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [0.8, 0, 'drone', 5, 0.82],
+      [1.0, 1, 'troll', 8, 0.6],
+      [5.2, 1, 'vip', 1, 1],
+      [6.6, 0, 'lawyer', 3, 1.65],
+      [7.0, 1, 'auditor', 5, 1.32],
+      [9.4, 1, 'drone', 5, 0.82],
+      [11.6, 0, 'vip', 1, 1],
+      [13.0, 0, 'veteran', 5, 1.25],
+      [13.8, 1, 'lawyer', 3, 1.65],
+    ]),
+  },
+  {
+    waveNumber: 6,
+    titleZh: '全空域饱和偷拍：双线高速陆空夹击',
+    titleEn: 'Airspace Saturation: Twin Air-Ground Blitz',
+    events: makeSeq([
+      [0.2, 0, 'drone', 6, 0.72],
+      [0.6, 1, 'drone', 6, 0.72],
+      [1.2, 0, 'fork', 9, 0.54],
+      [1.6, 1, 'troll', 9, 0.54],
+      [5.6, 0, 'vip', 1, 1],
+      [6.8, 0, 'auditor', 5, 1.28],
+      [7.2, 1, 'veteran', 5, 1.28],
+      [8.4, 0, 'lawyer', 4, 1.6],
+      [12.6, 1, 'vip', 1, 1],
+      [14.0, 1, 'lawyer', 4, 1.55],
+    ]),
+  },
+  {
+    waveNumber: 7,
+    titleZh: '燃料加注倒计时：律师铁壁 × 高空侦察潮',
+    titleEn: 'Fueling Countdown: Legal Wall & Drone Swarm',
+    events: makeSeq([
+      [0.3, 0, 'lawyer', 4, 1.55],
+      [0.5, 1, 'lawyer', 4, 1.55],
+      [1.4, 0, 'auditor', 5, 1.22],
+      [1.6, 1, 'veteran', 5, 1.22],
+      [3.8, 0, 'drone', 6, 0.72],
+      [6.4, 0, 'vip', 1, 1],
+      [8.0, 1, 'drone', 6, 0.72],
+      [8.8, 0, 'troll', 10, 0.52],
+      [13.2, 1, 'vip', 1, 1],
+      [14.6, 0, 'veteran', 5, 1.15],
+      [15.0, 1, 'auditor', 5, 1.15],
+    ]),
+  },
+  {
+    waveNumber: 8,
+    titleZh: '禁飞令前奏：全频段狗仔机群逼近发射塔！',
+    titleEn: 'No-Fly Warning: Full Drone Wing Closes In!',
+    events: makeSeq([
+      [0.2, 0, 'troll', 10, 0.5],
+      [0.6, 1, 'troll', 10, 0.5],
+      [2.6, 0, 'drone', 7, 0.68],
+      [3.0, 1, 'drone', 7, 0.68],
+      [5.2, 0, 'vip', 1, 1],
+      [6.4, 0, 'lawyer', 4, 1.48],
+      [6.8, 1, 'lawyer', 4, 1.48],
+      [7.6, 0, 'auditor', 6, 1.15],
+      [8.0, 1, 'veteran', 6, 1.15],
+      [13.0, 1, 'vip', 1, 1],
+      [14.6, 0, 'veteran', 5, 1.1],
+      [15.0, 1, 'auditor', 5, 1.1],
+    ]),
+  },
+  {
+    waveNumber: 9,
+    titleZh: '点火前 60 秒：三路豪赌金主 + 陆空满编总攻',
+    titleEn: 'T-Minus 60s: Triple VIPs & Air-Ground Siege',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [1.0, 0, 'auditor', 6, 1.1],
+      [1.2, 1, 'veteran', 6, 1.1],
+      [2.2, 0, 'lawyer', 4, 1.42],
+      [2.6, 1, 'lawyer', 4, 1.42],
+      [4.2, 0, 'drone', 7, 0.65],
+      [4.6, 1, 'drone', 7, 0.65],
+      [6.8, 1, 'vip', 1, 1],
+      [8.2, 0, 'fork', 11, 0.46],
+      [8.6, 1, 'troll', 11, 0.48],
+      [13.4, 0, 'vip', 1, 1],
+      [14.8, 0, 'lawyer', 4, 1.38],
+      [15.2, 1, 'auditor', 6, 1.06],
+      [15.6, 0, 'veteran', 6, 1.06],
+    ]),
+  },
+  {
+    waveNumber: 10,
+    titleZh: '七日星际决战：银河反垄断总长降临发射台！',
+    titleEn: 'SAGA FINALE BOSS: Orbital Regulator Descends!',
+    events: makeSeq([
+      [0.4, 0, 'orbital', 1, 1],
+      [1.6, 0, 'drone', 6, 0.72],
+      [2.0, 1, 'drone', 6, 0.72],
+      [2.6, 0, 'lawyer', 4, 1.5],
+      [3.0, 1, 'lawyer', 4, 1.5],
+      [4.0, 0, 'auditor', 5, 1.2],
+      [4.4, 1, 'veteran', 5, 1.2],
+      [7.4, 1, 'vip', 1, 1],
+      [9.4, 0, 'troll', 10, 0.5],
+      [10.2, 1, 'drone', 6, 0.7],
+      [14.0, 0, 'auditor', 5, 1.15],
+      [15.2, 0, 'vip', 1, 1],
+      [16.8, 1, 'lawyer', 4, 1.4],
+      [17.6, 1, 'veteran', 6, 1.1],
+    ]),
+  },
+];
+
+export const BOSS_RUSH_START_GOLD = 780;
+
+export const BOSS_RUSH_WAVES: WaveDef[] = [
+  {
+    waveNumber: 1,
+    titleZh: '车轮战第 1 场：爆款长文博主',
+    titleEn: 'Boss Rush 1/7: Viral Teardown Author',
+    events: makeSeq([
+      [0.5, 0, 'blogger', 1, 1],
+      [1.8, 0, 'dev', 5, 1.0],
+      [2.6, 1, 'fork', 6, 0.85],
+      [4.2, 0, 'drone', 2, 1.2],
+      [6.0, 1, 'vip', 1, 1],
+      [8.8, 0, 'auditor', 3, 1.4],
+      [12.2, 0, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 2,
+    titleZh: '车轮战第 2 场：抓包技术大佬',
+    titleEn: 'Boss Rush 2/7: Packet Sniffer',
+    events: makeSeq([
+      [0.5, 1, 'sniffer', 1, 1],
+      [1.8, 0, 'auditor', 4, 1.45],
+      [2.2, 1, 'fork', 7, 0.72],
+      [4.0, 0, 'drone', 3, 1.05],
+      [6.2, 0, 'vip', 1, 1],
+      [8.6, 1, 'veteran', 4, 1.35],
+      [12.5, 1, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 3,
+    titleZh: '车轮战第 3 场：EU GDPR 监管巨装',
+    titleEn: 'Boss Rush 3/7: EU GDPR Enforcer',
+    events: makeSeq([
+      [0.5, 0, 'gdpr', 1, 1],
+      [1.8, 0, 'auditor', 5, 1.35],
+      [2.2, 1, 'veteran', 5, 1.35],
+      [4.2, 1, 'drone', 3, 0.95],
+      [6.4, 1, 'vip', 1, 1],
+      [9.0, 0, 'fork', 8, 0.62],
+      [12.8, 0, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 4,
+    titleZh: '车轮战第 4 场：顶流打假主播',
+    titleEn: 'Boss Rush 4/7: Live Fact-Checker',
+    events: makeSeq([
+      [0.5, 1, 'streamer', 1, 1],
+      [1.8, 0, 'troll', 8, 0.65],
+      [2.2, 1, 'lawyer', 3, 1.7],
+      [4.0, 0, 'drone', 4, 0.9],
+      [6.2, 0, 'vip', 1, 1],
+      [8.6, 1, 'auditor', 5, 1.25],
+      [12.6, 1, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 5,
+    titleZh: '车轮战第 5 场：铁面大法官',
+    titleEn: 'Boss Rush 5/7: Grand Judge',
+    events: makeSeq([
+      [0.5, 0, 'judge', 1, 1],
+      [1.8, 0, 'lawyer', 4, 1.6],
+      [2.2, 1, 'lawyer', 3, 1.65],
+      [3.4, 0, 'auditor', 5, 1.25],
+      [4.4, 1, 'drone', 4, 0.88],
+      [6.6, 1, 'vip', 1, 1],
+      [9.2, 1, 'veteran', 5, 1.2],
+      [13.0, 0, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 6,
+    titleZh: '车轮战第 6 场：华尔街做空鲨',
+    titleEn: 'Boss Rush 6/7: Short-Seller Shark',
+    events: makeSeq([
+      [0.5, 1, 'shark', 1, 1],
+      [1.8, 0, 'lawyer', 4, 1.5],
+      [2.2, 1, 'troll', 9, 0.56],
+      [3.6, 0, 'drone', 5, 0.82],
+      [6.4, 0, 'vip', 1, 1],
+      [8.6, 0, 'auditor', 5, 1.2],
+      [9.0, 1, 'veteran', 5, 1.2],
+      [13.2, 1, 'vip', 1, 1],
+    ]),
+  },
+  {
+    waveNumber: 7,
+    titleZh: '车轮战最终场：银河反垄断总长',
+    titleEn: 'Boss Rush 7/7: Orbital Regulator',
+    events: makeSeq([
+      [0.5, 0, 'orbital', 1, 1],
+      [1.6, 0, 'drone', 4, 0.75],
+      [2.0, 1, 'drone', 4, 0.75],
+      [2.6, 0, 'lawyer', 4, 1.48],
+      [3.0, 1, 'lawyer', 4, 1.48],
+      [4.2, 0, 'auditor', 5, 1.18],
+      [4.6, 1, 'veteran', 5, 1.18],
+      [7.0, 1, 'vip', 1, 1],
+      [9.4, 0, 'troll', 10, 0.5],
+      [13.4, 0, 'vip', 1, 1],
     ]),
   },
 ];
@@ -2197,9 +2631,79 @@ export const STAGES: Record<StageId, StageConfig> = {
     roadTheme: 'yacht',
     startingGold: 420,
   },
+  moon: {
+    id: 'moon',
+    bgAsset: 'map-moon',
+    nameZh: '第七天：画饼登月',
+    nameEn: 'Day 7: Mars Rocket',
+    descZh: '发射场双线 · 火箭试车喷火',
+    descEn: 'Launchpad · Thruster blast',
+    castlePos: { x: 1165, y: 350 },
+    castleSignPos: { x: 1165, y: 216 },
+    heroStart: { x: 685, y: 355 },
+    entryBadges: [
+      { x: 56, y: 166 },
+      { x: 56, y: 548 },
+    ],
+    entryMarkers: [
+      { x: 62, y: 106, labelZh: '北侧发射道', labelEn: 'North Launch', unlockWave: 1 },
+      { x: 66, y: 488, labelZh: '南侧燃料廊', labelEn: 'South Conduit', unlockWave: 1 },
+    ],
+    sampledPaths: MOON_SAMPLED_PATHS,
+    pads: MOON_TOWER_PADS,
+    waves: MOON_CAMPAIGN_WAVES,
+    roadTheme: 'moon',
+    startingGold: 450,
+  },
 };
 
-export const STAGE_ORDER: StageId[] = ['meadow', 'bridge', 'furnace', 'studio', 'court', 'yacht'];
+export const STAGE_ORDER: StageId[] = [
+  'meadow',
+  'bridge',
+  'furnace',
+  'studio',
+  'court',
+  'yacht',
+  'moon',
+];
+
+export function getLocalDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function fnv1a32(input: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+const DAILY_DIFFICULTIES: readonly Difficulty[] = ['normal', 'crunch', 'gdpr'];
+const DAILY_MUTATORS: readonly DailyMutatorId[] = [
+  'double_vip',
+  'drone_swarm',
+  'turbo_economy',
+];
+
+export function getTodayDailyChallenge(date: Date = new Date()): DailyChallengeConfig {
+  const dateKey = getLocalDateKey(date);
+  const h1 = fnv1a32(`temu3-daily:${dateKey}`);
+  const h2 = fnv1a32(`temu3-hero:${dateKey}:${h1}`);
+  const h3 = fnv1a32(`temu3-diff:${dateKey}:${h2}`);
+  const h4 = fnv1a32(`temu3-mut:${dateKey}:${h3}`);
+  return {
+    dateKey,
+    stageId: STAGE_ORDER[h1 % STAGE_ORDER.length],
+    heroId: HERO_ORDER[h2 % HERO_ORDER.length],
+    difficulty: DAILY_DIFFICULTIES[h3 % DAILY_DIFFICULTIES.length],
+    mutator: DAILY_MUTATORS[h4 % DAILY_MUTATORS.length],
+  };
+}
 
 export function getStageConfig(id: StageId): StageConfig {
   return STAGES[id] ?? STAGES.meadow;

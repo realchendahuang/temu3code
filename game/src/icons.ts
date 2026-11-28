@@ -8,6 +8,7 @@ import {
   Bot,
   Briefcase,
   Bug,
+  Calendar,
   Castle,
   Check,
   ChevronDown,
@@ -44,8 +45,10 @@ import {
   Music,
   Newspaper,
   Pause,
+  Plane,
   Play,
   Radio,
+  Rocket,
   RotateCcw,
   Scale,
   ScrollText,
@@ -69,6 +72,7 @@ import {
   Volume2,
   VolumeX,
   Wand2,
+  Wifi,
   Wind,
   X,
   Zap,
@@ -150,7 +154,11 @@ export type IconName =
   | 'mousePointer'
   | 'anchor'
   | 'shieldAlert'
-  | 'newspaper';
+  | 'newspaper'
+  | 'rocket'
+  | 'calendar'
+  | 'plane'
+  | 'wifi';
 
 const ICON_NODES: Record<IconName, LucideIconNode> = {
   shield: Shield,
@@ -226,6 +234,10 @@ const ICON_NODES: Record<IconName, LucideIconNode> = {
   anchor: Anchor,
   shieldAlert: ShieldAlert,
   newspaper: Newspaper,
+  rocket: Rocket,
+  calendar: Calendar,
+  plane: Plane,
+  wifi: Wifi,
 };
 
 const svgInnerCache = new Map<IconName, string>();

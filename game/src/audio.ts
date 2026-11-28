@@ -1,8 +1,8 @@
-// Pure procedural Web Audio API comedy sound effects, character voices & 6-day adaptive BGM
+// Pure procedural Web Audio API comedy sound effects, character voices & 7-day adaptive BGM
 // Zero external audio files, 100% CC0; master DynamicsCompressor bus prevents clipping under heavy combat.
 
 export type BgmIntensity = 0 | 1 | 2;
-export type StageBgmTheme = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht';
+export type StageBgmTheme = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court' | 'yacht' | 'moon';
 export type EndingJingleKind = 'saint' | 'spin' | 'unhinged' | 'defeat';
 export type VoiceSpeaker =
   | 'theo_rage'
@@ -16,7 +16,9 @@ export type VoiceSpeaker =
   | 'judge'
   | 'pr_queen'
   | 'intern'
-  | 'shark';
+  | 'shark'
+  | 'ai_bot'
+  | 'orbital';
 
 interface ToneOptions {
   freq: number;
@@ -461,6 +463,103 @@ const YACHT_PANIC_BASS_ROOTS: readonly number[] = [
   45, 45, // Bar 8: A2 -> A2
 ];
 
+// ============================================================================
+// DAY 7 — MOON ("Midnight Rocket Launchpad"): Retro-Futuristic Space Synthwave (Cm / Eb) -> Rocket Liftoff Grand Finale!
+// ============================================================================
+
+const MOON_MELODY_SYNTHWAVE: readonly number[] = [
+  // Bar 1 (Cm9 nostalgic midnight launchpad motif)
+  72, 0, 74, 75, 79, 0, 75, 74,
+  // Bar 2 (Abmaj7 starry orbital shimmer)
+  72, 0, 79, 75, 72, 0, 70, 0,
+  // Bar 3 (Ebmaj7 -> Bb soaring cosmic horizon)
+  75, 0, 79, 82, 86, 0, 82, 79,
+  // Bar 4 (Fm9 -> G7sus4 countdown suspension)
+  80, 0, 79, 75, 74, 0, 0, 0,
+  // Bar 5 (Cm9 -> Eb/G luminous retro sci-fi climb)
+  79, 0, 75, 79, 82, 0, 84, 82,
+  // Bar 6 (Abmaj7 -> Bb6)
+  79, 0, 75, 72, 74, 0, 77, 79,
+  // Bar 7 (Fm7 -> Abmaj7 wide starry vista)
+  80, 0, 84, 82, 79, 0, 75, 72,
+  // Bar 8 (Eb -> G7 launch-pad turnaround)
+  75, 0, 79, 75, 74, 0, 71, 0,
+];
+
+const MOON_MELODY_LIFTOFF: readonly number[] = [
+  // Bar 1 (Cm heroic rocket-liftoff brass fanfare!)
+  72, 0, 79, 79, 82, 0, 79, 75,
+  // Bar 2 (Ab -> Bb ignition surge)
+  80, 0, 79, 75, 82, 0, 79, 77,
+  // Bar 3 (Eb -> Bb soaring orbital ascent!)
+  87, 0, 86, 82, 86, 0, 82, 79,
+  // Bar 4 (Fm -> G dramatic thruster climb)
+  80, 79, 80, 84, 83, 0, 79, 74,
+  // Bar 5 (Cm -> Eb starfighter chorus peak!)
+  84, 84, 0, 79, 87, 0, 86, 82,
+  // Bar 6 (Ab -> Bb grand orbital climb)
+  84, 0, 80, 84, 86, 0, 82, 77,
+  // Bar 7 (Eb -> Ab triumphant sky-high apex!)
+  87, 0, 86, 87, 89, 87, 84, 80,
+  // Bar 8 (Fm -> G7 cinematic turnaround!)
+  84, 80, 77, 80, 83, 0, 86, 79,
+];
+
+// Pulsing analog arpeggiated space-synthwave bassline (Cm / Eb-Major rolling octave + fifths)
+const MOON_BASS_ARP: readonly number[] = [
+  // Bar 1 (Cm9)
+  36, 48, 43, 48, 36, 48, 43, 39,
+  // Bar 2 (Abmaj7)
+  44, 56, 51, 56, 44, 56, 51, 48,
+  // Bar 3 (Ebmaj7 -> Bb)
+  39, 51, 46, 51, 46, 58, 53, 50,
+  // Bar 4 (Fm9 -> G7sus4)
+  41, 53, 48, 53, 43, 55, 50, 48,
+  // Bar 5 (Cm9 -> Eb/G)
+  36, 48, 43, 48, 43, 55, 51, 46,
+  // Bar 6 (Abmaj7 -> Bb6)
+  44, 56, 51, 48, 46, 58, 53, 50,
+  // Bar 7 (Fm7 -> Abmaj7)
+  41, 53, 48, 44, 44, 56, 51, 48,
+  // Bar 8 (Eb -> G7)
+  39, 51, 46, 51, 43, 55, 47, 50,
+];
+
+// Shimmering 4-note cosmic synth-pad voicings (Cm9, Abmaj7, Ebmaj7, Bb, Fm9, G7sus4, G7)
+const MOON_CHORDS_SPACE: readonly (readonly [number, number, number, number])[] = [
+  [48, 51, 55, 62], [48, 51, 55, 62], // Bar 1: Cm9
+  [44, 48, 51, 55], [44, 48, 51, 55], // Bar 2: Abmaj7
+  [51, 55, 58, 62], [46, 50, 53, 58], // Bar 3: Ebmaj7 -> Bb
+  [41, 44, 48, 55], [43, 48, 50, 55], // Bar 4: Fm9 -> G7sus4
+  [48, 51, 55, 62], [43, 51, 55, 58], // Bar 5: Cm9 -> Eb/G
+  [44, 48, 51, 55], [46, 50, 53, 55], // Bar 6: Abmaj7 -> Bb6
+  [41, 44, 48, 51], [44, 48, 51, 55], // Bar 7: Fm7 -> Abmaj7
+  [51, 55, 58, 63], [43, 47, 50, 53], // Bar 8: Eb -> G7
+];
+
+// Heroic Rocket Liftoff Finale triad voicings for Intensity 2
+const MOON_CHORDS_FINALE: readonly (readonly [number, number, number])[] = [
+  [48, 51, 55], [48, 51, 55], // Bar 1: Cm
+  [44, 48, 51], [46, 50, 53], // Bar 2: Ab -> Bb
+  [51, 55, 58], [46, 50, 53], // Bar 3: Eb -> Bb
+  [41, 44, 48], [43, 47, 50], // Bar 4: Fm -> G
+  [48, 51, 55], [51, 55, 58], // Bar 5: Cm -> Eb
+  [44, 48, 51], [46, 50, 53], // Bar 6: Ab -> Bb
+  [51, 55, 58], [44, 48, 51], // Bar 7: Eb -> Ab
+  [41, 44, 48], [43, 47, 53], // Bar 8: Fm -> G7
+];
+
+const MOON_FINALE_BASS_ROOTS: readonly number[] = [
+  36, 36, // Bar 1: C2
+  32, 34, // Bar 2: Ab1 -> Bb1
+  39, 34, // Bar 3: Eb2 -> Bb1
+  41, 43, // Bar 4: F2 -> G2
+  36, 39, // Bar 5: C2 -> Eb2
+  32, 34, // Bar 6: Ab1 -> Bb1
+  39, 32, // Bar 7: Eb2 -> Ab1
+  41, 43, // Bar 8: F2 -> G2
+];
+
 // Counter-arpeggio index pattern across 4 eighth-notes of a half-bar
 const ARP_PATTERN: readonly number[] = [0, 1, 2, 1];
 const FURNACE_ARP_PATTERN: readonly number[] = [0, 2, 1, 2];
@@ -469,6 +568,8 @@ const STUDIO_TICKER_ARP_B: readonly number[] = [2, 1, 0, 2];
 const COURT_ARP_PATTERN: readonly number[] = [0, 2, 1, 2];
 const YACHT_TRADING_ARP_A: readonly number[] = [0, 1, 2, 1];
 const YACHT_TRADING_ARP_B: readonly number[] = [2, 0, 1, 2];
+const MOON_STARFIGHTER_ARP_A: readonly number[] = [0, 1, 2, 1];
+const MOON_STARFIGHTER_ARP_B: readonly number[] = [2, 0, 1, 2];
 
 const MASTER_LEVEL = 0.88;
 const SFX_LEVEL = 0.94;
@@ -596,7 +697,9 @@ class SoundEngine {
               ? 'court'
               : theme === 'yacht'
                 ? 'yacht'
-                : 'meadow';
+                : theme === 'moon'
+                  ? 'moon'
+                  : 'meadow';
     if (this._stageTheme === normalized) return;
     this._stageTheme = normalized;
     // Start the new day's musical theme cleanly on Bar 1 Beat 1
@@ -1144,7 +1247,7 @@ class SoundEngine {
   }
 
   // =========================================================================
-  // Adaptive 6-Day Procedural BGM Scheduler (lookahead Web Audio clock)
+  // Adaptive 7-Day Procedural BGM Scheduler (lookahead Web Audio clock)
   // =========================================================================
 
   private startBgmScheduler(ctx: AudioContext): void {
@@ -1187,6 +1290,11 @@ class SoundEngine {
     if (this._stageTheme === 'yacht') {
       // Day 6: Lush Sunset Yacht-Rock Synth-Funk -> Hostile Takeover Yacht Panic!
       const bpm = i === 2 ? 148 : i === 1 ? 124 : 114;
+      return 60 / bpm / 2;
+    }
+    if (this._stageTheme === 'moon') {
+      // Day 7: Retro-Futuristic Space Synthwave (110/122 BPM) -> Rocket Liftoff Grand Finale (150 BPM)!
+      const bpm = i === 2 ? 150 : i === 1 ? 122 : 110;
       return 60 / bpm / 2;
     }
     // Day 1 (meadow): Sunny cheeky medieval-comedy march -> urgent D-Minor battle
@@ -1232,6 +1340,9 @@ class SoundEngine {
         break;
       case 'yacht':
         this.scheduleYachtStep(ctx, step, time, stepDur);
+        break;
+      case 'moon':
+        this.scheduleMoonStep(ctx, step, time, stepDur);
         break;
       case 'meadow':
       default:
@@ -3851,6 +3962,631 @@ class SoundEngine {
     }
   }
 
+  // --- DAY 7: MOON (Retro-Futuristic Space Synthwave Cm/Eb -> Rocket Liftoff Grand Finale!) ---
+  private scheduleMoonStep(ctx: AudioContext, step: number, time: number, stepDur: number): void {
+    const intensity = this.bgmIntensity;
+    const halfBar = Math.floor(step / 4) % 16;
+    const inHalfBar = step % 4;
+    const inBar = step % 8;
+    const barIdx = Math.floor(step / 8) % 8;
+
+    if (intensity < 2) {
+      // =====================================================================
+      // PREP / IDLE (110 / 122 BPM): Atmospheric Retro-Futuristic Space Synthwave
+      // =====================================================================
+      const chord = MOON_CHORDS_SPACE[halfBar];
+
+      // 1. Pulsing Analog Arpeggiated Synthwave Bassline (rolling octave + fifth analog pulse!)
+      const bassMidi = MOON_BASS_ARP[step];
+      const bassHz = midiToHz(bassMidi);
+      const isRootAnchor = inBar === 0 || inBar === 4;
+      this.playTone(
+        {
+          freq: bassHz,
+          duration: stepDur * (intensity === 1 ? 0.84 : 1.02),
+          type: 'sawtooth',
+          gain: isRootAnchor ? (intensity === 1 ? 0.135 : 0.115) : intensity === 1 ? 0.095 : 0.082,
+          attack: 0.004,
+          filterFreq: intensity === 1 ? (isRootAnchor ? 1280 : 1520) : isRootAnchor ? 860 : 1040,
+          endFilterFreq: intensity === 1 ? 260 : 210,
+          q: intensity === 1 ? 2.5 : 1.9,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // Warm analog sub-octave body anchoring beat 1 & beat 3
+      if (isRootAnchor) {
+        this.playTone(
+          {
+            freq: bassHz,
+            duration: stepDur * (intensity === 1 ? 1.55 : 2.1),
+            type: 'sine',
+            gain: intensity === 1 ? 0.145 : 0.13,
+            attack: 0.008,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      // Subtle 16th-note analog bass pulse shimmer at Intensity 1
+      if (intensity === 1 && (inBar === 3 || inBar === 7)) {
+        this.playTone(
+          {
+            freq: midiToHz(bassMidi + 12),
+            duration: stepDur * 0.44,
+            type: 'sawtooth',
+            gain: 0.062,
+            attack: 0.003,
+            filterFreq: 1650,
+            endFilterFreq: 420,
+            q: 2.2,
+            dest: 'bgm',
+          },
+          ctx,
+          time + stepDur * 0.5
+        );
+      }
+
+      // 2. Shimmering Cosmic Pad Swells (lush starry Juno/CS-80 chorus pads!)
+      const isPadTrigger = inBar === 0 || (inBar === 4 && barIdx >= 2);
+      if (isPadTrigger) {
+        const padDur = inBar === 0 && barIdx < 2 ? stepDur * 7.2 : stepDur * 3.85;
+        const padAttack = Math.min(0.45, stepDur * (intensity === 1 ? 0.72 : 1.05));
+        for (let idx = 0; idx < chord.length; idx++) {
+          const noteHz = midiToHz(chord[idx] + 12);
+          this.playTone(
+            {
+              freq: noteHz,
+              duration: padDur,
+              type: idx === 0 ? 'triangle' : 'sine',
+              gain: idx === 0 ? 0.046 : idx === 3 ? 0.036 : 0.038,
+              attack: padAttack,
+              hold: padDur * 0.25,
+              detune: idx % 2 === 0 ? 6 : -6,
+              filterFreq: intensity === 1 ? 2150 : 1650,
+              peakFilterFreq: intensity === 1 ? 3200 : 2550,
+              endFilterFreq: 980,
+              vibratoHz: 4.2,
+              vibratoDepth: 3.0,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+        // Ethereal starry octave sparkle on the top chord tone
+        this.playTone(
+          {
+            freq: midiToHz(chord[3] + 24),
+            duration: padDur * 0.68,
+            type: 'sine',
+            gain: intensity === 1 ? 0.022 : 0.018,
+            attack: padAttack * 1.1,
+            vibratoHz: 5.5,
+            vibratoDepth: 4.5,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+
+      // 3. Crisp Mission-Control Countdown Telemetry Bleeps (iconic Apollo/Houston space pips!)
+      if (step % 16 === 0) {
+        // Crisp Apollo Quindar-style telemetry double-beep ("BEEP-BIP!")
+        this.playTone(
+          {
+            freq: 2475,
+            duration: 0.048,
+            type: 'sine',
+            gain: intensity === 1 ? 0.034 : 0.028,
+            attack: 0.002,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        this.playTone(
+          {
+            freq: 2525,
+            duration: 0.042,
+            type: 'sine',
+            gain: intensity === 1 ? 0.026 : 0.022,
+            attack: 0.002,
+            dest: 'bgm',
+          },
+          ctx,
+          time + stepDur * 0.5
+        );
+      } else if (inBar === 6 && barIdx % 2 === 1) {
+        // Subtle mission-control radar countdown tick
+        this.playTone(
+          {
+            freq: barIdx === 7 ? 2093.0 : 1567.98,
+            duration: 0.038,
+            type: 'sine',
+            gain: intensity === 1 ? 0.03 : 0.022,
+            attack: 0.002,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+
+      // 4. Nostalgic Sci-Fi Lead (glassy starry synth lead -> luminous analog synthwave brass!)
+      const melMidi = MOON_MELODY_SYNTHWAVE[step];
+      if (melMidi > 0) {
+        const hz = midiToHz(melMidi);
+        const nextStep = MOON_MELODY_SYNTHWAVE[(step + 1) % 64];
+        const noteLen = nextStep === 0 ? stepDur * 1.95 : stepDur * 0.92;
+
+        if (intensity === 0) {
+          // Dreamy nostalgic retro-space synth lead (Juno glass + ethereal harmonic)
+          this.playTone(
+            {
+              freq: hz,
+              duration: noteLen,
+              type: 'triangle',
+              gain: 0.12,
+              attack: 0.018,
+              detune: 4,
+              filterFreq: 2450,
+              endFilterFreq: 1050,
+              vibratoHz: 4.8,
+              vibratoDepth: 3.8,
+              vibratoDelay: 0.07,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+          this.playTone(
+            {
+              freq: hz * 2,
+              duration: noteLen * 0.58,
+              type: 'sine',
+              gain: 0.035,
+              attack: 0.012,
+              vibratoHz: 4.8,
+              vibratoDepth: 4.2,
+              vibratoDelay: 0.08,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        } else {
+          // Intensity 1: Luminous retro-futuristic dual-osc synthwave lead with warm filter sweep
+          this.playTone(
+            {
+              freq: hz,
+              duration: noteLen,
+              type: 'sawtooth',
+              gain: 0.082,
+              attack: 0.01,
+              detune: 6,
+              filterFreq: 940,
+              peakFilterFreq: 3100,
+              endFilterFreq: 1200,
+              q: 1.7,
+              vibratoHz: 5.4,
+              vibratoDepth: 4.2,
+              vibratoDelay: 0.06,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+          this.playTone(
+            {
+              freq: hz,
+              duration: noteLen * 1.02,
+              type: 'triangle',
+              gain: 0.095,
+              attack: 0.012,
+              detune: -6,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+          this.playTone(
+            {
+              freq: hz * 2,
+              duration: noteLen * 0.44,
+              type: 'sine',
+              gain: 0.028,
+              attack: 0.005,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+      }
+
+      // 5. Space-Synthwave Percussion (calm launchpad pulse -> retro 80s gated synthwave drive)
+      if (intensity === 0) {
+        if (inBar === 0 || inBar === 4) {
+          this.playTone(
+            {
+              freq: 102,
+              endFreq: 42,
+              duration: 0.13,
+              type: 'sine',
+              gain: 0.14,
+              attack: 0.004,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+        if (inBar % 2 === 1) {
+          this.playNoise(
+            {
+              duration: 0.028,
+              gain: 0.024,
+              attack: 0.002,
+              filterFreq: 6800,
+              filterType: 'highpass',
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+      } else {
+        // Intensity 1: Punchy 80s synthwave 4-on-the-floor kick + airy wide gated snare + crisp hats
+        if (inBar % 2 === 0) {
+          this.playTone(
+            {
+              freq: inBar === 0 ? 130 : 118,
+              endFreq: 42,
+              duration: 0.125,
+              type: 'sine',
+              gain: 0.19,
+              attack: 0.003,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+        if (inBar === 2 || inBar === 6) {
+          this.playNoise(
+            {
+              duration: 0.125,
+              gain: 0.092,
+              attack: 0.003,
+              filterFreq: 2450,
+              endFilterFreq: 780,
+              filterType: 'bandpass',
+              q: 1.0,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+        this.playNoise(
+          {
+            duration: inBar % 2 === 1 ? 0.036 : 0.02,
+            gain: inBar % 2 === 1 ? 0.038 : 0.024,
+            attack: 0.002,
+            filterFreq: 7400,
+            filterType: 'highpass',
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        // Retro Simmons-style synth-tom turnaround at end of bar 8
+        if (step === 62 || step === 63) {
+          this.playTone(
+            {
+              freq: step === 62 ? 210 : 155,
+              endFreq: step === 62 ? 95 : 68,
+              duration: 0.11,
+              type: 'triangle',
+              gain: 0.12,
+              attack: 0.003,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+      }
+      return;
+    }
+
+    // =========================================================================
+    // INTENSE / BATTLE (150 BPM): ROCKET LIFTOFF GRAND FINALE! (Cm / Eb-Major)
+    // =========================================================================
+    const chord = MOON_CHORDS_FINALE[halfBar];
+    const rootMidi = MOON_FINALE_BASS_ROOTS[halfBar];
+
+    // 1. Thunderous Sub-Octave Rocket Bass (rumbling propulsion sub-sine + octave sawtooth drive!)
+    const bassMidi = inBar % 2 === 0 ? rootMidi : inBar === 7 ? rootMidi + 7 : rootMidi + 12;
+    const bassHz = midiToHz(bassMidi);
+    this.playTone(
+      {
+        freq: bassHz,
+        duration: stepDur * 0.78,
+        type: 'sawtooth',
+        gain: inBar % 2 === 0 ? 0.145 : 0.112,
+        attack: 0.003,
+        filterFreq: inBar % 2 === 0 ? 1180 : 1680,
+        endFilterFreq: 260,
+        q: 2.6,
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+    // Deep sub-octave rocket propulsion rumble on every quarter-note beat
+    if (inBar % 2 === 0) {
+      this.playTone(
+        {
+          freq: midiToHz(rootMidi),
+          duration: stepDur * 1.15,
+          type: 'sine',
+          gain: 0.16,
+          attack: 0.004,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+
+    // 2. Driving 16th-Note Starfighter Arpeggios (twin-16th laser-crisp orbital cascade!)
+    const arpOctA = inHalfBar === 3 ? 24 : 12;
+    const arpA = midiToHz(chord[MOON_STARFIGHTER_ARP_A[inHalfBar]] + arpOctA);
+    const arpB = midiToHz(chord[MOON_STARFIGHTER_ARP_B[inHalfBar]] + 12);
+    this.playTone(
+      {
+        freq: arpA,
+        duration: stepDur * 0.44,
+        type: 'triangle',
+        gain: 0.068,
+        attack: 0.002,
+        filterFreq: 3900,
+        endFilterFreq: 1550,
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+    this.playTone(
+      {
+        freq: arpB,
+        duration: stepDur * 0.42,
+        type: 'square',
+        gain: 0.036,
+        attack: 0.002,
+        filterFreq: 2950,
+        endFilterFreq: 1200,
+        dest: 'bgm',
+      },
+      ctx,
+      time + stepDur * 0.5
+    );
+
+    // Heroic orbital liftoff telemetry ping every 2 bars
+    if (step % 16 === 0) {
+      this.playTone(
+        { freq: 2093.0, duration: 0.045, type: 'sine', gain: 0.038, attack: 0.002, dest: 'bgm' },
+        ctx,
+        time
+      );
+      this.playTone(
+        { freq: 2637.02, duration: 0.052, type: 'sine', gain: 0.04, attack: 0.002, dest: 'bgm' },
+        ctx,
+        time + stepDur * 0.5
+      );
+    }
+
+    // 3. Epic Brass-Synth Power Chord Swells on Bar Accents (0 & 4)
+    if (inBar === 0 || inBar === 4) {
+      for (let idx = 0; idx < chord.length; idx++) {
+        this.playTone(
+          {
+            freq: midiToHz(chord[idx] + 12),
+            duration: stepDur * (inBar === 0 ? 1.85 : 1.35),
+            type: 'sawtooth',
+            gain: 0.046,
+            attack: 0.014,
+            detune: idx % 2 === 0 ? 7 : -7,
+            filterFreq: 720,
+            peakFilterFreq: 3150,
+            endFilterFreq: 1120,
+            q: 1.6,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    }
+
+    // 4. Soaring Epic Brass-Synth Fanfare Lead (Grand Finale Anthem!)
+    const melMidi = MOON_MELODY_LIFTOFF[step];
+    if (melMidi > 0) {
+      const hz = midiToHz(melMidi);
+      const nextStep = MOON_MELODY_LIFTOFF[(step + 1) % 64];
+      const noteLen = nextStep === 0 ? stepDur * 1.62 : stepDur * 0.88;
+      // Bright detuned epic brass-synth main voice
+      this.playTone(
+        {
+          freq: hz,
+          duration: noteLen,
+          type: 'sawtooth',
+          gain: 0.098,
+          attack: 0.006,
+          detune: 6,
+          filterFreq: 960,
+          peakFilterFreq: 3750,
+          endFilterFreq: 1380,
+          q: 1.5,
+          vibratoHz: 5.8,
+          vibratoDepth: 4.5,
+          vibratoDelay: 0.05,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // Warm detuned chorus brass companion
+      this.playTone(
+        {
+          freq: hz,
+          duration: noteLen * 0.96,
+          type: 'sawtooth',
+          gain: 0.062,
+          attack: 0.008,
+          detune: -6,
+          filterFreq: 1150,
+          peakFilterFreq: 2800,
+          endFilterFreq: 1050,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // Octave-below heroic brass reinforcement
+      this.playTone(
+        {
+          freq: hz * 0.5,
+          duration: noteLen * 0.86,
+          type: 'square',
+          gain: 0.052,
+          attack: 0.006,
+          filterFreq: 1320,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+
+    // 5. Cinematic Snare / Timpani Propulsion Kit & Grand Liftoff Fills!
+    // Driving rocket propulsion kick (4-on-the-floor + extra double-kick thruster push on bar end)
+    if (inBar % 2 === 0 || (inBar === 7 && barIdx % 2 === 1)) {
+      this.playTone(
+        {
+          freq: inBar === 0 ? 142 : 126,
+          endFreq: 40,
+          duration: 0.115,
+          type: 'sine',
+          gain: inBar === 0 || inBar === 4 ? 0.215 : 0.175,
+          attack: 0.003,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+    // Tuned cinematic timpani boom accenting every bar downbeat
+    if (inBar === 0) {
+      this.playTone(
+        {
+          freq: midiToHz(rootMidi + 12),
+          endFreq: midiToHz(rootMidi) * 0.94,
+          duration: 0.24,
+          type: 'triangle',
+          gain: 0.125,
+          attack: 0.004,
+          filterFreq: 480,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+    // Punchy cinematic snare crack on 2 & 6
+    if (inBar === 2 || inBar === 6) {
+      this.playNoise(
+        {
+          duration: 0.105,
+          gain: 0.11,
+          attack: 0.002,
+          filterFreq: 2600,
+          endFilterFreq: 860,
+          filterType: 'bandpass',
+          q: 1.1,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+    // Rapid 16th-note starfighter hi-hat shimmer
+    const isOpenHat = inBar === 3 || inBar === 7;
+    this.playNoise(
+      {
+        duration: isOpenHat ? 0.068 : 0.02,
+        gain: isOpenHat ? 0.05 : 0.036,
+        attack: 0.002,
+        filterFreq: isOpenHat ? 6800 : 8000,
+        filterType: 'highpass',
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+    this.playNoise(
+      {
+        duration: 0.017,
+        gain: 0.028,
+        attack: 0.002,
+        filterFreq: 8800,
+        filterType: 'highpass',
+        dest: 'bgm',
+      },
+      ctx,
+      time + stepDur * 0.5
+    );
+    // Cinematic snare + descending timpani propulsion fills at end of bars 4 & 8!
+    if (step === 29 || step === 30 || step === 31 || step === 61 || step === 62 || step === 63) {
+      const fillIdx = step >= 61 ? step - 61 : step - 29; // 0, 1, 2
+      // Tightening cinematic military snare roll
+      this.playNoise(
+        {
+          duration: 0.045,
+          gain: 0.08 + fillIdx * 0.015,
+          attack: 0.002,
+          filterFreq: 2700 + fillIdx * 240,
+          filterType: 'bandpass',
+          q: 1.3,
+          dest: 'bgm',
+        },
+        ctx,
+        time + stepDur * 0.5
+      );
+      // Resonant propulsion timpani descent launching into the next phrase
+      const timpFreq = fillIdx === 0 ? 156 : fillIdx === 1 ? 131 : 104;
+      this.playTone(
+        {
+          freq: timpFreq,
+          endFreq: timpFreq * 0.62,
+          duration: 0.125,
+          type: 'triangle',
+          gain: 0.135,
+          attack: 0.003,
+          filterFreq: 520,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+  }
+
   // =========================================================================
   // Four Outcome Jingles (saint | spin | unhinged | defeat)
   // =========================================================================
@@ -4542,6 +5278,134 @@ class SoundEngine {
             delay: d,
           });
         });
+        break;
+      }
+
+      case 'ai_bot': {
+        // Cheerful vocoder-style pitch-quantized robotic boops + polite service chime! (~370ms)
+        const rj = this.jitter(0.015);
+        const botSteps: readonly [number, number, number][] = [
+          [523.25, 0.0, 0.046],   // C5 "BEEP"
+          [659.25, 0.052, 0.044], // E5 "BOOP"
+          [783.99, 0.102, 0.048], // G5 "HI"
+          [659.25, 0.156, 0.042], // E5 "HELP"
+          [880.0, 0.204, 0.052],  // A5 "BOT!"
+        ];
+        for (const [f, d, dur] of botSteps) {
+          // Pitch-quantized robotic vocoder square formant
+          this.playTone({
+            freq: f * rj,
+            endFreq: f * rj,
+            duration: dur,
+            type: 'square',
+            gain: 0.068,
+            attack: 0.002,
+            hold: dur * 0.52,
+            delay: d,
+            filterFreq: f * 2.4,
+            filterType: 'bandpass',
+            q: 3.4,
+          });
+          // Clean cheerful digital sine carrier
+          this.playTone({
+            freq: f * rj,
+            endFreq: f * rj,
+            duration: dur,
+            type: 'sine',
+            gain: 0.078,
+            attack: 0.002,
+            hold: dur * 0.48,
+            delay: d,
+          });
+        }
+        // Polite customer-support sparkling chime ("Ding-ding!")
+        this.playTone({ freq: 1046.5 * rj, duration: 0.095, type: 'sine', gain: 0.09, attack: 0.002, delay: 0.268 });
+        this.playTone({ freq: 1567.98 * rj, duration: 0.16, type: 'sine', gain: 0.098, attack: 0.002, delay: 0.315 });
+        this.playTone({ freq: 3135.96 * rj, duration: 0.11, type: 'triangle', gain: 0.032, attack: 0.002, delay: 0.318 });
+        break;
+      }
+
+      case 'orbital': {
+        // Deep resonant sci-fi cosmic PA-announcement synth tone + metallic echo! (~490ms)
+        // 1. Space-station PA loudspeaker alert chime ("BING-BONG" cosmic intercom cue)
+        this.playTone({
+          freq: 369.99 * j, // F#4 metallic intercom tone
+          duration: 0.08,
+          type: 'triangle',
+          gain: 0.095,
+          attack: 0.003,
+          delay: 0.0,
+          filterFreq: 1600,
+          filterType: 'bandpass',
+          q: 3.2,
+        });
+        this.playTone({
+          freq: 554.37 * j, // C#5 resonant PA fifth chime
+          duration: 0.12,
+          type: 'sine',
+          gain: 0.09,
+          attack: 0.003,
+          delay: 0.055,
+        });
+        // 2. Deep imposing cosmic PA-voice synth syllables with metallic orbital echo!
+        const orbitalSyllables: readonly [number, number, number, number][] = [
+          [112, 126, 0.105, 0.095],
+          [120, 96, 0.21, 0.095],
+          [102, 76, 0.315, 0.14],
+        ];
+        for (const [f1, f2, d, dur] of orbitalSyllables) {
+          // Deep resonant cosmic synth voice core
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: dur,
+            type: 'sawtooth',
+            gain: 0.125,
+            attack: 0.008,
+            hold: dur * 0.35,
+            delay: d,
+            filterFreq: 680,
+            peakFilterFreq: 1220,
+            endFilterFreq: 420,
+            filterType: 'bandpass',
+            q: 2.8,
+          });
+          // Sub-orbital bass authority foundation
+          this.playTone({
+            freq: f1 * 0.75 * j,
+            endFreq: f2 * 0.75 * j,
+            duration: dur,
+            type: 'sine',
+            gain: 0.135,
+            attack: 0.007,
+            delay: d,
+          });
+          // Metallic PA-speaker ring harmonic + delayed orbital hall echoes (+66ms & +132ms)
+          this.playTone({
+            freq: f1 * 2.5 * j,
+            endFreq: f2 * 2.5 * j,
+            duration: dur * 0.85,
+            type: 'triangle',
+            gain: 0.048,
+            attack: 0.006,
+            delay: d + 0.066,
+            filterFreq: 1250,
+            filterType: 'bandpass',
+            q: 3.8,
+          });
+          this.playTone({
+            freq: f1 * 2.5 * j,
+            endFreq: f2 * 2.5 * j,
+            duration: dur * 0.72,
+            type: 'sine',
+            gain: 0.026,
+            attack: 0.008,
+            delay: d + 0.132,
+            filterFreq: 1450,
+            filterType: 'bandpass',
+            q: 4.2,
+          });
+        }
         break;
       }
 
@@ -6217,6 +7081,472 @@ class SoundEngine {
       gain: 0.024,
       attack: 0.002,
       delay: 0.036,
+    });
+  }
+
+  /** Day 7 Rocket Thruster Test: Rumbling rocket ignition roar (filtered noise sweep + deep sub-bass ignition boom + sparkling plasma crackle!) */
+  thrusterBlast(): void {
+    if (!this.canTrigger('thrusterBlast', 180)) return;
+    this.duckBgm(0.3, 0.72, 0.55);
+    const j = this.jitter(0.03);
+
+    // 1. Launch-clamp release clank + mission ignition relay click
+    this.playTone({
+      freq: 1480 * j,
+      endFreq: 740 * j,
+      duration: 0.034,
+      type: 'triangle',
+      gain: 0.11,
+      attack: 0.002,
+    });
+    this.playNoise({
+      duration: 0.032,
+      gain: 0.18,
+      attack: 0.002,
+      filterFreq: 2600 * j,
+      endFilterFreq: 900,
+      filterType: 'bandpass',
+      q: 2.2,
+    });
+
+    // 2. Deep colossal sub-bass rocket ignition BOOM!
+    this.playTone({
+      freq: 142 * j,
+      endFreq: 30 * j,
+      duration: 0.56,
+      type: 'sine',
+      gain: 0.31,
+      attack: 0.004,
+      hold: 0.08,
+      delay: 0.024,
+    });
+    this.playTone({
+      freq: 196 * j,
+      endFreq: 46 * j,
+      duration: 0.36,
+      type: 'triangle',
+      gain: 0.19,
+      attack: 0.005,
+      delay: 0.026,
+      filterFreq: 360,
+    });
+    this.playTone({
+      freq: 92 * j,
+      endFreq: 38 * j,
+      duration: 0.62,
+      type: 'sawtooth',
+      gain: 0.13,
+      attack: 0.018,
+      delay: 0.03,
+      filterFreq: 220,
+      peakFilterFreq: 540,
+      endFilterFreq: 130,
+    });
+
+    // 3. Rumbling rocket exhaust roar (heavy lowpass rumble + screaming afterburner sweep!)
+    this.playNoise({
+      duration: 0.78,
+      gain: 0.25,
+      attack: 0.028,
+      filterFreq: 190,
+      peakFilterFreq: 960,
+      endFilterFreq: 210,
+      filterType: 'lowpass',
+      q: 1.3,
+      delay: 0.024,
+    });
+    this.playNoise({
+      duration: 0.66,
+      gain: 0.175,
+      attack: 0.036,
+      filterFreq: 680,
+      peakFilterFreq: 3350,
+      endFilterFreq: 760,
+      filterType: 'bandpass',
+      q: 1.6,
+      delay: 0.036,
+    });
+
+    // 4. Sparkling plasma exhaust crackle (superheated ion snaps & fiery thruster sparks!)
+    const plasmaSparks: readonly [number, number, number][] = [
+      [3120, 0.09, 0.036],
+      [4280, 0.16, 0.032],
+      [2740, 0.23, 0.038],
+      [4960, 0.31, 0.03],
+      [3640, 0.39, 0.034],
+      [5380, 0.47, 0.028],
+      [3880, 0.56, 0.032],
+    ];
+    for (const [f, d, dur] of plasmaSparks) {
+      this.playNoise({
+        duration: 0.018,
+        gain: 0.105,
+        attack: 0.002,
+        filterFreq: f * j,
+        filterType: 'bandpass',
+        q: 3.4,
+        delay: d,
+      });
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 0.72,
+        duration: dur,
+        type: 'sine',
+        gain: 0.048,
+        attack: 0.002,
+        delay: d + 0.003,
+      });
+    }
+  }
+
+  /** AI Bot [4] Hallucination Swarm: Upbeat sci-fi holographic shimmer chime + rapid 4-tap digital hologram pop-in cascade + friendly robot beep-boop! */
+  aiCloneSwarm(): void {
+    if (!this.canTrigger('aiCloneSwarm', 180)) return;
+    this.duckBgm(0.34, 0.6, 0.45);
+    const j = this.jitter(0.02);
+
+    // 1. Upbeat sci-fi holographic shimmer chime sweep
+    this.playNoise({
+      duration: 0.32,
+      gain: 0.085,
+      attack: 0.02,
+      filterFreq: 1200,
+      peakFilterFreq: 5400,
+      endFilterFreq: 2200,
+      filterType: 'bandpass',
+      q: 3.2,
+    });
+    const shimmerChord = [523.25, 659.25, 783.99, 1174.66]; // C5 E5 G5 D6 sparkling Cadd9
+    shimmerChord.forEach((n, idx) => {
+      this.playTone({
+        freq: n * j,
+        endFreq: n * j * 1.01,
+        duration: 0.28,
+        type: 'sine',
+        gain: 0.068,
+        attack: 0.006,
+        delay: idx * 0.022,
+        vibratoHz: 8.5,
+        vibratoDepth: 6,
+      });
+    });
+
+    // 2. Rapid 4-tap digital hologram pop-in cascade (4 clones materializing!)
+    const holoPops: readonly [number, number][] = [
+      [523.25, 0.075],  // Clone 1: C5
+      [659.25, 0.145],  // Clone 2: E5
+      [783.99, 0.215],  // Clone 3: G5
+      [1046.5, 0.285],  // Clone 4: C6
+    ];
+    for (const [f, d] of holoPops) {
+      // Hologram materialize upward chirp pop
+      this.playTone({
+        freq: f * 0.68 * j,
+        endFreq: f * j,
+        duration: 0.068,
+        type: 'triangle',
+        gain: 0.125,
+        attack: 0.002,
+        delay: d,
+        filterFreq: 3800,
+      });
+      // Crisp digital de-rez spark + high holographic bell ping
+      this.playTone({
+        freq: f * 2 * j,
+        duration: 0.085,
+        type: 'sine',
+        gain: 0.056,
+        attack: 0.002,
+        delay: d + 0.008,
+      });
+      this.playNoise({
+        duration: 0.016,
+        gain: 0.075,
+        attack: 0.002,
+        filterFreq: 4800,
+        filterType: 'highpass',
+        delay: d,
+      });
+    }
+
+    // 3. Friendly upbeat robot "beep-boop-ding!" sign-off
+    const robotFinish: readonly [number, number, number][] = [
+      [783.99, 0.37, 0.055],   // G5 "BEEP"
+      [1046.5, 0.435, 0.058],  // C6 "BOOP"
+      [1318.51, 0.505, 0.16],  // E6 friendly sparkle chime!
+    ];
+    robotFinish.forEach(([f, d, dur], idx) => {
+      const isLast = idx === robotFinish.length - 1;
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j,
+        duration: dur,
+        type: isLast ? 'sine' : 'square',
+        gain: isLast ? 0.115 : 0.072,
+        attack: 0.002,
+        hold: isLast ? 0.04 : dur * 0.5,
+        delay: d,
+        filterFreq: isLast ? undefined : 2400,
+        filterType: isLast ? undefined : 'bandpass',
+        q: isLast ? undefined : 2.8,
+      });
+      if (isLast) {
+        this.playTone({
+          freq: f * 2 * j,
+          duration: 0.14,
+          type: 'triangle',
+          gain: 0.042,
+          attack: 0.002,
+          delay: d + 0.004,
+        });
+      }
+    });
+  }
+
+  /** Orbital Regulator Freeze Ray: Descending crystalline sci-fi freeze ray beam (1400Hz -> 240Hz) + brittle ice-lock chime! */
+  orbitalFreeze(): void {
+    if (!this.canTrigger('orbitalFreeze', 120)) return;
+    this.duckBgm(0.45, 0.38, 0.36);
+    const j = this.jitter(0.02);
+
+    // 1. Descending crystalline sci-fi freeze ray beam (1400Hz -> 240Hz)
+    this.playTone({
+      freq: 1400 * j,
+      endFreq: 240 * j,
+      duration: 0.3,
+      type: 'sawtooth',
+      gain: 0.135,
+      attack: 0.004,
+      filterFreq: 3400,
+      endFilterFreq: 680,
+      q: 2.8,
+      vibratoHz: 28,
+      vibratoDepth: 36,
+    });
+    // Crystalline upper-octave glassy laser sheen
+    this.playTone({
+      freq: 2800 * j,
+      endFreq: 480 * j,
+      duration: 0.28,
+      type: 'sine',
+      gain: 0.078,
+      attack: 0.003,
+      vibratoHz: 28,
+      vibratoDepth: 48,
+    });
+    // Sub-zero cryogenic air hiss sweeping down
+    this.playNoise({
+      duration: 0.28,
+      gain: 0.095,
+      attack: 0.008,
+      filterFreq: 5200,
+      endFilterFreq: 1850,
+      filterType: 'highpass',
+    });
+
+    // 2. Brittle ice-lock crystalline snap & frosted chimes!
+    const lockDelay = 0.215;
+    this.playNoise({
+      duration: 0.026,
+      gain: 0.16,
+      attack: 0.002,
+      filterFreq: 4600 * j,
+      endFilterFreq: 2200,
+      filterType: 'bandpass',
+      q: 2.6,
+      delay: lockDelay,
+    });
+    const icePartials: readonly [number, number, number, number][] = [
+      [2349.32, 0.26, 0.095, 0.0],   // D7 crisp crystal chime
+      [3135.96, 0.22, 0.078, 0.028], // G7 frosty lock harmonic
+      [4186.01, 0.18, 0.052, 0.056], // C8 brittle icicle ring
+      [5274.04, 0.14, 0.036, 0.078], // E8 high frozen sparkle
+    ];
+    for (const [f, dur, g, offset] of icePartials) {
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 0.994,
+        duration: dur,
+        type: 'sine',
+        gain: g,
+        attack: 0.002,
+        delay: lockDelay + offset,
+      });
+    }
+  }
+
+  /** Paparazzi Drone: Brief whimsical high-pitched quadcopter rotor zip + crisp camera-shutter flash click! (lightweight & throttled) */
+  droneBuzz(): void {
+    if (!this.canTrigger('droneBuzz', 240)) return;
+    const j = this.jitter(0.05);
+
+    // 1. Brief whimsical high-pitched quadcopter rotor zip (lightweight, non-fatiguing)
+    this.playTone({
+      freq: 465 * j,
+      endFreq: 710 * j,
+      duration: 0.125,
+      type: 'sawtooth',
+      gain: 0.058,
+      attack: 0.006,
+      filterFreq: 1850,
+      endFilterFreq: 2700,
+      filterType: 'bandpass',
+      q: 3.0,
+      vibratoHz: 34,
+      vibratoDepth: 32,
+    });
+    this.playTone({
+      freq: 930 * j,
+      endFreq: 1380 * j,
+      duration: 0.11,
+      type: 'triangle',
+      gain: 0.036,
+      attack: 0.005,
+      delay: 0.006,
+      vibratoHz: 34,
+      vibratoDepth: 26,
+    });
+
+    // 2. Crisp miniature camera-shutter flash click!
+    this.playNoise({
+      duration: 0.018,
+      gain: 0.125,
+      attack: 0.002,
+      filterFreq: 4200 * j,
+      endFilterFreq: 1750,
+      filterType: 'bandpass',
+      q: 2.1,
+      delay: 0.09,
+    });
+    this.playTone({
+      freq: 3150 * j,
+      endFreq: 3850 * j,
+      duration: 0.032,
+      type: 'sine',
+      gain: 0.038,
+      attack: 0.002,
+      delay: 0.096,
+    });
+  }
+
+  /** Boss Rush Start: Epic low brass war-horn + ascending gladiator drum-roll fanfare! */
+  bossRushHorn(): void {
+    if (!this.canTrigger('bossRushHorn', 350)) return;
+    this.duckBgm(0.24, 1.08, 0.72);
+
+    // 1. Ascending gladiator drum-roll fanfare (tightening snare + rising war-timpani crescendo!)
+    const rollOffsets = [0.0, 0.068, 0.132, 0.19, 0.244, 0.292, 0.336, 0.376];
+    rollOffsets.forEach((d, idx) => {
+      const progress = idx / (rollOffsets.length - 1);
+      const drumHz = 88 + progress * 64;
+      this.playTone({
+        freq: drumHz,
+        endFreq: drumHz * 0.65,
+        duration: 0.085,
+        type: 'triangle',
+        gain: 0.13 + progress * 0.09,
+        attack: 0.003,
+        delay: d,
+        filterFreq: 420 + progress * 260,
+      });
+      this.playNoise({
+        duration: 0.042,
+        gain: 0.075 + progress * 0.065,
+        attack: 0.002,
+        filterFreq: 2100 + progress * 900,
+        filterType: 'bandpass',
+        q: 1.5,
+        delay: d,
+      });
+    });
+
+    // Colossal arena downbeat timpani crash + cymbal swell at 0.42s
+    this.playTone({
+      freq: 130.81,
+      endFreq: 41.2,
+      duration: 0.62,
+      type: 'sine',
+      gain: 0.31,
+      attack: 0.004,
+      delay: 0.42,
+    });
+    this.playNoise({
+      duration: 0.54,
+      gain: 0.145,
+      attack: 0.006,
+      filterFreq: 5200,
+      endFilterFreq: 1900,
+      filterType: 'highpass',
+      delay: 0.42,
+    });
+
+    // 2. Epic low brass war-horn foundation (deep monumental C power-fifth drone)
+    const warHorns: readonly {
+      freq: number;
+      gain: number;
+      detune: number;
+      delay: number;
+      dur: number;
+      fStart: number;
+      fEnd: number;
+    }[] = [
+      { freq: 65.41, gain: 0.16, detune: -6, delay: 0.08, dur: 1.08, fStart: 220, fEnd: 780 },   // C2 thunder horn
+      { freq: 98.0, gain: 0.135, detune: 5, delay: 0.1, dur: 1.06, fStart: 290, fEnd: 1120 },    // G2 fifth rumble
+      { freq: 130.81, gain: 0.145, detune: -4, delay: 0.12, dur: 1.04, fStart: 360, fEnd: 1550 }, // C3 war-horn core
+      { freq: 196.0, gain: 0.105, detune: 6, delay: 0.14, dur: 1.0, fStart: 480, fEnd: 1850 },   // G3 brass sheen
+    ];
+    for (const h of warHorns) {
+      this.playTone({
+        freq: h.freq,
+        endFreq: h.freq * 1.003,
+        duration: h.dur,
+        type: 'sawtooth',
+        gain: h.gain,
+        attack: 0.065,
+        hold: 0.32,
+        delay: h.delay,
+        detune: h.detune,
+        filterFreq: h.fStart,
+        peakFilterFreq: h.fEnd,
+        endFilterFreq: h.fStart * 1.6,
+        q: 1.5,
+      });
+    }
+
+    // 3. Ascending gladiator brass trumpet fanfare call (C4 -> G4 -> Bb4 -> C5!)
+    const fanfareNotes: readonly [number, number, number][] = [
+      [261.63, 0.42, 0.14],  // C4
+      [392.0, 0.545, 0.14],  // G4
+      [466.16, 0.67, 0.14],  // Bb4 dramatic mixolydian gladiator lift
+      [523.25, 0.8, 0.42],   // C5 triumphant war-horn climax!
+    ];
+    fanfareNotes.forEach(([f, d, dur], idx) => {
+      const isLast = idx === fanfareNotes.length - 1;
+      this.playTone({
+        freq: f,
+        endFreq: isLast ? f * 1.004 : f,
+        duration: dur,
+        type: 'sawtooth',
+        gain: isLast ? 0.14 : 0.115,
+        attack: 0.012,
+        hold: isLast ? 0.18 : 0.04,
+        delay: d,
+        detune: 5,
+        filterFreq: 760,
+        peakFilterFreq: 2850,
+        endFilterFreq: 1200,
+        vibratoHz: isLast ? 5.8 : 0,
+        vibratoDepth: isLast ? 5.5 : 0,
+      });
+      this.playTone({
+        freq: f,
+        duration: dur,
+        type: 'triangle',
+        gain: isLast ? 0.105 : 0.088,
+        attack: 0.01,
+        delay: d,
+        detune: -5,
+      });
     });
   }
 
