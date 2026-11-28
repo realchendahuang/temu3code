@@ -6394,6 +6394,55 @@ export class GameRenderer {
       });
     }
 
+    // 6b. Temu "$9.99" Flash Sale Bargain Tag pinned on bottom-right rim of every built tower
+    if (engine.hasPolicy('temu_flash_sale')) {
+      const temuLabel = translate(engine.lang, 'canvas.temuTag');
+      const tagFont = '900 8.5px system-ui, -apple-system, sans-serif';
+      ctx.save();
+      ctx.translate(28 * sizeScale, 6.5);
+      ctx.rotate(-0.14);
+      ctx.font = tagFont;
+      const tagW = Math.max(36, Math.min(74, Math.ceil(ctx.measureText(temuLabel).width) + 14));
+      const tagH = 14.5;
+      const tagX = -tagW * 0.3;
+      const tagY = -tagH * 0.5;
+
+      // Crisp sticker drop shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.54)';
+      ctx.beginPath();
+      ctx.roundRect(tagX + 1.2, tagY + 1.8, tagW, tagH, 4.2);
+      ctx.fill();
+
+      // Bright yellow-orange shopping price sticker fill
+      const tagGrad = ctx.createLinearGradient(tagX, tagY, tagX, tagY + tagH);
+      tagGrad.addColorStop(0, '#fef08a');
+      tagGrad.addColorStop(0.38, '#facc15');
+      tagGrad.addColorStop(1, '#fb923c');
+      ctx.fillStyle = tagGrad;
+      ctx.strokeStyle = '#c2410c';
+      ctx.lineWidth = 1.45;
+      ctx.beginPath();
+      ctx.roundRect(tagX, tagY, tagW, tagH, 4.2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Retail price-tag punch-hole pin on left side
+      ctx.fillStyle = '#fff7ed';
+      ctx.strokeStyle = '#9a3412';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(tagX + 4.4, tagY + tagH * 0.5, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bold bargain price label
+      ctx.fillStyle = '#450a0a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(temuLabel, tagX + 4 + (tagW - 6) * 0.5, tagY + tagH * 0.5 + 0.5, tagW - 10);
+      ctx.restore();
+    }
+
     // 7. Day 2 Boss Packet Sniffer Jammed Tower Overlay (glowing cyan wireframe cage + scanlines + pill)
     if ((tw.jamTimer ?? 0) > 0) {
       this.drawTowerJammedOverlay(tw, engine, w, h, sizeScale);
@@ -9133,6 +9182,294 @@ export class GameRenderer {
             );
           }
         }
+        ctx.restore();
+      } else if (fx.kind === 'faceFlip') {
+        // Expanding golden opera/spotlight double-ring + spinning gold/crimson half-mask spark burst
+        const targetR = fx.radius ?? 68;
+        const ease = 1 - Math.pow(1 - prog, 2.3);
+        const curR = 12 + ease * (targetR - 12);
+        const fade = Math.min(1, ratio * 1.85);
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        // Warm theatrical spotlight wash
+        const spotGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, curR * 1.08);
+        spotGrad.addColorStop(0, `rgba(254, 249, 195, ${0.42 * fade})`);
+        spotGrad.addColorStop(0.55, `rgba(250, 204, 21, ${0.22 * fade})`);
+        spotGrad.addColorStop(0.84, `rgba(220, 38, 38, ${0.14 * fade})`);
+        spotGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = spotGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR * 1.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer golden opera spotlight ring
+        ctx.strokeStyle = `rgba(250, 204, 21, ${0.95 * fade})`;
+        ctx.lineWidth = 3.8 * fade + 1.1;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Mid crimson opera accent ring
+        ctx.strokeStyle = `rgba(220, 38, 38, ${0.62 * fade})`;
+        ctx.lineWidth = 1.8 * fade + 0.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR * 0.89, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Inner bright champagne-gold spotlight ring
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.92 * fade})`;
+        ctx.lineWidth = 2.0 * fade + 0.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR * 0.77, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Central spinning gold/crimson Bian Lian half-mask emblem (flips cleanly mid-air)
+        const maskAlpha = Math.max(0, 1 - prog * 1.25);
+        if (maskAlpha > 0.04) {
+          const flipScaleX = Math.cos(prog * Math.PI * 3.5);
+          const maskR = 11.5 * (0.85 + Math.sin(Math.min(1, prog * 2.2) * Math.PI) * 0.25);
+          ctx.save();
+          ctx.globalAlpha = maskAlpha;
+          ctx.rotate(prog * 1.6);
+          ctx.scale(Math.abs(flipScaleX) < 0.14 ? 0.14 * (flipScaleX < 0 ? -1 : 1) : flipScaleX, 1);
+
+          // Left half: crimson rage mask
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.arc(0, 0, maskR, Math.PI * 0.5, Math.PI * 1.5);
+          ctx.closePath();
+          ctx.fill();
+
+          // Right half: gleaming VIP gold mask
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(0, 0, maskR, -Math.PI * 0.5, Math.PI * 0.5);
+          ctx.closePath();
+          ctx.fill();
+
+          // Crisp mask rim & center split seam
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, maskR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, -maskR);
+          ctx.lineTo(0, maskR);
+          ctx.stroke();
+
+          // Tiny expressive eyes (angry slanted brow left, smiling crescent right)
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-maskR * 0.68, -maskR * 0.24);
+          ctx.lineTo(-maskR * 0.24, -maskR * 0.04);
+          ctx.stroke();
+          ctx.strokeStyle = '#78350f';
+          ctx.beginPath();
+          ctx.arc(maskR * 0.44, -maskR * 0.06, maskR * 0.22, Math.PI * 1.15, Math.PI * 1.85);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Spinning gold & crimson half-mask spark burst radiating around the double-ring
+        for (let i = 0; i < 10; i++) {
+          const ang = (i / 10) * Math.PI * 2 + prog * 2.4;
+          const isGold = i % 2 === 0;
+          const dist = curR * (0.72 + (i % 3) * 0.14);
+          const sx = Math.cos(ang) * dist;
+          const sy = Math.sin(ang) * dist;
+
+          // Spinning mini half-mask crescent shard
+          ctx.save();
+          ctx.globalAlpha = fade;
+          ctx.translate(sx, sy);
+          ctx.rotate(ang + prog * 5.2);
+          ctx.fillStyle = isGold ? '#facc15' : '#ef4444';
+          ctx.strokeStyle = isGold ? '#fef9c3' : '#7f1d1d';
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ctx.arc(0, 0, 4.2 * (0.55 + 0.45 * ratio), -Math.PI * 0.5, Math.PI * 0.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          // Alternating bright spotlight star glints on outer ring
+          if (isGold) {
+            this.drawFourPointStar(
+              Math.cos(ang + 0.3) * (curR * 1.02),
+              Math.sin(ang + 0.3) * (curR * 1.02),
+              4.6 * fade + 1.2,
+              `rgba(254, 240, 138, ${fade})`
+            );
+          }
+        }
+        ctx.restore();
+      } else if (fx.kind === 'crickets') {
+        // Subtle floating musical ♪ / night-cricket arc ripples + crisp pill floating above (fx.x, fx.y)
+        const cricketsText = translate(engine.lang, 'canvas.crickets');
+        const alpha = Math.min(1, prog * 5.5) * Math.min(1, ratio * 2.2);
+        const floatY = -prog * 22;
+        const swayX = Math.sin(prog * Math.PI * 3.5) * 4.5;
+        const pillFont = '800 10.5px system-ui, -apple-system, sans-serif';
+
+        ctx.save();
+        ctx.font = pillFont;
+        const pillW = Math.max(66, Math.min(170, Math.ceil(ctx.measureText(cricketsText).width) + 22));
+        const pillH = 20;
+        const cx = Math.max(pillW * 0.5 + 10, Math.min(LOGICAL_W - pillW * 0.5 - 10, fx.x + swayX));
+        const cy = Math.max(24, fx.y - 12 + floatY);
+
+        ctx.globalAlpha = alpha;
+        ctx.translate(cx, cy);
+
+        // Rhythmic night-cricket chirp arc ripples on both sides
+        const chirpPulse = (t * 2.4) % 1;
+        for (const side of [-1, 1]) {
+          for (let ring = 0; ring < 2; ring++) {
+            const rp = (chirpPulse + ring * 0.48) % 1;
+            const arcFade = (1 - rp) * 0.72;
+            const arcR = 7 + rp * 15;
+            const baseAng = side > 0 ? 0 : Math.PI;
+            ctx.strokeStyle = `rgba(186, 230, 253, ${arcFade})`;
+            ctx.lineWidth = 1.5 - rp * 0.6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(side * (pillW * 0.5 + 2), 0, arcR, baseAng - 0.52, baseAng + 0.52);
+            ctx.stroke();
+          }
+        }
+
+        // Subtle floating musical ♪ glyphs bobbing gently around the pill
+        const notes: ReadonlyArray<{ ox: number; oy: number; phase: number; size: number }> = [
+          { ox: -pillW * 0.5 - 12, oy: -6, phase: 0, size: 12 },
+          { ox: pillW * 0.5 + 12, oy: -9, phase: 1.8, size: 11 },
+          { ox: pillW * 0.24, oy: -18, phase: 3.4, size: 10 },
+        ];
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const n of notes) {
+          const bob = Math.sin(t * 4.2 + n.phase) * 3.5;
+          const drift = Math.cos(t * 2.6 + n.phase) * 2.2;
+          ctx.save();
+          ctx.translate(n.ox + drift, n.oy + bob);
+          ctx.rotate(Math.sin(t * 3 + n.phase) * 0.16);
+          ctx.font = `700 ${n.size}px system-ui, -apple-system, sans-serif`;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.lineWidth = 2.6;
+          ctx.strokeText('♪', 0, 0);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillText('♪', 0, 0);
+          ctx.restore();
+        }
+
+        // Crisp pill shadow + midnight-slate body
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.52)';
+        ctx.beginPath();
+        ctx.roundRect(-pillW * 0.5 + 1.2, -pillH * 0.5 + 2, pillW, pillH, 10);
+        ctx.fill();
+
+        const pillGrad = ctx.createLinearGradient(0, -pillH * 0.5, 0, pillH * 0.5);
+        pillGrad.addColorStop(0, 'rgba(30, 41, 59, 0.94)');
+        pillGrad.addColorStop(1, 'rgba(15, 23, 42, 0.94)');
+        ctx.fillStyle = pillGrad;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.88)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(-pillW * 0.5, -pillH * 0.5, pillW, pillH, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        // Deadpan crickets caption
+        ctx.font = pillFont;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(cricketsText, 0, 0.6, pillW - 14);
+        ctx.restore();
+      } else if (fx.kind === 'cameraFlash') {
+        // Crisp brief white camera-shutter flash + four white viewfinder corner brackets
+        const r = fx.radius ?? 96;
+        const flashAlpha = Math.max(0, 1 - prog * 2.15);
+        const bracketAlpha = Math.min(1, ratio * 2.1);
+        const frameScale = 1.12 - Math.min(1, prog * 3.6) * 0.18;
+        const halfW = r * 0.88 * frameScale;
+        const halfH = r * 0.64 * frameScale;
+        const cornerLen = Math.max(14, r * 0.24);
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        // Brief intense camera-shutter white flash burst
+        if (flashAlpha > 0.01) {
+          const flashGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 1.18);
+          flashGrad.addColorStop(0, `rgba(255, 255, 255, ${0.88 * flashAlpha})`);
+          flashGrad.addColorStop(0.52, `rgba(248, 250, 252, ${0.46 * flashAlpha})`);
+          flashGrad.addColorStop(0.84, `rgba(226, 232, 240, ${0.16 * flashAlpha})`);
+          flashGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = flashGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Crisp horizontal shutter flare glint
+          ctx.strokeStyle = `rgba(255, 255, 255, ${0.78 * flashAlpha})`;
+          ctx.lineWidth = 2.4 * flashAlpha + 0.6;
+          ctx.beginPath();
+          ctx.moveTo(-halfW * 0.9, 0);
+          ctx.lineTo(halfW * 0.9, 0);
+          ctx.stroke();
+        }
+
+        // Four crisp white viewfinder corner brackets (dark backing + pure white foreground)
+        const drawBrackets = () => {
+          ctx.beginPath();
+          // Top-left
+          ctx.moveTo(-halfW, -halfH + cornerLen);
+          ctx.lineTo(-halfW, -halfH);
+          ctx.lineTo(-halfW + cornerLen, -halfH);
+          // Top-right
+          ctx.moveTo(halfW - cornerLen, -halfH);
+          ctx.lineTo(halfW, -halfH);
+          ctx.lineTo(halfW, -halfH + cornerLen);
+          // Bottom-left
+          ctx.moveTo(-halfW, halfH - cornerLen);
+          ctx.lineTo(-halfW, halfH);
+          ctx.lineTo(-halfW + cornerLen, halfH);
+          // Bottom-right
+          ctx.moveTo(halfW - cornerLen, halfH);
+          ctx.lineTo(halfW, halfH);
+          ctx.lineTo(halfW, halfH - cornerLen);
+          ctx.stroke();
+        };
+
+        ctx.lineCap = 'square';
+        ctx.lineJoin = 'miter';
+        ctx.strokeStyle = `rgba(15, 23, 42, ${0.65 * bracketAlpha})`;
+        ctx.lineWidth = 5;
+        drawBrackets();
+
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.98 * bracketAlpha})`;
+        ctx.lineWidth = 2.5;
+        drawBrackets();
+
+        // Subtle center autofocus crosshair + tiny red capture dot inside top-left bracket
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.8 * bracketAlpha})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-6, 0);
+        ctx.lineTo(6, 0);
+        ctx.moveTo(0, -6);
+        ctx.lineTo(0, 6);
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(239, 68, 68, ${0.92 * bracketAlpha})`;
+        ctx.beginPath();
+        ctx.arc(-halfW + 10, -halfH + 10, 3.1, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
       }
     }

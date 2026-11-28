@@ -257,6 +257,7 @@ export class GameEngine {
   public redCarpetTimer = 0;
   public movePing: { x: number; y: number; timer: number } | null = null;
   public stageGadget: StageGadgetState | null = null;
+  public internShieldUsed = false;
 
   public towers: Tower[] = [];
   public guards: Guard[] = [];
@@ -303,6 +304,8 @@ export class GameEngine {
   private builtBaseTypes = new Set<TowerBaseType>();
   private lv3TowersReached = new Set<number>();
   private lastRugBurstTime = -Infinity;
+  private lastHeroRageAt = -99;
+  private lastSlash99At = -99;
   private deleteCastTimes = new WeakMap<FallingDeleteKey, number>();
   private lastBgmIntensity: -1 | 0 | 1 | 2 = -1;
   private careerRunCounted = false;
@@ -319,6 +322,7 @@ export class GameEngine {
     this.stageGadget = this.createInitialStageGadget();
     this.hero = this.createInitialHero();
     this.stats = this.createInitialStats();
+    (sfx as unknown as { setStageTheme?: (s: StageId) => void }).setStageTheme?.(this.stageId);
   }
 
   private createInitialStageGadget(): StageGadgetState | null {
@@ -408,6 +412,7 @@ export class GameEngine {
       deletesDropped: 0,
       apologiesCasted: 0,
       leakRaidsTriggered: 0,
+      faceFlips: 0,
     };
   }
 
@@ -599,6 +604,7 @@ export class GameEngine {
     this.redCarpetTimer = 0;
     this.movePing = null;
     this.stageGadget = this.createInitialStageGadget();
+    this.internShieldUsed = false;
 
     this.towers = [];
     this.guards = [];
@@ -629,6 +635,8 @@ export class GameEngine {
     this.builtBaseTypes.clear();
     this.lv3TowersReached.clear();
     this.lastRugBurstTime = -Infinity;
+    this.lastHeroRageAt = -99;
+    this.lastSlash99At = -99;
     this.deleteCastTimes = new WeakMap<FallingDeleteKey, number>();
     this.heroChaseVipId = null;
     this.heroIgnoreVipTimer = 0;
@@ -642,6 +650,7 @@ export class GameEngine {
     this.skillCds = { steal: 0, rug: 0, delete: 0, apology: 0 };
     this.hero = this.createInitialHero();
     this.stats = this.createInitialStats();
+    (sfx as unknown as { setStageTheme?: (s: StageId) => void }).setStageTheme?.(this.stageId);
     this.syncBgmIntensity();
     this.callbacks.onHudDirty();
   }
@@ -927,13 +936,18 @@ export class GameEngine {
     return this.towers.find((tw) => tw.padId === padId);
   }
 
+  public getTowerCost(baseCost: number): number {
+    return this.hasPolicy('temu_flash_sale') ? Math.max(10, Math.round(baseCost * 0.8)) : baseCost;
+  }
+
   public buildTower(padId: string, type: TowerBaseType): boolean {
     const pad = this.getStage().pads.find((p) => p.id === padId);
     if (!pad || this.getTowerAtPad(padId)) return false;
     const stat = getTowerStat(type, 1, 'none');
-    if (this.gold < stat.cost) return false;
+    const cost = this.getTowerCost(stat.cost);
+    if (this.gold < cost) return false;
 
-    this.gold -= stat.cost;
+    this.gold -= cost;
     const tower: Tower = {
       id: this.nextId++,
       padId: pad.id,
@@ -942,7 +956,7 @@ export class GameEngine {
       type,
       level: 1,
       branch: 'none',
-      totalSpent: stat.cost,
+      totalSpent: cost,
       cooldownTimer: 0.2,
       shotsFired: 0,
       rampStacks: 0,
@@ -963,6 +977,9 @@ export class GameEngine {
     }
     this.spawnBurst(pad.x, pad.y, '#fde047', 12, 85);
     sfx.build();
+    if (this.hasPolicy('temu_flash_sale')) {
+      (sfx as unknown as { temuDiscount?: () => void }).temuDiscount?.();
+    }
     this.checkAllBranchesAchievement();
     this.callbacks.onHudDirty();
     return true;
@@ -986,12 +1003,13 @@ export class GameEngine {
     const nextLevel = (tw.level + 1) as 2 | 3;
     const targetBranch: TowerBranch = nextLevel === 3 ? (branch === 'b' ? 'b' : 'a') : 'none';
     const stat = getTowerStat(tw.type, nextLevel, targetBranch);
-    if (this.gold < stat.cost) return false;
+    const cost = this.getTowerCost(stat.cost);
+    if (this.gold < cost) return false;
 
-    this.gold -= stat.cost;
+    this.gold -= cost;
     tw.level = nextLevel;
     tw.branch = targetBranch;
-    tw.totalSpent += stat.cost;
+    tw.totalSpent += cost;
     tw.recoil = 1;
     if (tw.type === 'barracks') {
       this.syncBarracksGuards(tw);
@@ -1001,6 +1019,9 @@ export class GameEngine {
     }
     this.spawnBurst(tw.x, tw.y - 16, nextLevel === 3 ? '#c084fc' : '#38bdf8', 18, 110);
     sfx.build();
+    if (this.hasPolicy('temu_flash_sale')) {
+      (sfx as unknown as { temuDiscount?: () => void }).temuDiscount?.();
+    }
     this.checkAllBranchesAchievement();
     this.callbacks.onHudDirty();
     return true;
@@ -1367,6 +1388,16 @@ export class GameEngine {
     };
     this.deleteCastTimes.set(del, this.time);
     this.fallingDeletes.push(del);
+    this.pushComedyEffect({
+      kind: 'cameraFlash',
+      x,
+      y,
+      radius: 96,
+      life: 0.45,
+      maxLife: 0.45,
+    });
+    this.addFloatText(x, y - 34, t(this.lang, 'float.screenshot'), '#e2e8f0', 1.0);
+    (sfx as unknown as { deleteCast?: () => void }).deleteCast?.();
     this.callbacks.onHudDirty();
     return true;
   }
@@ -1429,12 +1460,26 @@ export class GameEngine {
     }
 
     this.leakAlarm = Math.max(0, this.leakAlarm - 22);
-    const pool = getHeroBubbles(this.lang).apology;
-    this.hero.bubbleText = pool[Math.floor(Math.random() * pool.length)];
-    this.hero.bubbleTimer = 2.8;
+    if (casts >= 3) {
+      this.hero.bubbleText = t(this.lang, 'bubble.apologyCrickets');
+      this.hero.bubbleTimer = 2.8;
+      this.pushComedyEffect({
+        kind: 'crickets',
+        x: this.hero.x,
+        y: this.hero.y - 46,
+        life: 2.8,
+        maxLife: 2.8,
+      });
+    } else {
+      const pool = getHeroBubbles(this.lang).apology;
+      this.hero.bubbleText = pool[Math.floor(Math.random() * pool.length)];
+      this.hero.bubbleTimer = 2.8;
+    }
 
     this.spawnBurst(this.hero.x, this.hero.y - 18, '#fef08a', 22, 130);
-    sfx.apology();
+    const extApologySfx = sfx as unknown as { ringLightApology?: (c?: number) => void };
+    if (extApologySfx.ringLightApology) extApologySfx.ringLightApology(casts);
+    else sfx.apology();
 
     const toastKey = casts === 1 ? 'toast.apology1' : casts === 2 ? 'toast.apology2' : 'toast.apology3';
     this.callbacks.onToast(t(this.lang, toastKey), casts === 1 ? 'good' : 'warn');
@@ -1478,7 +1523,9 @@ export class GameEngine {
       });
       this.spawnBurst(g.x, g.y, '#fbbf24', 18, 115);
       this.addFloatText(g.x, g.y - 68, t(this.lang, 'float.roadblockOn'), '#fbbf24', 1.24);
-      sfx.rugSweep();
+      const extRoadblockSfx = sfx as unknown as { roadblock?: () => void };
+      if (extRoadblockSfx.roadblock) extRoadblockSfx.roadblock();
+      else sfx.rugSweep();
       this.callbacks.onToast(t(this.lang, 'toast.roadblockOn'), 'good');
     } else {
       this.screenShake = Math.max(this.screenShake, 9);
@@ -1509,7 +1556,9 @@ export class GameEngine {
       });
       this.spawnBurst(g.x, g.y, '#38bdf8', 24, 145);
       this.addFloatText(g.x, g.y - 68, t(this.lang, 'float.rebootOn'), '#38bdf8', 1.26);
-      sfx.apology();
+      const extRebootSfx = sfx as unknown as { reboot?: () => void };
+      if (extRebootSfx.reboot) extRebootSfx.reboot();
+      else sfx.apology();
       this.callbacks.onToast(t(this.lang, 'toast.rebootOn'), 'good');
     }
 
@@ -1614,6 +1663,9 @@ export class GameEngine {
     this.enemies.push(e);
     if (arch.isBoss) {
       (sfx as unknown as { bossSpawn?: () => void }).bossSpawn?.();
+      if (kind === 'blogger' || kind === 'sniffer' || kind === 'gdpr') {
+        (sfx as unknown as { playVoice?: (s: string) => void }).playVoice?.(kind);
+      }
     }
     return e;
   }
@@ -1638,6 +1690,7 @@ export class GameEngine {
       escortedByHero: false,
       escortTime: 0,
       aoeShieldUsed: false,
+      faceFlipped: false,
       fleeing: false,
       fleeTimer: 0,
       walkPhase: Math.random() * 6,
@@ -1832,7 +1885,9 @@ export class GameEngine {
       if (!d.impacted && d.elapsed >= d.impactTime) {
         d.impacted = true;
         this.screenShake = Math.max(this.screenShake, 15);
-        sfx.deleteSlam();
+        const extDelSfx = sfx as unknown as { fourAmDelete?: () => void };
+        if (extDelSfx.fourAmDelete) extDelSfx.fourAmDelete();
+        else sfx.deleteSlam();
         this.spawnBurst(d.x, d.y, '#ef4444', 32, 185);
         this.pushParticle({
           x: d.x,
@@ -1919,7 +1974,9 @@ export class GameEngine {
         this.gold -= fine;
         this.stats.vipsScared++;
         this.addFloatText(vip.x, vip.y - 34, t(this.lang, 'float.vipMad', { g: penalty }), '#ef4444', 1.3);
-        sfx.vipPenalty();
+        const extFleeSfx = sfx as unknown as { vipFlee?: () => void };
+        if (extFleeSfx.vipFlee) extFleeSfx.vipFlee();
+        else sfx.vipPenalty();
         this.callbacks.onToast(t(this.lang, 'toast.vipHit', { g: penalty }), 'warn');
         this.callbacks.onHudDirty();
       }
@@ -2095,11 +2152,15 @@ export class GameEngine {
       h.walkPhase += dt * 13;
       h.stance = nearVip ? 'vip' : 'idle';
       h.escortingVipId = nearVip ? nearVip.id : null;
+      if (nearVip) {
+        this.tryTriggerFaceFlip(nearVip);
+      }
       this.heroRegenIdle += dt;
     } else if (nearVip) {
       // Escort VIP automatically!
       h.stance = 'vip';
       h.escortingVipId = nearVip.id;
+      this.tryTriggerFaceFlip(nearVip);
       // Gently jog alongside VIP
       const ex = nearVip.x - 24;
       const ey = nearVip.y + 12;
@@ -2119,6 +2180,7 @@ export class GameEngine {
         const list = getHeroBubbles(this.lang).vip;
         h.bubbleText = list[Math.floor(Math.random() * list.length)];
         h.bubbleTimer = 2.4;
+        (sfx as unknown as { playVoice?: (s: string) => void }).playVoice?.('theo_vip');
       }
       this.heroRegenIdle += dt;
       // Release any enemy while busy sucking up to VIP!
@@ -2141,6 +2203,7 @@ export class GameEngine {
       }
       if (target) {
         h.stance = 'rage';
+        this.lastHeroRageAt = this.time;
         h.facing = target.x >= h.x ? 1 : -1;
         this.heroRegenIdle = 0;
         // Engage enemy if free
@@ -2151,6 +2214,7 @@ export class GameEngine {
 
         h.attackTimer -= dt;
         if (h.attackTimer <= 0) {
+          this.lastHeroRageAt = this.time;
           h.attackTimer = 0.76;
           h.lungeTimer = 0.24;
           sfx.megaphone();
@@ -2182,6 +2246,7 @@ export class GameEngine {
             const list = getHeroBubbles(this.lang).rage;
             h.bubbleText = list[Math.floor(Math.random() * list.length)];
             h.bubbleTimer = 2.0;
+            (sfx as unknown as { playVoice?: (s: string) => void }).playVoice?.('theo_rage');
           }
         }
       } else {
@@ -2195,6 +2260,33 @@ export class GameEngine {
     if (this.heroRegenIdle > 2.4 && h.hp < h.maxHp) {
       h.hp = Math.min(h.maxHp, h.hp + 26 * dt);
     }
+  }
+
+  private tryTriggerFaceFlip(v: VipUnit): void {
+    if (v.faceFlipped) return;
+    if (this.time - this.lastHeroRageAt > 4.0) return;
+    v.faceFlipped = true;
+    this.stats.faceFlips = (this.stats.faceFlips ?? 0) + 1;
+    this.gold += 35;
+    this.spawnFlyingCoins(this.hero.x, this.hero.y - 20, 35, 3);
+    this.pushComedyEffect({
+      kind: 'faceFlip',
+      x: this.hero.x,
+      y: this.hero.y - 24,
+      radius: 68,
+      life: 1.25,
+      maxLife: 1.25,
+    });
+    this.addFloatText(
+      this.hero.x,
+      this.hero.y - 46,
+      t(this.lang, 'float.faceFlip', { g: 35 }),
+      '#facc15',
+      1.22
+    );
+    this.callbacks.onToast(t(this.lang, 'toast.faceFlip', { g: 35 }), 'good');
+    (sfx as unknown as { faceFlip?: () => void }).faceFlip?.();
+    this.callbacks.onHudDirty();
   }
 
   private grantHeroXp(amount: number): void {
@@ -2303,12 +2395,14 @@ export class GameEngine {
               this.addFloatText(
                 engaged.x,
                 engaged.y - 32,
-                t(this.lang, 'float.banned'),
+                t(this.lang, 'float.problemSolved'),
                 '#ef4444',
                 1.18
               );
               this.spawnBurst(engaged.x, engaged.y - 12, '#ef4444', 12, 100);
-              sfx.megaphone();
+              const extBanSfx = sfx as unknown as { instaBan?: () => void };
+              if (extBanSfx.instaBan) extBanSfx.instaBan();
+              else sfx.megaphone();
               this.damageEnemy(engaged, 9999, 'true', 0, g.towerId ?? undefined);
             } else {
               this.damageEnemy(engaged, g.damage, 'physical', 0, g.towerId ?? undefined);
@@ -2595,10 +2689,51 @@ export class GameEngine {
         this.screenShake = Math.max(this.screenShake, e.isBoss ? 16 : 8);
         const castle = stage.castlePos;
         this.addFloatText(castle.x - 30, castle.y - 24, `-${e.lifeCost} ${t(this.lang, 'stat.hp')}`, '#ef4444', 1.3);
-        sfx.vipPenalty();
-        this.callbacks.onHudDirty();
-        if (this.lives <= 0) {
-          this.triggerDefeat();
+        if (this.lives <= 0 && this.hasPolicy('blame_intern') && !this.internShieldUsed) {
+          this.internShieldUsed = true;
+          this.lives = 5;
+          this.screenShake = Math.max(this.screenShake, 12);
+          for (const other of this.enemies) {
+            if (other.id === e.id) continue;
+            if (Math.hypot(other.x - castle.x, other.y - castle.y) <= 260) {
+              other.stunTimer = Math.max(other.stunTimer, 2.2);
+              other.dist = Math.max(0, other.dist - 90);
+              const pushedPos = sampleStagePathAt(this.stageId, other.lane, other.dist, other.laneOffset);
+              other.x = pushedPos.x;
+              other.y = pushedPos.y;
+            }
+          }
+          for (let i = 0; i < 8; i++) {
+            const life = 1.05 + Math.random() * 0.55;
+            this.pushComedyEffect({
+              kind: 'paper',
+              x: castle.x - 28 + (Math.random() - 0.5) * 44,
+              y: castle.y - 18 + (Math.random() - 0.5) * 24,
+              vx: (Math.random() - 0.5) * 150 - 30,
+              vy: -(85 + Math.random() * 90),
+              rot: (Math.random() - 0.5) * Math.PI,
+              vrot: (Math.random() - 0.5) * 8.5,
+              life,
+              maxLife: life,
+            });
+          }
+          this.spawnBurst(castle.x - 24, castle.y - 16, '#4ade80', 18, 120);
+          this.addFloatText(
+            castle.x - 36,
+            castle.y - 54,
+            t(this.lang, 'float.internSave'),
+            '#4ade80',
+            1.3
+          );
+          this.callbacks.onToast(t(this.lang, 'toast.internSave'), 'good');
+          (sfx as unknown as { internSave?: () => void }).internSave?.();
+          this.callbacks.onHudDirty();
+        } else {
+          sfx.vipPenalty();
+          this.callbacks.onHudDirty();
+          if (this.lives <= 0) {
+            this.triggerDefeat();
+          }
         }
       } else {
         alive.push(e);
@@ -2945,7 +3080,7 @@ export class GameEngine {
     if (!tgt) return;
 
     const armorPierce = p.kind === 'sniper' ? 0.35 : 0;
-    this.damageEnemy(tgt, p.damage, p.damageType, armorPierce, p.sourceTowerId);
+    this.damageEnemy(tgt, p.damage, p.damageType, armorPierce, p.sourceTowerId, Boolean(p.crit));
     if (p.crit) {
       this.addFloatText(tgt.x, tgt.y - 34, t(this.lang, 'float.crit', { dmg: p.damage }), '#fde047', 1.15);
       this.spawnBurst(tgt.x, tgt.y - 14, '#fde047', 7, 75);
@@ -2972,12 +3107,27 @@ export class GameEngine {
     }
   }
 
+  private maybePopSlash99(x: number, y: number, isCrit = false): void {
+    if (!this.hasPolicy('temu_flash_sale')) return;
+    if (this.time - this.lastSlash99At < 2.4) return;
+    if (!isCrit && Math.random() >= 0.07) return;
+    this.lastSlash99At = this.time;
+    this.addFloatText(
+      x,
+      isCrit ? y - 52 : y - 34,
+      t(this.lang, 'float.slash99'),
+      '#facc15',
+      0.95
+    );
+  }
+
   private damageEnemy(
     e: Enemy,
     rawDamage: number,
     type: 'physical' | 'magic' | 'true',
     armorPierce = 0,
-    sourceTowerId?: number
+    sourceTowerId?: number,
+    isCrit = false
   ): boolean {
     const idx = this.enemies.findIndex((x) => x.id === e.id);
     if (idx === -1) return false;
@@ -2997,6 +3147,9 @@ export class GameEngine {
     e.hitFlash = 1;
     const killed = e.hp <= 0;
     this.recordTowerDamage(sourceTowerId, effectiveDamage, killed);
+    if (sourceTowerId !== undefined) {
+      this.maybePopSlash99(e.x, e.y, isCrit);
+    }
 
     if (killed) {
       if (e.engagedByGuardId !== null) {
@@ -3248,7 +3401,11 @@ export class GameEngine {
         }
         this.checkTrilogyLordAchievement();
         this.recordCareerOutcome('victory');
-        sfx.victory();
+        const extWinSfx = sfx as unknown as {
+          playEndingJingle?: (kind: 'saint' | 'spin' | 'unhinged' | 'defeat') => void;
+        };
+        if (extWinSfx.playEndingJingle) extWinSfx.playEndingJingle(this.getVictoryEnding());
+        else sfx.victory();
         this.syncBgmIntensity();
         this.callbacks.onGameEnd('victory');
       } else {
@@ -3278,7 +3435,11 @@ export class GameEngine {
     saveStageBestRecord(this.stageId, Math.max(1, this.waveIndex), 0);
     const kind: 'defeat' | 'endless_over' = this.endlessMode ? 'endless_over' : 'defeat';
     this.recordCareerOutcome(kind);
-    sfx.defeat();
+    const extLoseSfx = sfx as unknown as {
+      playEndingJingle?: (k: 'saint' | 'spin' | 'unhinged' | 'defeat') => void;
+    };
+    if (extLoseSfx.playEndingJingle) extLoseSfx.playEndingJingle('defeat');
+    else sfx.defeat();
     this.syncBgmIntensity();
     this.callbacks.onGameEnd(kind);
   }

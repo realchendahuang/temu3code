@@ -109,6 +109,22 @@ export const POLICY_POOL: PolicyChoice[] = [
     descZh: '警报涨幅 -30%，金主多给 +$20，但移速 -12%',
     descEn: 'All alarm gains -30%, VIPs pay +$20 more, but walk 12% slower.',
   },
+  {
+    id: 'temu_flash_sale',
+    icon: 'coins',
+    titleZh: 'Temu 9.9 限时秒杀',
+    titleEn: 'Temu $9.99 Flash Sale',
+    descZh: '所有造塔和升级打 8 折，塔顶贴满 9.9 包邮同款黄标。',
+    descEn: '20% off all towers and upgrades. Every tower gets a $9.99 bargain tag.',
+  },
+  {
+    id: 'blame_intern',
+    icon: 'userCheck',
+    titleZh: '推给临时工',
+    titleEn: 'Blame the Intern',
+    descZh: '城堡口碑第一次归零时不翻车，推出背锅实习生顶包并恢复 5 点口碑。',
+    descEn: 'First time Reputation hits 0, an intern takes the blame and restores 5 Rep.',
+  },
 ];
 
 // Fallback title/desc fields are kept for backward compatibility; runtime UI

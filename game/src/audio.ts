@@ -1,17 +1,23 @@
-// Pure procedural Web Audio API sound effects & adaptive medieval-chiptune BGM
-// Zero external audio files; master DynamicsCompressor bus prevents clipping under heavy combat.
+// Pure procedural Web Audio API comedy sound effects, character voices & 3-day adaptive BGM
+// Zero external audio files, 100% CC0; master DynamicsCompressor bus prevents clipping under heavy combat.
 
 export type BgmIntensity = 0 | 1 | 2;
+export type StageBgmTheme = 'meadow' | 'bridge' | 'furnace';
+export type EndingJingleKind = 'saint' | 'spin' | 'unhinged' | 'defeat';
+export type VoiceSpeaker = 'theo_rage' | 'theo_vip' | 'dev' | 'blogger' | 'sniffer' | 'gdpr' | 'vip';
 
 interface ToneOptions {
   freq: number;
   endFreq?: number;
+  glideDelay?: number;
   duration: number;
   type?: OscillatorType;
   gain?: number;
   delay?: number;
   attack?: number;
+  hold?: number;
   filterFreq?: number;
+  peakFilterFreq?: number;
   endFilterFreq?: number;
   filterType?: BiquadFilterType;
   q?: number;
@@ -19,12 +25,14 @@ interface ToneOptions {
   dest?: 'sfx' | 'bgm';
   vibratoHz?: number;
   vibratoDepth?: number;
+  vibratoDelay?: number;
 }
 
 interface NoiseOptions {
   duration: number;
   gain?: number;
   filterFreq?: number;
+  peakFilterFreq?: number;
   endFilterFreq?: number;
   filterType?: BiquadFilterType;
   q?: number;
@@ -35,12 +43,12 @@ interface NoiseOptions {
 
 const midiToHz = (midi: number): number => 440 * Math.pow(2, (midi - 69) / 12);
 
-// 8-bar (64 eighth-note) adaptive Kingdom Rush-style medieval folk / chiptune loop
-// Key: D Major (Intensity 0 = sunny meadow pluck, Intensity 1 = upbeat castle march)
-//      D Minor (Intensity 2 = urgent boss / high leak alarm battle march)
+// ============================================================================
+// DAY 1 — MEADOW ("The Beef"): Sunny Medieval-Comedy D-Major / Urgent D-Minor
+// ============================================================================
 
-// 0 = rest
-const MELODY_MAJOR: readonly number[] = [
+// 0 = rest (64 eighth-notes = 8 bars)
+const MEADOW_MELODY_MAJOR: readonly number[] = [
   // Bar 1 (D)
   62, 0, 66, 69, 74, 0, 71, 69,
   // Bar 2 (A)
@@ -59,7 +67,7 @@ const MELODY_MAJOR: readonly number[] = [
   64, 66, 67, 69, 64, 0, 69, 0,
 ];
 
-const MELODY_MINOR: readonly number[] = [
+const MEADOW_MELODY_MINOR: readonly number[] = [
   // Bar 1 (Dm)
   62, 62, 65, 69, 74, 0, 72, 69,
   // Bar 2 (C / Am)
@@ -78,8 +86,7 @@ const MELODY_MINOR: readonly number[] = [
   73, 0, 69, 73, 76, 74, 73, 69,
 ];
 
-// Chord roots & triads per half-bar (16 half-bars across 8 bars, 4 eighth-notes each)
-const CHORDS_MAJOR: readonly (readonly [number, number, number])[] = [
+const MEADOW_CHORDS_MAJOR: readonly (readonly [number, number, number])[] = [
   [50, 54, 57], [50, 54, 57], // Bar 1: D
   [45, 49, 52], [45, 49, 52], // Bar 2: A
   [47, 50, 54], [47, 50, 54], // Bar 3: Bm
@@ -90,7 +97,7 @@ const CHORDS_MAJOR: readonly (readonly [number, number, number])[] = [
   [45, 49, 52], [45, 52, 55], // Bar 8: A -> A7
 ];
 
-const CHORDS_MINOR: readonly (readonly [number, number, number])[] = [
+const MEADOW_CHORDS_MINOR: readonly (readonly [number, number, number])[] = [
   [50, 53, 57], [50, 53, 57], // Bar 1: Dm
   [48, 52, 55], [45, 48, 52], // Bar 2: C -> Am
   [46, 50, 53], [46, 50, 53], // Bar 3: Bb
@@ -101,11 +108,118 @@ const CHORDS_MINOR: readonly (readonly [number, number, number])[] = [
   [45, 49, 52], [45, 49, 55], // Bar 8: A -> A7
 ];
 
+// ============================================================================
+// DAY 2 — BRIDGE ("Going Viral"): Silent-Film Slapstick Chase / Newsroom E-Minor
+// ============================================================================
+
+const BRIDGE_MELODY_CHASE: readonly number[] = [
+  // Bar 1 (Em chromatic slapstick hook)
+  64, 67, 71, 70, 71, 76, 75, 76,
+  // Bar 2 (Em -> B7 tumbling run)
+  74, 72, 71, 69, 67, 66, 63, 71,
+  // Bar 3 (Em -> Am newsflash call)
+  64, 67, 71, 76, 72, 0, 76, 72,
+  // Bar 4 (B7 silent-film cliffhanger)
+  71, 70, 71, 72, 71, 66, 63, 0,
+  // Bar 5 (Em viral ticker surge)
+  76, 76, 75, 76, 79, 78, 76, 71,
+  // Bar 6 (Am -> D7)
+  72, 72, 71, 72, 74, 72, 71, 69,
+  // Bar 7 (G -> C escalating chase)
+  67, 71, 74, 79, 76, 72, 76, 79,
+  // Bar 8 (B7 frantic chromatic whip-back)
+  78, 77, 78, 79, 78, 75, 71, 0,
+];
+
+const BRIDGE_BASS_WALK: readonly number[] = [
+  // Bar 1 (Em)
+  40, 0, 43, 0, 47, 0, 46, 47,
+  // Bar 2 (Em -> B7)
+  40, 0, 43, 45, 47, 0, 42, 47,
+  // Bar 3 (Em -> Am)
+  40, 0, 47, 46, 45, 0, 48, 45,
+  // Bar 4 (B7)
+  47, 0, 42, 45, 47, 46, 45, 42,
+  // Bar 5 (Em)
+  40, 0, 47, 0, 43, 0, 46, 47,
+  // Bar 6 (Am -> D7)
+  45, 0, 48, 49, 50, 0, 45, 42,
+  // Bar 7 (G -> C)
+  43, 0, 47, 48, 48, 0, 43, 46,
+  // Bar 8 (B7 -> D# leading back to E)
+  47, 46, 47, 48, 47, 45, 42, 39,
+];
+
+const BRIDGE_CHORDS: readonly (readonly [number, number, number])[] = [
+  [52, 55, 59], [52, 55, 59], // Bar 1: Em
+  [52, 55, 59], [47, 51, 57], // Bar 2: Em -> B7
+  [52, 55, 59], [45, 48, 52], // Bar 3: Em -> Am
+  [47, 51, 57], [47, 51, 54], // Bar 4: B7
+  [52, 55, 59], [52, 55, 59], // Bar 5: Em
+  [45, 48, 52], [50, 54, 60], // Bar 6: Am -> D7
+  [43, 47, 50], [48, 52, 55], // Bar 7: G -> C
+  [47, 51, 57], [47, 51, 54], // Bar 8: B7
+];
+
+// ============================================================================
+// DAY 3 — FURNACE ("4 AM Panic"): Smoking Server-Room Synthwave / Lo-Fi C-Minor
+// ============================================================================
+
+const FURNACE_MELODY_LOFI: readonly number[] = [
+  // Bar 1 (Cm)
+  72, 0, 74, 75, 79, 0, 75, 0,
+  // Bar 2 (Ab)
+  75, 0, 72, 0, 68, 0, 72, 74,
+  // Bar 3 (Fm)
+  72, 0, 68, 65, 68, 0, 72, 0,
+  // Bar 4 (G7)
+  71, 0, 67, 71, 74, 0, 0, 0,
+  // Bar 5 (Cm -> Eb)
+  72, 0, 75, 79, 82, 0, 79, 75,
+  // Bar 6 (Ab -> Fm)
+  75, 0, 72, 74, 72, 0, 68, 65,
+  // Bar 7 (Eb -> G7)
+  67, 0, 70, 74, 71, 0, 74, 77,
+  // Bar 8 (Cm -> G7)
+  75, 0, 72, 67, 71, 0, 67, 0,
+];
+
+const FURNACE_MELODY_ALERT: readonly number[] = [
+  // Bar 1 (Cm alert synth riff)
+  72, 72, 0, 75, 79, 75, 74, 72,
+  // Bar 2 (Ab)
+  75, 72, 75, 79, 80, 79, 75, 72,
+  // Bar 3 (Fm)
+  77, 77, 0, 75, 72, 75, 72, 68,
+  // Bar 4 (G7)
+  71, 74, 77, 74, 79, 77, 74, 71,
+  // Bar 5 (Cm -> Eb)
+  72, 75, 79, 82, 84, 82, 79, 75,
+  // Bar 6 (Ab -> Fm)
+  80, 79, 75, 72, 77, 75, 72, 68,
+  // Bar 7 (Eb -> G7)
+  75, 79, 82, 79, 83, 79, 77, 74,
+  // Bar 8 (Cm -> G7)
+  84, 79, 75, 72, 74, 77, 79, 71,
+];
+
+const FURNACE_CHORDS: readonly (readonly [number, number, number])[] = [
+  [48, 51, 55], [48, 51, 55], // Bar 1: Cm
+  [44, 48, 51], [44, 48, 51], // Bar 2: Ab
+  [41, 44, 48], [41, 44, 48], // Bar 3: Fm
+  [43, 47, 50], [43, 47, 53], // Bar 4: G -> G7
+  [48, 51, 55], [51, 55, 58], // Bar 5: Cm -> Eb
+  [44, 48, 51], [41, 44, 48], // Bar 6: Ab -> Fm
+  [51, 55, 58], [43, 47, 53], // Bar 7: Eb -> G7
+  [48, 51, 55], [43, 47, 50], // Bar 8: Cm -> G7
+];
+
 // Counter-arpeggio index pattern across 4 eighth-notes of a half-bar
 const ARP_PATTERN: readonly number[] = [0, 1, 2, 1];
+const FURNACE_ARP_PATTERN: readonly number[] = [0, 2, 1, 2];
 
 const MASTER_LEVEL = 0.88;
-const SFX_LEVEL = 0.96;
+const SFX_LEVEL = 0.94;
 const BGM_LEVEL = 0.27;
 const AUDIO_PREFS_KEY = 'temu3_kingdom_audio_v1';
 
@@ -119,6 +233,7 @@ class SoundEngine {
 
   private _muted = false;
   private _bgmMuted = false;
+  private _stageTheme: StageBgmTheme = 'meadow';
   private bgmRunning = false;
   private bgmIntensity: BgmIntensity = 0;
   private bgmTimer: number | null = null;
@@ -213,6 +328,19 @@ class SoundEngine {
     this.bgmMuted = muted;
   }
 
+  public get stageTheme(): StageBgmTheme {
+    return this._stageTheme;
+  }
+
+  public setStageTheme(theme: StageBgmTheme): void {
+    const normalized: StageBgmTheme =
+      theme === 'bridge' ? 'bridge' : theme === 'furnace' ? 'furnace' : 'meadow';
+    if (this._stageTheme === normalized) return;
+    this._stageTheme = normalized;
+    // Start the new day's musical theme cleanly on Bar 1 Beat 1
+    this.bgmStep = 0;
+  }
+
   public startBgm(): void {
     this.bgmRunning = true;
     if (this._muted || this._bgmMuted) return;
@@ -261,10 +389,10 @@ class SoundEngine {
   private initGraph(ctx: AudioContext): void {
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.setValueAtTime(-14, ctx.currentTime);
-    compressor.knee.setValueAtTime(18, ctx.currentTime);
-    compressor.ratio.setValueAtTime(6, ctx.currentTime);
-    compressor.attack.setValueAtTime(0.004, ctx.currentTime);
-    compressor.release.setValueAtTime(0.18, ctx.currentTime);
+    compressor.knee.setValueAtTime(16, ctx.currentTime);
+    compressor.ratio.setValueAtTime(8, ctx.currentTime);
+    compressor.attack.setValueAtTime(0.003, ctx.currentTime);
+    compressor.release.setValueAtTime(0.16, ctx.currentTime);
 
     const masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(this._muted ? 0 : MASTER_LEVEL, ctx.currentTime);
@@ -360,11 +488,12 @@ class SoundEngine {
     if (!this.ctx || !this.bgmDuckGain || !this.bgmRunning || this._bgmMuted || this._muted) return;
     const now = this.ctx.currentTime;
     const g = this.bgmDuckGain.gain;
+    const floor = Math.max(0.05, Math.min(1, depth));
     g.cancelScheduledValues(now);
-    g.setValueAtTime(Math.max(0.1, g.value), now);
-    g.linearRampToValueAtTime(Math.max(0.15, depth), now + 0.03);
-    g.setValueAtTime(Math.max(0.15, depth), now + holdSec);
-    g.linearRampToValueAtTime(1, now + holdSec + releaseSec);
+    g.setValueAtTime(Math.max(0.05, g.value), now);
+    g.linearRampToValueAtTime(floor, now + 0.03);
+    g.setValueAtTime(floor, now + Math.max(0.04, holdSec));
+    g.linearRampToValueAtTime(1, now + Math.max(0.04, holdSec) + Math.max(0.05, releaseSec));
   }
 
   private playTone(opts: ToneOptions, ctxOverride?: AudioContext, absStart?: number): void {
@@ -378,7 +507,11 @@ class SoundEngine {
       absStart !== undefined ? absStart + (opts.delay ?? 0) : ctx.currentTime + (opts.delay ?? 0)
     );
     const duration = Math.max(0.015, opts.duration);
-    const attack = Math.min(duration * 0.45, Math.max(0.003, opts.attack ?? 0.01));
+    const attack = Math.min(duration * 0.45, Math.max(0.002, opts.attack ?? 0.01));
+    const hold = Math.max(0, Math.min(duration - attack - 0.005, opts.hold ?? 0));
+    const decayStart = start + attack + hold;
+    const endTime = start + duration;
+
     const gainPeak = Math.max(0.0005, opts.gain ?? 0.14);
     const startFreq = Math.max(20, opts.freq);
     const endFreq = Math.max(20, opts.endFreq ?? opts.freq);
@@ -391,31 +524,57 @@ class SoundEngine {
       osc.detune.setValueAtTime(opts.detune, start);
     }
     if (endFreq !== startFreq) {
-      osc.frequency.exponentialRampToValueAtTime(endFreq, start + duration);
+      const glideDelay = Math.max(0, Math.min(duration - 0.008, opts.glideDelay ?? 0));
+      if (glideDelay > 0.001) {
+        osc.frequency.setValueAtTime(startFreq, start + glideDelay);
+      }
+      osc.frequency.exponentialRampToValueAtTime(endFreq, endTime);
     }
 
-    let lfo: OscillatorNode | null = null;
     if (opts.vibratoHz && opts.vibratoDepth) {
-      lfo = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
       lfo.type = 'sine';
       lfo.frequency.setValueAtTime(opts.vibratoHz, start);
-      lfoGain.gain.setValueAtTime(opts.vibratoDepth, start);
+      const vibDelay = Math.max(0, Math.min(duration * 0.65, opts.vibratoDelay ?? 0));
+      if (vibDelay > 0.005) {
+        lfoGain.gain.setValueAtTime(0.0001, start);
+        lfoGain.gain.setValueAtTime(0.0001, start + vibDelay);
+        lfoGain.gain.linearRampToValueAtTime(
+          opts.vibratoDepth,
+          Math.min(endTime, start + vibDelay + 0.12)
+        );
+      } else {
+        lfoGain.gain.setValueAtTime(opts.vibratoDepth, start);
+      }
       lfo.connect(lfoGain).connect(osc.frequency);
       lfo.start(start);
-      lfo.stop(start + duration + 0.03);
+      lfo.stop(endTime + 0.03);
     }
 
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.linearRampToValueAtTime(gainPeak, start + attack);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    if (hold > 0.001) {
+      gain.gain.setValueAtTime(gainPeak, decayStart);
+    }
+    gain.gain.exponentialRampToValueAtTime(0.0001, Math.max(decayStart + 0.004, endTime));
 
     if (opts.filterFreq) {
       const filter = ctx.createBiquadFilter();
       filter.type = opts.filterType ?? 'lowpass';
-      filter.frequency.setValueAtTime(Math.max(40, opts.filterFreq), start);
-      if (opts.endFilterFreq && opts.endFilterFreq !== opts.filterFreq) {
-        filter.frequency.exponentialRampToValueAtTime(Math.max(40, opts.endFilterFreq), start + duration);
+      const fStart = Math.max(40, opts.filterFreq);
+      filter.frequency.setValueAtTime(fStart, start);
+      if (opts.peakFilterFreq && opts.peakFilterFreq !== fStart) {
+        const peakAt = start + Math.min(duration * 0.42, Math.max(attack, 0.038));
+        filter.frequency.exponentialRampToValueAtTime(Math.max(40, opts.peakFilterFreq), peakAt);
+        if (opts.endFilterFreq) {
+          filter.frequency.exponentialRampToValueAtTime(
+            Math.max(40, opts.endFilterFreq),
+            Math.max(peakAt + 0.005, endTime)
+          );
+        }
+      } else if (opts.endFilterFreq && opts.endFilterFreq !== fStart) {
+        filter.frequency.exponentialRampToValueAtTime(Math.max(40, opts.endFilterFreq), endTime);
       }
       if (opts.q) {
         filter.Q.setValueAtTime(opts.q, start);
@@ -426,7 +585,7 @@ class SoundEngine {
     }
 
     osc.start(start);
-    osc.stop(start + duration + 0.025);
+    osc.stop(endTime + 0.025);
   }
 
   private playNoise(opts: NoiseOptions, ctxOverride?: AudioContext, absStart?: number): void {
@@ -439,9 +598,10 @@ class SoundEngine {
       ctx.currentTime,
       absStart !== undefined ? absStart + (opts.delay ?? 0) : ctx.currentTime + (opts.delay ?? 0)
     );
-    const duration = Math.max(0.012, opts.duration);
+    const duration = Math.max(0.01, opts.duration);
     const attack = Math.min(duration * 0.4, Math.max(0.002, opts.attack ?? 0.005));
     const gainPeak = Math.max(0.0005, opts.gain ?? 0.14);
+    const endTime = start + duration;
 
     const src = ctx.createBufferSource();
     src.buffer = this.getNoiseBuffer(ctx);
@@ -451,8 +611,17 @@ class SoundEngine {
     filter.type = opts.filterType ?? 'lowpass';
     const startCut = Math.max(40, opts.filterFreq ?? 1000);
     filter.frequency.setValueAtTime(startCut, start);
-    if (opts.endFilterFreq && opts.endFilterFreq !== startCut) {
-      filter.frequency.exponentialRampToValueAtTime(Math.max(40, opts.endFilterFreq), start + duration);
+    if (opts.peakFilterFreq && opts.peakFilterFreq !== startCut) {
+      const peakAt = start + Math.min(duration * 0.45, Math.max(attack, duration * 0.3));
+      filter.frequency.exponentialRampToValueAtTime(Math.max(40, opts.peakFilterFreq), peakAt);
+      if (opts.endFilterFreq) {
+        filter.frequency.exponentialRampToValueAtTime(
+          Math.max(40, opts.endFilterFreq),
+          Math.max(peakAt + 0.004, endTime)
+        );
+      }
+    } else if (opts.endFilterFreq && opts.endFilterFreq !== startCut) {
+      filter.frequency.exponentialRampToValueAtTime(Math.max(40, opts.endFilterFreq), endTime);
     }
     if (opts.q) {
       filter.Q.setValueAtTime(opts.q, start);
@@ -461,7 +630,7 @@ class SoundEngine {
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.linearRampToValueAtTime(gainPeak, start + attack);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    gain.gain.exponentialRampToValueAtTime(0.0001, endTime);
 
     src.connect(filter).connect(gain).connect(target);
     const offset = Math.random() * 1.1;
@@ -469,7 +638,251 @@ class SoundEngine {
   }
 
   // =========================================================================
-  // Adaptive Procedural BGM Scheduler (lookahead Web Audio clock)
+  // Reusable Comedy Synthesis Building Blocks
+  // =========================================================================
+
+  /** Crisp Cash Register "Ka-Ching!" (mechanical drawer snap + dual high metallic bell shimmer) */
+  private playCashRegister(baseDelay = 0, gainScale = 1): void {
+    // 1. Mechanical cash-drawer release snap & key clack
+    this.playNoise({
+      duration: 0.024,
+      gain: 0.16 * gainScale,
+      attack: 0.002,
+      filterFreq: 3100,
+      endFilterFreq: 1200,
+      filterType: 'bandpass',
+      q: 1.8,
+      delay: baseDelay,
+    });
+    this.playTone({
+      freq: 290,
+      endFreq: 120,
+      duration: 0.036,
+      type: 'triangle',
+      gain: 0.14 * gainScale,
+      attack: 0.002,
+      delay: baseDelay,
+    });
+    // Drawer spring slide click
+    this.playNoise({
+      duration: 0.035,
+      gain: 0.11 * gainScale,
+      attack: 0.003,
+      filterFreq: 4800,
+      filterType: 'highpass',
+      delay: baseDelay + 0.024,
+    });
+
+    // 2. Dual high metallic register bell shimmer ("CHING!")
+    const bellDelay = baseDelay + 0.045;
+    const bellPartials: readonly [number, number, number][] = [
+      [2093.0, 0.42, 0.14],   // C7 crisp bell core
+      [2637.02, 0.46, 0.13],  // E7 bright dual bell sparkle
+      [4186.01, 0.3, 0.065],  // C8 harmonic shimmer
+      [5587.65, 0.22, 0.048], // Inharmonic metallic bell ring
+      [6644.88, 0.16, 0.03],  // High brassy air ping
+    ];
+    for (const [freq, dur, g] of bellPartials) {
+      this.playTone({
+        freq,
+        endFreq: freq * 1.001,
+        duration: dur,
+        type: 'sine',
+        gain: g * gainScale,
+        attack: 0.002,
+        delay: bellDelay,
+      });
+    }
+    // Tiny hammer strike on the bell dome
+    this.playTone({
+      freq: 3520,
+      endFreq: 2637,
+      duration: 0.022,
+      type: 'triangle',
+      gain: 0.09 * gainScale,
+      attack: 0.002,
+      delay: bellDelay,
+    });
+  }
+
+  /** Authentic DSLR / smartphone camera shutter ("KA-CHAK! / CLICK!") */
+  private playCameraShutter(delay = 0): void {
+    // Curtain 1: ultra-crisp mechanical mirror slap
+    this.playNoise({
+      duration: 0.016,
+      gain: 0.22,
+      attack: 0.002,
+      filterFreq: 4400,
+      endFilterFreq: 1900,
+      filterType: 'bandpass',
+      q: 1.9,
+      delay,
+    });
+    this.playTone({
+      freq: 2950,
+      endFreq: 980,
+      duration: 0.018,
+      type: 'triangle',
+      gain: 0.13,
+      attack: 0.002,
+      delay,
+    });
+    // Curtain 2: snappy closing shutter click 34ms later
+    this.playNoise({
+      duration: 0.022,
+      gain: 0.19,
+      attack: 0.002,
+      filterFreq: 3400,
+      endFilterFreq: 1300,
+      filterType: 'bandpass',
+      q: 2.1,
+      delay: delay + 0.034,
+    });
+    this.playTone({
+      freq: 2150,
+      endFreq: 740,
+      duration: 0.024,
+      type: 'sine',
+      gain: 0.1,
+      attack: 0.002,
+      delay: delay + 0.034,
+    });
+  }
+
+  /** Realistic night field-cricket stridulation chirp (~4.4 kHz modulated sine micro-pulses) */
+  private playCricketChirp(delay: number): void {
+    // 4 rapid stridulation wing-rub micro-pulses forming one unmistakable "chirp"
+    for (let p = 0; p < 4; p++) {
+      const t = delay + p * 0.031;
+      const pulseFreq = 4380 + (p % 2 === 0 ? 40 : -20);
+      this.playTone({
+        freq: pulseFreq,
+        endFreq: pulseFreq * 0.996,
+        duration: 0.024,
+        type: 'sine',
+        gain: 0.095,
+        attack: 0.003,
+        hold: 0.008,
+        delay: t,
+      });
+      // Subtle 2nd harmonic gives authentic crisp insect stridulation texture
+      this.playTone({
+        freq: pulseFreq * 2,
+        duration: 0.018,
+        type: 'sine',
+        gain: 0.016,
+        attack: 0.002,
+        delay: t,
+      });
+    }
+  }
+
+  /** Expressive muted-brass trombone note with plunger-mute "wah" filter & optional pitch droop */
+  private playTromboneNote(
+    freq: number,
+    endFreq: number,
+    duration: number,
+    delay: number,
+    opts?: {
+      glideDelay?: number;
+      vibratoHz?: number;
+      vibratoDepth?: number;
+      vibratoDelay?: number;
+      gain?: number;
+    }
+  ): void {
+    const g = opts?.gain ?? 0.15;
+    // Main brass reed core with plunger-mute WAH filter bloom (closed -> open -> nasal droop)
+    this.playTone({
+      freq,
+      endFreq,
+      glideDelay: opts?.glideDelay,
+      duration,
+      type: 'sawtooth',
+      gain: g,
+      attack: 0.025,
+      hold: Math.max(0.04, duration * 0.48),
+      delay,
+      detune: 4,
+      filterFreq: 380,
+      peakFilterFreq: 1480,
+      endFilterFreq: 480,
+      filterType: 'lowpass',
+      q: 2.2,
+      vibratoHz: opts?.vibratoHz,
+      vibratoDepth: opts?.vibratoDepth,
+      vibratoDelay: opts?.vibratoDelay,
+    });
+    // Slightly detuned second brass layer for fat comic horn body
+    this.playTone({
+      freq,
+      endFreq,
+      glideDelay: opts?.glideDelay,
+      duration,
+      type: 'sawtooth',
+      gain: g * 0.58,
+      attack: 0.03,
+      hold: Math.max(0.04, duration * 0.45),
+      delay,
+      detune: -5,
+      filterFreq: 420,
+      peakFilterFreq: 1120,
+      endFilterFreq: 400,
+      filterType: 'lowpass',
+      q: 1.4,
+      vibratoHz: opts?.vibratoHz,
+      vibratoDepth: opts?.vibratoDepth,
+      vibratoDelay: opts?.vibratoDelay,
+    });
+    // Warm fundamental reinforcement
+    this.playTone({
+      freq,
+      endFreq,
+      glideDelay: opts?.glideDelay,
+      duration,
+      type: 'triangle',
+      gain: g * 0.45,
+      attack: 0.02,
+      hold: Math.max(0.03, duration * 0.4),
+      delay,
+      vibratoHz: opts?.vibratoHz,
+      vibratoDepth: opts?.vibratoDepth,
+      vibratoDelay: opts?.vibratoDelay,
+    });
+  }
+
+  /** Expressive melancholic solo piano note (felt hammer thump + decaying warm harmonics) */
+  private playPianoNote(freq: number, duration: number, delay: number, gain = 0.1): void {
+    this.playTone({
+      freq,
+      duration,
+      type: 'triangle',
+      gain,
+      attack: 0.005,
+      delay,
+      filterFreq: 2100,
+      endFilterFreq: 540,
+    });
+    this.playTone({
+      freq: freq * 2,
+      duration: duration * 0.52,
+      type: 'sine',
+      gain: gain * 0.34,
+      attack: 0.004,
+      delay,
+    });
+    this.playTone({
+      freq: freq * 3,
+      duration: duration * 0.25,
+      type: 'sine',
+      gain: gain * 0.12,
+      attack: 0.003,
+      delay,
+    });
+  }
+
+  // =========================================================================
+  // Adaptive 3-Day Procedural BGM Scheduler (lookahead Web Audio clock)
   // =========================================================================
 
   private startBgmScheduler(ctx: AudioContext): void {
@@ -487,8 +900,20 @@ class SoundEngine {
   }
 
   private getStepDuration(): number {
-    // 8th-note durations: Intensity 0 = 112 BPM, 1 = 128 BPM, 2 = 144 BPM
-    const bpm = this.bgmIntensity === 2 ? 144 : this.bgmIntensity === 1 ? 128 : 112;
+    // 8th-note durations tailored to each Day's comedic atmosphere & intensity
+    const i = this.bgmIntensity;
+    if (this._stageTheme === 'bridge') {
+      // Day 2: Fast frantic silent-film slapstick chase / breaking-news rush
+      const bpm = i === 2 ? 172 : i === 1 ? 154 : 136;
+      return 60 / bpm / 2;
+    }
+    if (this._stageTheme === 'furnace') {
+      // Day 3: 4:00 AM smoking server-room synthwave / lo-fi -> panic alert synth
+      const bpm = i === 2 ? 136 : i === 1 ? 118 : 104;
+      return 60 / bpm / 2;
+    }
+    // Day 1 (meadow): Sunny cheeky medieval-comedy march -> urgent D-Minor battle
+    const bpm = i === 2 ? 146 : i === 1 ? 130 : 114;
     return 60 / bpm / 2;
   }
 
@@ -515,31 +940,46 @@ class SoundEngine {
   }
 
   private scheduleBgmStep(ctx: AudioContext, step: number, time: number, stepDur: number): void {
+    switch (this._stageTheme) {
+      case 'bridge':
+        this.scheduleBridgeStep(ctx, step, time, stepDur);
+        break;
+      case 'furnace':
+        this.scheduleFurnaceStep(ctx, step, time, stepDur);
+        break;
+      case 'meadow':
+      default:
+        this.scheduleMeadowStep(ctx, step, time, stepDur);
+        break;
+    }
+  }
+
+  // --- DAY 1: MEADOW (Sunny cheeky plucked medieval-comedy D-Major / Urgent D-Minor) ---
+  private scheduleMeadowStep(ctx: AudioContext, step: number, time: number, stepDur: number): void {
     const intensity = this.bgmIntensity;
     const minor = intensity === 2;
-    const melodySeq = minor ? MELODY_MINOR : MELODY_MAJOR;
-    const chords = minor ? CHORDS_MINOR : CHORDS_MAJOR;
+    const melodySeq = minor ? MEADOW_MELODY_MINOR : MEADOW_MELODY_MAJOR;
+    const chords = minor ? MEADOW_CHORDS_MINOR : MEADOW_CHORDS_MAJOR;
 
     const halfBar = Math.floor(step / 4) % 16;
     const inHalfBar = step % 4;
     const inBar = step % 8;
     const chord = chords[halfBar];
 
-    // 1. Medieval Lute / Harp Plucked Accompaniment (always active, shifts timbre with intensity)
+    // 1. Cheeky Medieval Lute / Harp Plucked Accompaniment
     const arpMidi = chord[ARP_PATTERN[inHalfBar]] + 12;
     const shouldPluck =
-      intensity === 0
-        ? inHalfBar === 0 || inHalfBar === 2 || inHalfBar === 3
-        : true;
+      intensity === 0 ? inHalfBar === 0 || inHalfBar === 2 || inHalfBar === 3 : true;
     if (shouldPluck) {
       this.playTone(
         {
           freq: midiToHz(arpMidi),
-          duration: stepDur * (intensity === 0 ? 1.35 : 0.85),
+          duration: stepDur * (intensity === 0 ? 1.25 : 0.82),
           type: 'triangle',
-          gain: intensity === 0 ? 0.11 : intensity === 1 ? 0.085 : 0.075,
-          attack: 0.008,
-          filterFreq: intensity === 2 ? 1900 : 2400,
+          gain: intensity === 0 ? 0.115 : intensity === 1 ? 0.088 : 0.075,
+          attack: 0.006,
+          filterFreq: intensity === 2 ? 1950 : 2600,
+          endFilterFreq: 1100,
           dest: 'bgm',
         },
         ctx,
@@ -547,7 +987,7 @@ class SoundEngine {
       );
     }
 
-    // 2. Bassline (gentle walking pluck -> bouncy march -> urgent driving ostinato)
+    // 2. Bouncy Bassline (playful pluck -> march bounce -> urgent driving ostinato)
     const rootMidi = chord[0] - 12;
     const fifthMidi = chord[2] - 12;
     if (intensity === 0) {
@@ -555,11 +995,26 @@ class SoundEngine {
         this.playTone(
           {
             freq: midiToHz(rootMidi),
-            duration: stepDur * 2.4,
+            duration: stepDur * 2.1,
             type: 'triangle',
-            gain: 0.16,
-            attack: 0.015,
-            filterFreq: 520,
+            gain: 0.165,
+            attack: 0.012,
+            filterFreq: 560,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      } else if (inBar === 6) {
+        // Cheeky sunny bounce pickup
+        this.playTone(
+          {
+            freq: midiToHz(fifthMidi),
+            duration: stepDur * 0.9,
+            type: 'triangle',
+            gain: 0.105,
+            attack: 0.008,
+            filterFreq: 680,
             dest: 'bgm',
           },
           ctx,
@@ -572,26 +1027,25 @@ class SoundEngine {
         this.playTone(
           {
             freq: midiToHz(bassNote),
-            duration: stepDur * 1.25,
+            duration: stepDur * 1.2,
             type: 'triangle',
-            gain: 0.18,
-            attack: 0.01,
-            filterFreq: 680,
+            gain: 0.185,
+            attack: 0.009,
+            filterFreq: 720,
             dest: 'bgm',
           },
           ctx,
           time
         );
       } else if (inBar === 7) {
-        // Playful medieval upbeat bounce
         this.playTone(
           {
             freq: midiToHz(rootMidi + 12),
-            duration: stepDur * 0.7,
+            duration: stepDur * 0.65,
             type: 'triangle',
-            gain: 0.1,
-            attack: 0.008,
-            filterFreq: 800,
+            gain: 0.105,
+            attack: 0.007,
+            filterFreq: 860,
             dest: 'bgm',
           },
           ctx,
@@ -599,16 +1053,16 @@ class SoundEngine {
         );
       }
     } else {
-      // Intensity 2: Driving 8th-note urgent bass ostinato
+      // Intensity 2: Driving 8th-note urgent D-Minor bass ostinato
       const ostinatoNote = inBar % 2 === 0 ? rootMidi : inBar === 7 ? fifthMidi : rootMidi + 12;
       this.playTone(
         {
           freq: midiToHz(ostinatoNote),
           duration: stepDur * 0.78,
           type: 'sawtooth',
-          gain: inBar % 2 === 0 ? 0.13 : 0.09,
+          gain: inBar % 2 === 0 ? 0.135 : 0.09,
           attack: 0.006,
-          filterFreq: 620,
+          filterFreq: 640,
           endFilterFreq: 320,
           dest: 'bgm',
         },
@@ -617,23 +1071,23 @@ class SoundEngine {
       );
     }
 
-    // 3. Lead Melody (woodwind meadow -> medieval-chiptune fife -> heroic urgent brass)
+    // 3. Lead Melody (bright whistle/lute -> cheeky medieval fife -> urgent D-Minor brass)
     const melMidi = melodySeq[step];
     if (melMidi > 0) {
       const hz = midiToHz(melMidi);
       const nextStep = melodySeq[(step + 1) % 64];
-      const noteLen = nextStep === 0 ? stepDur * 1.75 : stepDur * 0.92;
+      const noteLen = nextStep === 0 ? stepDur * 1.65 : stepDur * 0.9;
 
       if (intensity === 0) {
-        // Warm sunny meadow ocarina/lute lead
+        // Bright sunny whistle + warm lute overtone
         this.playTone(
           {
             freq: hz,
             duration: noteLen,
             type: 'triangle',
-            gain: 0.14,
-            attack: 0.022,
-            filterFreq: 1900,
+            gain: 0.135,
+            attack: 0.018,
+            filterFreq: 2150,
             dest: 'bgm',
           },
           ctx,
@@ -642,26 +1096,28 @@ class SoundEngine {
         this.playTone(
           {
             freq: hz * 2,
-            duration: noteLen * 0.65,
+            duration: noteLen * 0.72,
             type: 'sine',
-            gain: 0.032,
-            attack: 0.025,
+            gain: 0.044,
+            attack: 0.02,
+            vibratoHz: 5.5,
+            vibratoDepth: 3.5,
             dest: 'bgm',
           },
           ctx,
           time
         );
       } else if (intensity === 1) {
-        // Upbeat medieval-chiptune fife & square shimmer
+        // Cheeky upbeat penny-whistle & chiptune fife
         this.playTone(
           {
             freq: hz,
             duration: noteLen,
             type: 'square',
-            gain: 0.075,
-            attack: 0.01,
-            filterFreq: 1850,
-            endFilterFreq: 1200,
+            gain: 0.072,
+            attack: 0.009,
+            filterFreq: 1950,
+            endFilterFreq: 1250,
             dest: 'bgm',
           },
           ctx,
@@ -670,10 +1126,10 @@ class SoundEngine {
         this.playTone(
           {
             freq: hz,
-            duration: noteLen * 1.05,
+            duration: noteLen * 1.02,
             type: 'triangle',
-            gain: 0.11,
-            attack: 0.012,
+            gain: 0.115,
+            attack: 0.011,
             detune: 4,
             dest: 'bgm',
           },
@@ -681,7 +1137,7 @@ class SoundEngine {
           time
         );
       } else {
-        // Intensity 2: Urgent heroic brass/chiptune lead
+        // Intensity 2: Urgent heroic D-Minor brass/chiptune lead
         this.playTone(
           {
             freq: hz,
@@ -689,7 +1145,7 @@ class SoundEngine {
             type: 'sawtooth',
             gain: 0.095,
             attack: 0.008,
-            filterFreq: 2300,
+            filterFreq: 2350,
             endFilterFreq: 1200,
             dest: 'bgm',
           },
@@ -703,7 +1159,7 @@ class SoundEngine {
             type: 'square',
             gain: 0.055,
             attack: 0.008,
-            filterFreq: 1100,
+            filterFreq: 1120,
             dest: 'bgm',
           },
           ctx,
@@ -714,7 +1170,6 @@ class SoundEngine {
 
     // 4. Percussion Layer
     if (intensity === 0) {
-      // Soft meadow tambourine whisper on backbeats
       if (inBar === 2 || inBar === 6) {
         this.playNoise(
           {
@@ -729,7 +1184,6 @@ class SoundEngine {
         );
       }
     } else if (intensity === 1) {
-      // Kingdom Rush marching kick & snare cadence
       if (inBar === 0 || inBar === 4) {
         this.playTone(
           {
@@ -760,7 +1214,6 @@ class SoundEngine {
           time
         );
       }
-      // Classic snappy marching double-tap on the end of every 2nd bar
       if (inBar === 7 && Math.floor(step / 8) % 2 === 1) {
         this.playNoise(
           {
@@ -788,7 +1241,6 @@ class SoundEngine {
         );
       }
     } else {
-      // Intensity 2: Urgent war timpani + driving snare + battle fills
       if (inBar === 0 || inBar === 3 || inBar === 4 || inBar === 6) {
         this.playTone(
           {
@@ -819,7 +1271,6 @@ class SoundEngine {
           time
         );
       } else {
-        // Urgent 8th-note hi-hat tick
         this.playNoise(
           {
             duration: 0.032,
@@ -832,8 +1283,7 @@ class SoundEngine {
           time
         );
       }
-      // Dramatic 16th-note battle roll at bars 4 & 8
-      if ((step === 31 || step === 63) || (step === 30 || step === 62)) {
+      if (step === 31 || step === 63 || step === 30 || step === 62) {
         this.playNoise(
           {
             duration: 0.05,
@@ -850,8 +1300,1168 @@ class SoundEngine {
     }
   }
 
+  // --- DAY 2: BRIDGE (Frantic Silent-Film Slapstick Chase / Breaking-News Viral Rush in E-Minor) ---
+  private scheduleBridgeStep(ctx: AudioContext, step: number, time: number, stepDur: number): void {
+    const intensity = this.bgmIntensity;
+    const halfBar = Math.floor(step / 4) % 16;
+    const inBar = step % 8;
+    const chord = BRIDGE_CHORDS[halfBar];
+
+    // 1. Staccato Walking Bass (pizzicato ragtime slapstick upright bass)
+    const walkMidi = BRIDGE_BASS_WALK[step];
+    if (walkMidi > 0) {
+      const bassHz = midiToHz(walkMidi);
+      this.playTone(
+        {
+          freq: bassHz,
+          duration: stepDur * (intensity === 2 ? 0.58 : 0.68),
+          type: intensity === 2 ? 'sawtooth' : 'triangle',
+          gain: intensity === 2 ? 0.145 : 0.17,
+          attack: 0.004,
+          filterFreq: intensity === 2 ? 820 : 640,
+          endFilterFreq: 260,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // Punchy woody pluck attack on downbeats
+      if (inBar === 0 || inBar === 4) {
+        this.playTone(
+          {
+            freq: bassHz * 2,
+            duration: stepDur * 0.35,
+            type: 'triangle',
+            gain: 0.065,
+            attack: 0.003,
+            filterFreq: 1100,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    } else if (intensity === 2 && inBar % 2 === 1) {
+      // Frantic octave bounce on silent-film offbeats at Intensity 2
+      const octaveRoot = chord[0] - 12;
+      this.playTone(
+        {
+          freq: midiToHz(octaveRoot + 12),
+          duration: stepDur * 0.45,
+          type: 'sawtooth',
+          gain: 0.075,
+          attack: 0.004,
+          filterFreq: 760,
+          endFilterFreq: 320,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+
+    // 2. Crisp Silent-Film "Oom-Pah" Staccato Ragtime Chords (offbeats)
+    if (inBar === 1 || inBar === 3 || inBar === 5 || inBar === 7) {
+      const chordVoices = intensity === 0 ? [chord[1] + 12, chord[2] + 12] : [chord[0] + 12, chord[1] + 12, chord[2] + 12];
+      for (const noteMidi of chordVoices) {
+        this.playTone(
+          {
+            freq: midiToHz(noteMidi),
+            duration: stepDur * 0.48,
+            type: intensity === 2 ? 'square' : 'triangle',
+            gain: intensity === 2 ? 0.036 : 0.052,
+            attack: 0.004,
+            filterFreq: intensity === 2 ? 1900 : 2500,
+            endFilterFreq: 900,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    }
+
+    // 3. Chromatic Chase Lead (xylophone/clarinet -> frantic newsroom chiptune -> extra frantic brassy lead!)
+    const melMidi = BRIDGE_MELODY_CHASE[step];
+    if (melMidi > 0) {
+      const hz = midiToHz(melMidi);
+      const nextMidi = BRIDGE_MELODY_CHASE[(step + 1) % 64];
+      const staccatoLen = nextMidi === 0 ? stepDur * 1.15 : stepDur * 0.68;
+
+      if (intensity === 0) {
+        // Playful silent-film wooden xylophone / cheeky clarinet staccato
+        this.playTone(
+          {
+            freq: hz,
+            duration: staccatoLen,
+            type: 'triangle',
+            gain: 0.13,
+            attack: 0.004,
+            filterFreq: 3000,
+            endFilterFreq: 1400,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        this.playTone(
+          {
+            freq: hz * 3,
+            duration: staccatoLen * 0.3,
+            type: 'sine',
+            gain: 0.028,
+            attack: 0.002,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      } else if (intensity === 1) {
+        // Snappy viral-chase newsroom square + xylophone double
+        this.playTone(
+          {
+            freq: hz,
+            duration: staccatoLen * 1.05,
+            type: 'square',
+            gain: 0.072,
+            attack: 0.005,
+            filterFreq: 2200,
+            endFilterFreq: 1100,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        this.playTone(
+          {
+            freq: hz,
+            duration: staccatoLen,
+            type: 'triangle',
+            gain: 0.095,
+            attack: 0.004,
+            detune: 5,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      } else {
+        // Intensity 2: Extra frantic BRASSY chase lead (detuned horns + sharp octave punch!)
+        this.playTone(
+          {
+            freq: hz,
+            duration: staccatoLen * 1.05,
+            type: 'sawtooth',
+            gain: 0.092,
+            attack: 0.005,
+            detune: 6,
+            filterFreq: 950,
+            peakFilterFreq: 3100,
+            endFilterFreq: 1200,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        this.playTone(
+          {
+            freq: hz,
+            duration: staccatoLen,
+            type: 'sawtooth',
+            gain: 0.068,
+            attack: 0.006,
+            detune: -6,
+            filterFreq: 2100,
+            endFilterFreq: 1000,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        // Brassy octave lower support on strong beats for huge chase energy
+        if (inBar % 2 === 0) {
+          this.playTone(
+            {
+              freq: hz * 0.5,
+              duration: staccatoLen * 0.9,
+              type: 'sawtooth',
+              gain: 0.055,
+              attack: 0.006,
+              filterFreq: 1200,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+      }
+    }
+
+    // Breaking-news teleprinter Morse pulse at Intensity 1 & 2 on bar starts
+    if (intensity >= 1 && (inBar === 0 || (intensity === 2 && inBar === 4))) {
+      this.playTone(
+        {
+          freq: 1975.53, // B6 crisp breaking-news ticker ping
+          duration: 0.032,
+          type: 'sine',
+          gain: intensity === 2 ? 0.042 : 0.026,
+          attack: 0.002,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+
+    // 4. Crisp Newsroom Hi-Hat / Snare Ticks & Slapstick Woodblock
+    // Teleprinter hi-hat tick on every 8th note (subtle at Int 0, razor-crisp at Int 1/2)
+    this.playNoise(
+      {
+        duration: intensity === 2 ? 0.022 : 0.026,
+        gain: inBar % 2 === 0 ? (intensity === 0 ? 0.026 : 0.046) : intensity === 0 ? 0.018 : 0.032,
+        attack: 0.002,
+        filterFreq: 7200,
+        filterType: 'highpass',
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+
+    // Snare ticks on 2 & 6 (crisp newsroom / silent-film chase brush-snare)
+    if (inBar === 2 || inBar === 6) {
+      this.playNoise(
+        {
+          duration: intensity === 0 ? 0.045 : 0.068,
+          gain: intensity === 0 ? 0.045 : intensity === 1 ? 0.085 : 0.105,
+          attack: 0.002,
+          filterFreq: 2700,
+          endFilterFreq: 1200,
+          filterType: 'bandpass',
+          q: 1.5,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+
+    // Slapstick kick
+    if (intensity === 1 && (inBar === 0 || inBar === 4)) {
+      this.playTone(
+        {
+          freq: 125,
+          endFreq: 52,
+          duration: 0.09,
+          type: 'sine',
+          gain: 0.16,
+          attack: 0.003,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    } else if (intensity === 2 && inBar % 2 === 0) {
+      this.playTone(
+        {
+          freq: inBar === 0 ? 136 : 118,
+          endFreq: 46,
+          duration: 0.095,
+          type: 'sine',
+          gain: inBar === 0 || inBar === 4 ? 0.19 : 0.13,
+          attack: 0.003,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+
+    // Cheeky silent-film woodblock accent on bar turnarounds (step 7, 23, 39, 55)
+    if (inBar === 7 && Math.floor(step / 8) % 2 === 0) {
+      this.playTone(
+        {
+          freq: 1080,
+          endFreq: 860,
+          duration: 0.035,
+          type: 'triangle',
+          gain: 0.065,
+          attack: 0.002,
+          filterFreq: 1800,
+          filterType: 'bandpass',
+          q: 3.0,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+
+    // Frantic 16th-note newsroom snare roll at bars 4 & 8 when Intensity >= 1
+    if (intensity >= 1 && (step === 31 || step === 63)) {
+      this.playNoise(
+        {
+          duration: 0.042,
+          gain: 0.08,
+          attack: 0.002,
+          filterFreq: 2900,
+          filterType: 'bandpass',
+          q: 1.4,
+          dest: 'bgm',
+        },
+        ctx,
+        time + stepDur * 0.5
+      );
+    }
+  }
+
+  // --- DAY 3: FURNACE (4:00 AM Smoking Server-Room Synthwave / Lo-Fi in C-Minor) ---
+  private scheduleFurnaceStep(ctx: AudioContext, step: number, time: number, stepDur: number): void {
+    const intensity = this.bgmIntensity;
+    const halfBar = Math.floor(step / 4) % 16;
+    const inHalfBar = step % 4;
+    const inBar = step % 8;
+    const chord = FURNACE_CHORDS[halfBar];
+    const melodySeq = intensity === 2 ? FURNACE_MELODY_ALERT : FURNACE_MELODY_LOFI;
+
+    // 1. Pulsing Low Analog Synth Bass (warm filtered sawtooth + sub-sine pulse)
+    const rootMidi = chord[0] - 12;
+    const bassPulseStep = intensity === 0 ? inBar % 2 === 0 : true;
+    if (bassPulseStep) {
+      const isOffbeat = inBar % 2 === 1;
+      const bassNote = intensity === 2 && inBar === 7 ? rootMidi + 12 : rootMidi;
+      const bassHz = midiToHz(bassNote);
+      this.playTone(
+        {
+          freq: bassHz,
+          duration: stepDur * (intensity === 0 ? 1.7 : 0.88),
+          type: 'sawtooth',
+          gain: intensity === 0 ? 0.115 : isOffbeat ? 0.125 : 0.105,
+          attack: 0.007,
+          filterFreq: intensity === 2 ? 920 : intensity === 1 ? 660 : 440,
+          endFilterFreq: intensity === 2 ? 250 : 190,
+          q: intensity === 2 ? 2.6 : 1.6,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // Warm analog sub foundation on downbeats
+      if (inBar === 0 || inBar === 4) {
+        this.playTone(
+          {
+            freq: bassHz,
+            duration: stepDur * 2.2,
+            type: 'sine',
+            gain: 0.135,
+            attack: 0.012,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    }
+
+    // 2. Glassy Midnight Arpeggio (shimmering synthwave crystal pluck)
+    const arpIdx = FURNACE_ARP_PATTERN[inHalfBar];
+    const arpOctaveShift = intensity === 2 && inHalfBar === 3 ? 24 : 12;
+    const arpMidi = chord[arpIdx] + arpOctaveShift;
+    const arpHz = midiToHz(arpMidi);
+    this.playTone(
+      {
+        freq: arpHz,
+        duration: stepDur * (intensity === 0 ? 1.45 : 0.92),
+        type: 'triangle',
+        gain: intensity === 0 ? 0.08 : intensity === 1 ? 0.075 : 0.07,
+        attack: 0.005,
+        filterFreq: intensity === 2 ? 3600 : 2800,
+        endFilterFreq: 1200,
+        dest: 'bgm',
+      },
+      ctx,
+      time
+    );
+    // Glassy high sine shimmer on alternating arp steps
+    if (inHalfBar === 0 || inHalfBar === 2) {
+      this.playTone(
+        {
+          freq: arpHz * 2,
+          duration: stepDur * 0.75,
+          type: 'sine',
+          gain: 0.025,
+          attack: 0.004,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+
+    // 3. Subtle Filtered Server-Fan Pulse (rhythmic midnight cooling-rack hum/breath)
+    if (inBar === 0 || inBar === 4) {
+      this.playNoise(
+        {
+          duration: stepDur * 2.4,
+          gain: intensity === 2 ? 0.032 : 0.024,
+          attack: stepDur * 0.6,
+          filterFreq: intensity === 2 ? 520 : 380,
+          peakFilterFreq: intensity === 2 ? 980 : 620,
+          endFilterFreq: 340,
+          filterType: 'bandpass',
+          q: 2.4,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+
+    // 4. Lead Synth (moody lo-fi midnight bell -> glowing synthwave lead -> 4 AM alert synth rhythm!)
+    const melMidi = melodySeq[step];
+    if (melMidi > 0) {
+      const hz = midiToHz(melMidi);
+      const nextStep = melodySeq[(step + 1) % 64];
+      const noteLen = nextStep === 0 ? stepDur * 1.9 : stepDur * 0.88;
+
+      if (intensity === 0) {
+        // Dreamy 4 AM lo-fi electric-bell / glassy pad lead
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen,
+            type: 'triangle',
+            gain: 0.11,
+            attack: 0.024,
+            detune: 3,
+            filterFreq: 1550,
+            endFilterFreq: 800,
+            vibratoHz: 4.4,
+            vibratoDepth: 3,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        this.playTone(
+          {
+            freq: hz * 2,
+            duration: noteLen * 0.55,
+            type: 'sine',
+            gain: 0.032,
+            attack: 0.015,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      } else if (intensity === 1) {
+        // Glowing retro synthwave sawtooth + detuned pad lead
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen,
+            type: 'sawtooth',
+            gain: 0.075,
+            attack: 0.014,
+            detune: 6,
+            filterFreq: 2050,
+            endFilterFreq: 950,
+            q: 1.5,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen * 1.05,
+            type: 'triangle',
+            gain: 0.088,
+            attack: 0.016,
+            detune: -5,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      } else {
+        // Intensity 2: High-energy 4 AM alert synth rhythm (razor resonant pluck + octave bite!)
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen * 0.85,
+            type: 'sawtooth',
+            gain: 0.09,
+            attack: 0.005,
+            detune: 5,
+            filterFreq: 3200,
+            endFilterFreq: 1100,
+            q: 2.5,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        this.playTone(
+          {
+            freq: hz * 0.5,
+            duration: noteLen * 0.8,
+            type: 'square',
+            gain: 0.055,
+            attack: 0.006,
+            filterFreq: 1300,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    }
+
+    // 4 AM Server-rack alert radar-ping accent at Intensity 2 every 2 bars
+    if (intensity === 2 && step % 16 === 0) {
+      this.playTone(
+        {
+          freq: 1567.98, // G6 urgent server alert ping
+          endFreq: 1567.98,
+          duration: 0.075,
+          type: 'sine',
+          gain: 0.048,
+          attack: 0.003,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      this.playTone(
+        {
+          freq: 2093.0, // C7 double-ping echo
+          duration: 0.065,
+          type: 'sine',
+          gain: 0.036,
+          attack: 0.003,
+          dest: 'bgm',
+        },
+        ctx,
+        time + stepDur * 0.5
+      );
+    }
+
+    // 5. Percussion (lo-fi muted pulse -> 80s gated synthwave -> driving 4 AM darksynth)
+    if (intensity === 0) {
+      if (inBar === 0 || inBar === 4) {
+        this.playTone(
+          {
+            freq: 92,
+            endFreq: 42,
+            duration: 0.12,
+            type: 'sine',
+            gain: 0.125,
+            attack: 0.005,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      if (inBar === 2 || inBar === 6) {
+        this.playNoise(
+          {
+            duration: 0.045,
+            gain: 0.03,
+            filterFreq: 3200,
+            endFilterFreq: 1400,
+            filterType: 'bandpass',
+            q: 1.5,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    } else if (intensity === 1) {
+      if (inBar === 0 || inBar === 4) {
+        this.playTone(
+          {
+            freq: 122,
+            endFreq: 44,
+            duration: 0.13,
+            type: 'sine',
+            gain: 0.19,
+            attack: 0.003,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      if (inBar === 2 || inBar === 6) {
+        // Classic 80s synthwave wide gated snare
+        this.playNoise(
+          {
+            duration: 0.115,
+            gain: 0.09,
+            attack: 0.003,
+            filterFreq: 2100,
+            endFilterFreq: 750,
+            filterType: 'bandpass',
+            q: 1.0,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      } else {
+        this.playNoise(
+          {
+            duration: 0.024,
+            gain: 0.028,
+            filterFreq: 6400,
+            filterType: 'highpass',
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    } else {
+      // Intensity 2: Driving 4-on-the-floor 4 AM panic synth kick + crisp gated snare
+      if (inBar % 2 === 0) {
+        this.playTone(
+          {
+            freq: 132,
+            endFreq: 42,
+            duration: 0.12,
+            type: 'sine',
+            gain: 0.21,
+            attack: 0.003,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      if (inBar === 2 || inBar === 6) {
+        this.playNoise(
+          {
+            duration: 0.11,
+            gain: 0.105,
+            attack: 0.003,
+            filterFreq: 2300,
+            endFilterFreq: 820,
+            filterType: 'bandpass',
+            q: 1.0,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      // Crisp 8th-note electronic hats + 16th-note alert fills at bars 4 & 8
+      this.playNoise(
+        {
+          duration: 0.024,
+          gain: inBar % 2 === 1 ? 0.044 : 0.028,
+          filterFreq: 7000,
+          filterType: 'highpass',
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      if (step === 30 || step === 31 || step === 62 || step === 63) {
+        this.playNoise(
+          {
+            duration: 0.04,
+            gain: 0.075,
+            filterFreq: 2600,
+            filterType: 'bandpass',
+            q: 1.3,
+            dest: 'bgm',
+          },
+          ctx,
+          time + stepDur * 0.5
+        );
+      }
+    }
+  }
+
   // =========================================================================
-  // Tactile, Punchy & Satirical Procedural SFX (100% backward-compatible API)
+  // Four Outcome Jingles (saint | spin | unhinged | defeat)
+  // =========================================================================
+
+  public playEndingJingle(kind: EndingJingleKind): void {
+    if (!this.canTrigger('endingJingle', 320)) return;
+
+    if (kind === 'saint') {
+      // Shimmering ascending celestial harp glissando + warm major-9th choir pad!
+      this.duckBgm(0.2, 1.5, 0.8);
+      const harpNotes = [
+        293.66, // D4
+        329.63, // E4
+        369.99, // F#4
+        440.0,  // A4
+        493.88, // B4
+        554.37, // C#5
+        587.33, // D5
+        659.25, // E5
+        739.99, // F#5
+        880.0,  // A5
+        1108.73, // C#6
+        1174.66, // D6
+      ];
+      harpNotes.forEach((n, idx) => {
+        const t = idx * 0.042;
+        const isTop = idx >= harpNotes.length - 2;
+        this.playTone({
+          freq: n,
+          endFreq: n * 1.002,
+          duration: isTop ? 0.85 : 0.45,
+          type: 'triangle',
+          gain: isTop ? 0.11 : 0.088,
+          attack: 0.005,
+          delay: t,
+          filterFreq: 3800,
+        });
+        this.playTone({
+          freq: n * 2,
+          duration: isTop ? 0.65 : 0.25,
+          type: 'sine',
+          gain: isTop ? 0.045 : 0.025,
+          attack: 0.006,
+          delay: t + 0.005,
+        });
+      });
+
+      // Warm Dmaj9 celestial choir pad (D3, A3, F#4, C#5, E5)
+      const choirNotes: readonly [number, number][] = [
+        [146.83, 0.085], // D3 warm root
+        [220.0, 0.07],   // A3 fifth
+        [369.99, 0.075], // F#4 major 3rd
+        [554.37, 0.068], // C#5 major 7th
+        [659.25, 0.064], // E5 glowing 9th
+      ];
+      for (const [freq, g] of choirNotes) {
+        this.playTone({
+          freq,
+          duration: 1.55,
+          type: 'sawtooth',
+          gain: g,
+          attack: 0.26,
+          hold: 0.48,
+          delay: 0.2,
+          detune: 5,
+          filterFreq: 720,
+          peakFilterFreq: 1380,
+          endFilterFreq: 680,
+          filterType: 'lowpass',
+          q: 1.4,
+          vibratoHz: 4.5,
+          vibratoDepth: 3.5,
+          vibratoDelay: 0.25,
+        });
+        this.playTone({
+          freq,
+          duration: 1.55,
+          type: 'sine',
+          gain: g * 0.72,
+          attack: 0.24,
+          hold: 0.48,
+          delay: 0.2,
+          detune: -5,
+        });
+      }
+      // Halo sparkle high chime
+      this.playTone({ freq: 1479.98, duration: 0.9, type: 'sine', gain: 0.042, attack: 0.05, delay: 0.56 });
+      this.playTone({ freq: 2349.32, duration: 0.8, type: 'sine', gain: 0.032, attack: 0.06, delay: 0.64 });
+      return;
+    }
+
+    if (kind === 'spin') {
+      // Smug jazzy brass sting + crisp cash-register Ka-Ching! ring!
+      this.duckBgm(0.22, 1.2, 0.7);
+      // Cheeky swagger pickup riff: G3 -> Bb3 -> B3 -> C4
+      const pickup: readonly [number, number, number][] = [
+        [196.0, 0.0, 0.11],
+        [233.08, 0.105, 0.11],
+        [246.94, 0.21, 0.11],
+      ];
+      for (const [f, d, dur] of pickup) {
+        this.playTromboneNote(f, f * 1.006, dur, d, { gain: 0.11 });
+      }
+      // Fat smug jazzy C13 brass chord stab (C4, E4, Bb4, D5, A5)
+      const jazzChord = [261.63, 329.63, 466.16, 587.33, 880.0];
+      jazzChord.forEach((f, idx) => {
+        this.playTone({
+          freq: f,
+          endFreq: f * 1.004,
+          duration: 0.52,
+          type: 'sawtooth',
+          gain: idx === 0 ? 0.11 : 0.072,
+          attack: 0.016,
+          hold: 0.18,
+          delay: 0.32,
+          detune: idx % 2 === 0 ? 5 : -5,
+          filterFreq: 560,
+          peakFilterFreq: 2700,
+          endFilterFreq: 1100,
+          vibratoHz: 5.5,
+          vibratoDepth: 4,
+          vibratoDelay: 0.16,
+        });
+      });
+      // Punchy jazz snare rim + upright bass drop under stab
+      this.playTone({ freq: 130.81, endFreq: 65.4, duration: 0.36, type: 'triangle', gain: 0.19, attack: 0.005, delay: 0.32 });
+      this.playNoise({ duration: 0.06, gain: 0.1, filterFreq: 3000, filterType: 'bandpass', q: 1.8, delay: 0.32 });
+
+      // Crisp Cash Register "Ka-Ching!" crowning the smug spin!
+      this.playCashRegister(0.56, 1.05);
+      return;
+    }
+
+    if (kind === 'unhinged') {
+      // Slightly detuned frantic 4 AM music-box/synth chime + manic double-beep!
+      this.duckBgm(0.22, 1.3, 0.7);
+      const boxNotes: readonly [number, number, number][] = [
+        // [freq, delay, cents detune] — manic, slightly warped 4 AM music-box rush
+        [523.25, 0.0, -18],
+        [622.25, 0.095, 24],
+        [987.77, 0.18, -28],
+        [739.99, 0.255, 31],
+        [783.99, 0.32, -22],
+        [1046.5, 0.38, 26],
+        [1108.73, 0.435, -34],
+        [1479.98, 0.485, 36],
+      ];
+      for (const [f, d, det] of boxNotes) {
+        // Metallic slightly-warped music-box tine
+        this.playTone({
+          freq: f,
+          endFreq: f * 0.992,
+          duration: 0.26,
+          type: 'triangle',
+          gain: 0.105,
+          attack: 0.003,
+          delay: d,
+          detune: det,
+          filterFreq: 3800,
+        });
+        this.playTone({
+          freq: f * 2.01,
+          duration: 0.14,
+          type: 'sine',
+          gain: 0.048,
+          attack: 0.002,
+          delay: d,
+          detune: -det * 0.6,
+        });
+      }
+      // Subtle 4 AM CRT static glitch breath
+      this.playNoise({
+        duration: 0.14,
+        gain: 0.055,
+        filterFreq: 2600,
+        endFilterFreq: 900,
+        filterType: 'bandpass',
+        q: 2.2,
+        delay: 0.54,
+      });
+      // Manic double-beep! (unhinged 4 AM microwave / server alert: beep-BEEP!)
+      this.playTone({
+        freq: 1760,
+        duration: 0.095,
+        type: 'square',
+        gain: 0.11,
+        attack: 0.003,
+        hold: 0.06,
+        delay: 0.64,
+        filterFreq: 3200,
+      });
+      this.playTone({
+        freq: 2349.32,
+        endFreq: 2390,
+        duration: 0.15,
+        type: 'square',
+        gain: 0.125,
+        attack: 0.003,
+        hold: 0.09,
+        delay: 0.78,
+        filterFreq: 3600,
+      });
+      return;
+    }
+
+    // kind === 'defeat': Classic unmistakable Sad Trombone (Wah-Wah-Waaah...)
+    // 4 descending brassy notes: D4 -> C#4 -> C4 -> B3 (with slide-down pitch bend & slow vibrato!)
+    this.duckBgm(0.2, 1.65, 0.8);
+    this.playTromboneNote(293.66, 290.5, 0.3, 0.0, { gain: 0.155 });   // D4  ("Wah")
+    this.playTromboneNote(277.18, 274.2, 0.3, 0.34, { gain: 0.155 });  // C#4 ("Wah")
+    this.playTromboneNote(261.63, 258.8, 0.3, 0.68, { gain: 0.155 });  // C4  ("Wah")
+    this.playTromboneNote(246.94, 217.5, 0.92, 1.02, {                 // B3 -> droop ("Waaaaah...")
+      glideDelay: 0.16,
+      vibratoHz: 5.2,
+      vibratoDepth: 6.5,
+      vibratoDelay: 0.2,
+      gain: 0.17,
+    });
+    // Soft sad tuba/timpani period at the bottom of the slide
+    this.playTone({
+      freq: 123.47,
+      endFreq: 108.5,
+      glideDelay: 0.16,
+      duration: 0.86,
+      type: 'triangle',
+      gain: 0.12,
+      attack: 0.04,
+      hold: 0.3,
+      delay: 1.02,
+      filterFreq: 420,
+    });
+  }
+
+  // =========================================================================
+  // Cartoon Character Gibberish Voices (Animalese / Undertale-style, throttled)
+  // =========================================================================
+
+  public playVoice(speaker: VoiceSpeaker): void {
+    if (this._muted) return;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const prevGlobal = this.lastTriggered.get('voice:__any__') ?? -Infinity;
+    const prevSpeaker = this.lastTriggered.get(`voice:${speaker}`) ?? -Infinity;
+    if (nowMs - prevGlobal < 160 || nowMs - prevSpeaker < 320) return;
+    this.lastTriggered.set('voice:__any__', nowMs);
+    this.lastTriggered.set(`voice:${speaker}`, nowMs);
+
+    const j = this.jitter(0.05);
+
+    switch (speaker) {
+      case 'theo_rage': {
+        // Rapid-fire 5-syllable high-pitched cartoon ranting chirps with angry squeaky crack on syllable 4!
+        const syllables: readonly [number, number, number, boolean][] = [
+          [520, 660, 0.0, false],
+          [640, 490, 0.062, false],
+          [580, 740, 0.124, false],
+          [1120, 1480, 0.186, true], // Syllable 4: angry squeaky voice-crack!
+          [610, 440, 0.262, false],
+        ];
+        for (const [f1, f2, d, isCrack] of syllables) {
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: isCrack ? 0.068 : 0.054,
+            type: isCrack ? 'square' : 'sawtooth',
+            gain: isCrack ? 0.105 : 0.09,
+            attack: 0.004,
+            delay: d,
+            filterFreq: isCrack ? 2400 : 1550,
+            filterType: 'bandpass',
+            q: isCrack ? 4.2 : 2.6,
+          });
+        }
+        break;
+      }
+
+      case 'theo_vip': {
+        // Smooth sycophantic low-mid warm hum + polite hotel desk bell "ding!"
+        this.playTone({
+          freq: 196 * j,
+          endFreq: 248 * j,
+          duration: 0.14,
+          type: 'triangle',
+          gain: 0.11,
+          attack: 0.025,
+          hold: 0.04,
+          filterFreq: 850,
+          vibratoHz: 5.5,
+          vibratoDepth: 4,
+        });
+        this.playTone({
+          freq: 248 * j,
+          endFreq: 224 * j,
+          duration: 0.13,
+          type: 'sine',
+          gain: 0.1,
+          attack: 0.02,
+          delay: 0.11,
+        });
+        // Polite golden hotel desk bell "ding!"
+        const dingDelay = 0.2;
+        this.playTone({ freq: 1567.98, duration: 0.25, type: 'sine', gain: 0.12, attack: 0.002, delay: dingDelay });
+        this.playTone({ freq: 3840, duration: 0.16, type: 'sine', gain: 0.042, attack: 0.002, delay: dingDelay });
+        this.playTone({ freq: 4698.6, duration: 0.11, type: 'sine', gain: 0.028, attack: 0.002, delay: dingDelay });
+        break;
+      }
+
+      case 'dev': {
+        // Earnest polite 3-note mid-range chatter (~280ms)
+        const chatter: readonly [number, number, number][] = [
+          [305, 345, 0.0],
+          [365, 390, 0.085],
+          [340, 315, 0.17],
+        ];
+        for (const [f1, f2, d] of chatter) {
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: 0.072,
+            type: 'triangle',
+            gain: 0.11,
+            attack: 0.008,
+            delay: d,
+            filterFreq: 1180,
+            filterType: 'bandpass',
+            q: 2.0,
+          });
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: 0.068,
+            type: 'sine',
+            gain: 0.06,
+            attack: 0.008,
+            delay: d,
+          });
+        }
+        break;
+      }
+
+      case 'blogger': {
+        // Rapid mechanical keyboard clacks + viral notification chime! (~400ms)
+        const clacks = [0.0, 0.042, 0.08, 0.122, 0.165];
+        clacks.forEach((d, idx) => {
+          const kPitch = 1 + ((idx % 3) - 1) * 0.08;
+          this.playNoise({
+            duration: 0.015,
+            gain: 0.13,
+            attack: 0.002,
+            filterFreq: 3600 * kPitch,
+            filterType: 'bandpass',
+            q: 2.2,
+            delay: d,
+          });
+          this.playTone({
+            freq: 420 * kPitch,
+            endFreq: 160,
+            duration: 0.02,
+            type: 'triangle',
+            gain: 0.075,
+            attack: 0.002,
+            delay: d,
+          });
+        });
+        // Crisp viral social-media notification two-tone ping!
+        this.playTone({ freq: 880, duration: 0.085, type: 'sine', gain: 0.11, attack: 0.003, delay: 0.22 });
+        this.playTone({ freq: 1318.51, duration: 0.18, type: 'sine', gain: 0.12, attack: 0.003, delay: 0.285 });
+        this.playTone({ freq: 2637.02, duration: 0.11, type: 'triangle', gain: 0.036, attack: 0.003, delay: 0.285 });
+        break;
+      }
+
+      case 'sniffer': {
+        // Retro modem / oscilloscope data chirp sweep (~340ms)
+        const modemSteps: readonly [number, number, number][] = [
+          [1180, 2360, 0.0],
+          [2420, 1480, 0.055],
+          [960, 2880, 0.11],
+          [2140, 1320, 0.175],
+          [1640, 3120, 0.235],
+        ];
+        for (const [f1, f2, d] of modemSteps) {
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: 0.052,
+            type: 'square',
+            gain: 0.068,
+            attack: 0.003,
+            delay: d,
+            filterFreq: 2200,
+            filterType: 'bandpass',
+            q: 3.2,
+          });
+        }
+        // Oscilloscope carrier chirp tail
+        this.playTone({
+          freq: 780,
+          endFreq: 2650,
+          duration: 0.11,
+          type: 'sine',
+          gain: 0.07,
+          attack: 0.005,
+          delay: 0.22,
+        });
+        break;
+      }
+
+      case 'gdpr': {
+        // Heavy authoritative wooden courtroom gavel THUD-THUD! (~360ms)
+        const strikes = [0.0, 0.165];
+        for (const d of strikes) {
+          // Deep hardwood bench body thud
+          this.playTone({
+            freq: 162 * j,
+            endFreq: 56 * j,
+            duration: 0.11,
+            type: 'sine',
+            gain: 0.24,
+            attack: 0.002,
+            delay: d,
+          });
+          // Resonant hardwood gavel knock formant
+          this.playTone({
+            freq: 780 * j,
+            endFreq: 420 * j,
+            duration: 0.045,
+            type: 'triangle',
+            gain: 0.14,
+            attack: 0.002,
+            delay: d,
+            filterFreq: 920,
+            filterType: 'bandpass',
+            q: 3.2,
+          });
+          this.playNoise({
+            duration: 0.036,
+            gain: 0.17,
+            attack: 0.002,
+            filterFreq: 1650 * j,
+            endFilterFreq: 640,
+            filterType: 'bandpass',
+            q: 2.6,
+            delay: d,
+          });
+        }
+        break;
+      }
+
+      case 'vip': {
+        // Swanky jazz chord sparkle (~360ms)
+        const notes = [329.63, 415.3, 493.88, 622.25, 739.99, 1108.73]; // Emaj13 lush gliss
+        notes.forEach((n, idx) => {
+          const d = idx * 0.032;
+          this.playTone({
+            freq: n,
+            endFreq: n * 1.003,
+            duration: 0.24,
+            type: idx % 2 === 0 ? 'triangle' : 'sine',
+            gain: 0.075,
+            attack: 0.005,
+            delay: d,
+            filterFreq: 3200,
+          });
+        });
+        this.playTone({ freq: 2217.46, duration: 0.18, type: 'sine', gain: 0.042, attack: 0.004, delay: 0.17 });
+        break;
+      }
+
+      default:
+        break;
+    }
+  }
+
+  // =========================================================================
+  // Tactile, Punchy & Iconic Comedy Life-SFX (100% backward-compatible API)
   // =========================================================================
 
   build(): void {
@@ -982,244 +2592,819 @@ class SoundEngine {
     }
     this.lastCoinAt = nowMs;
 
-    const climb = Math.pow(1.05946, this.coinStreak); // crisp semitone shimmer on rapid kills
+    const climb = Math.pow(1.05946, this.coinStreak);
     const j = this.jitter(0.03) * climb;
     this.playTone({ freq: 960 * j, endFreq: 1440 * j, duration: 0.085, type: 'sine', gain: 0.082, attack: 0.003 });
     this.playTone({ freq: 1920 * j, endFreq: 2400 * j, duration: 0.06, type: 'triangle', gain: 0.036, delay: 0.015 });
   }
 
+  /** Upgraded VIP Success: Crisp Cash Register Ka-Ching! + contactless payment beep + champagne cork pop! */
   vipSuccess(): void {
     if (!this.canTrigger('vipSuccess', 60)) return;
-    // Champagne cork pop + red-carpet fanfare arpeggio
-    this.playTone({ freq: 240, endFreq: 760, duration: 0.045, type: 'sine', gain: 0.14, attack: 0.003 });
-    this.playNoise({ duration: 0.08, gain: 0.06, filterFreq: 4200, filterType: 'highpass', delay: 0.02 });
-    const notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
-    notes.forEach((n, idx) => {
-      this.playTone({
-        freq: n,
-        endFreq: n * 1.005,
-        duration: idx === notes.length - 1 ? 0.28 : 0.13,
-        type: idx % 2 === 0 ? 'triangle' : 'sine',
-        gain: idx === notes.length - 1 ? 0.16 : 0.125,
-        delay: 0.035 + idx * 0.065,
-      });
-    });
-  }
+    // 1. Crisp Cash Register Ka-Ching! (mechanical drawer snap + dual high metallic bell shimmer)
+    this.playCashRegister(0, 1.0);
 
-  vipPenalty(): void {
-    if (!this.canTrigger('vipPenalty', 80)) return;
-    // Comical muted-brass "wah-wah-waaaah" PR disaster trombone
-    const steps: readonly [number, number, number, number][] = [
-      [311, 294, 0.16, 0],
-      [277, 261, 0.16, 0.14],
-      [247, 168, 0.34, 0.29],
-    ];
-    for (const [f1, f2, dur, delay] of steps) {
-      this.playTone({
-        freq: f1,
-        endFreq: f2,
-        duration: dur,
-        type: 'sawtooth',
-        gain: 0.16,
-        delay,
-        filterFreq: 980,
-        endFilterFreq: 420,
-        vibratoHz: delay > 0.2 ? 6.5 : 0,
-        vibratoDepth: delay > 0.2 ? 5 : 0,
-      });
-    }
-  }
+    // 2. Contactless tap-to-pay double beep (clean NFC happy chirp)
+    this.playTone({ freq: 1318.51, duration: 0.065, type: 'sine', gain: 0.11, attack: 0.003, delay: 0.12 });
+    this.playTone({ freq: 1760.0, duration: 0.095, type: 'sine', gain: 0.115, attack: 0.003, delay: 0.185 });
 
-  stealTelemetry(): void {
-    // Signature Skill 1: Vacuum suction whoosh + rising motor slurp + stolen coin cascade!
+    // 3. Champagne cork POP! + bubbly fizz
+    this.playTone({ freq: 210, endFreq: 820, duration: 0.048, type: 'sine', gain: 0.16, attack: 0.002, delay: 0.255 });
+    this.playTone({ freq: 420, endFreq: 1240, duration: 0.032, type: 'triangle', gain: 0.08, attack: 0.002, delay: 0.258 });
     this.playNoise({
-      duration: 0.44,
-      gain: 0.16,
-      attack: 0.09,
-      filterFreq: 380,
-      endFilterFreq: 3100,
-      filterType: 'bandpass',
-      q: 2.1,
+      duration: 0.14,
+      gain: 0.065,
+      attack: 0.005,
+      filterFreq: 5200,
+      endFilterFreq: 2400,
+      filterType: 'highpass',
+      delay: 0.275,
     });
+  }
+
+  /** Classic cartoon Slide Whistle downward swoop + crisp paper-flutter noise! */
+  vipFlee(): void {
+    if (!this.canTrigger('vipFlee', 80)) return;
+    const j = this.jitter(0.03);
+    // 1. Classic cartoon Slide Whistle: tiny cheeky peak then comical plummet downward!
     this.playTone({
-      freq: 195,
-      endFreq: 960,
-      duration: 0.38,
-      type: 'sawtooth',
-      gain: 0.11,
-      attack: 0.05,
-      filterFreq: 1600,
-    });
-    this.playTone({
-      freq: 310,
-      endFreq: 1380,
-      duration: 0.42,
+      freq: 1320 * j,
+      endFreq: 1580 * j,
+      duration: 0.055,
       type: 'sine',
-      gain: 0.11,
-      attack: 0.04,
+      gain: 0.13,
+      attack: 0.008,
+    });
+    this.playTone({
+      freq: 1580 * j,
+      endFreq: 310 * j,
+      duration: 0.34,
+      type: 'sine',
+      gain: 0.15,
+      attack: 0.006,
       delay: 0.05,
     });
-    // Joyful stolen-telemetry coin cascade
-    const coins = [1046.5, 1174.66, 1318.5, 1567.98, 2093.0];
-    coins.forEach((n, idx) => {
+    // Soft breathy whistle harmonic + air chiff
+    this.playTone({
+      freq: 3160 * j,
+      endFreq: 620 * j,
+      duration: 0.31,
+      type: 'triangle',
+      gain: 0.032,
+      attack: 0.008,
+      delay: 0.05,
+    });
+    this.playNoise({
+      duration: 0.3,
+      gain: 0.035,
+      attack: 0.015,
+      filterFreq: 2800,
+      endFilterFreq: 950,
+      filterType: 'bandpass',
+      q: 3.5,
+      delay: 0.04,
+    });
+
+    // 2. Crisp paper-flutter noise (contracts/money fluttering away!)
+    const flaps = [0.16, 0.24, 0.32];
+    flaps.forEach((d, idx) => {
+      this.playNoise({
+        duration: 0.068,
+        gain: 0.11 - idx * 0.018,
+        attack: 0.005,
+        filterFreq: 2100 - idx * 200,
+        peakFilterFreq: 3100,
+        endFilterFreq: 880,
+        filterType: 'bandpass',
+        q: 1.9,
+        delay: d,
+      });
+    });
+  }
+
+  /** Backward-compatible VIP penalty (cartoon slide-whistle flee + comical muted horn wah-wah) */
+  vipPenalty(): void {
+    if (!this.canTrigger('vipPenalty', 80)) return;
+    this.vipFlee();
+    // Comical short muted-brass PR disaster punctuate
+    this.playTromboneNote(277.18, 255, 0.15, 0.22, { gain: 0.12 });
+    this.playTromboneNote(246.94, 178, 0.32, 0.36, {
+      glideDelay: 0.05,
+      vibratoHz: 6.2,
+      vibratoDepth: 5,
+      gain: 0.13,
+    });
+  }
+
+  /** Upgraded Steal Telemetry: Sneaky tiptoe pizzicato plucks + bubble-tea straw glug-slurp! */
+  stealTelemetry(): void {
+    if (!this.canTrigger('stealTelemetry', 120)) return;
+    // 1. Sneaky cartoon tiptoe pizzicato plucks (stepping stealthily upward)
+    const tiptoe = [293.66, 349.23, 369.99, 440.0]; // D4 - F4 - F#4 - A4 sneaky chromatic tiptoe
+    tiptoe.forEach((n, idx) => {
+      const d = idx * 0.068;
       this.playTone({
         freq: n,
-        endFreq: n * 1.12,
-        duration: 0.09,
-        type: 'sine',
-        gain: 0.095,
-        attack: 0.004,
-        delay: 0.21 + idx * 0.052,
+        endFreq: n * 0.985,
+        duration: 0.062,
+        type: 'triangle',
+        gain: 0.135,
+        attack: 0.003,
+        delay: d,
+        filterFreq: 2200,
+        endFilterFreq: 680,
       });
       this.playTone({
         freq: n * 2,
-        endFreq: n * 2,
-        duration: 0.055,
-        type: 'triangle',
-        gain: 0.032,
-        delay: 0.21 + idx * 0.052,
+        duration: 0.032,
+        type: 'sine',
+        gain: 0.048,
+        attack: 0.002,
+        delay: d,
       });
     });
-  }
 
-  rugSweep(): void {
-    // Signature Skill 2: Comical double bristle-brush sweep + floppy rug slap thump
+    // 2. Straw slurping the bottom of an empty bubble-tea cup ("glug-glug-SHLLLRP!")
+    // Resonant high-Q bandpass suction sweep
     this.playNoise({
-      duration: 0.12,
-      gain: 0.15,
-      attack: 0.015,
-      filterFreq: 2100,
-      endFilterFreq: 820,
+      duration: 0.36,
+      gain: 0.18,
+      attack: 0.04,
+      filterFreq: 420,
+      peakFilterFreq: 1650,
+      endFilterFreq: 3100,
       filterType: 'bandpass',
-      q: 1.5,
-      delay: 0,
+      q: 6.8,
+      delay: 0.24,
     });
-    this.playNoise({
-      duration: 0.13,
-      gain: 0.16,
-      attack: 0.012,
-      filterFreq: 2300,
-      endFilterFreq: 720,
-      filterType: 'bandpass',
-      q: 1.4,
-      delay: 0.1,
-    });
-    // Comical slide-swoop as puddles vanish under the carpet
-    this.playTone({ freq: 520, endFreq: 175, duration: 0.19, type: 'triangle', gain: 0.13, delay: 0.03 });
-    // Soft heavy rug flop thump
-    this.playTone({ freq: 145, endFreq: 48, duration: 0.15, type: 'sine', gain: 0.2, attack: 0.005, delay: 0.16 });
-    this.playNoise({
-      duration: 0.1,
-      gain: 0.11,
-      filterFreq: 460,
-      endFilterFreq: 180,
-      filterType: 'lowpass',
-      delay: 0.16,
-    });
-  }
-
-  rugBurst(): void {
-    // 41.6 GB Catastrophic Explosion: pressure swell -> seismic blast + data-sludge splatter pops
-    this.duckBgm(0.35, 0.45, 0.5);
-    this.playTone({ freq: 115, endFreq: 290, duration: 0.055, type: 'triangle', gain: 0.14, attack: 0.005 });
-    this.playTone({ freq: 118, endFreq: 26, duration: 0.54, type: 'sine', gain: 0.3, attack: 0.004, delay: 0.045 });
-    this.playTone({
-      freq: 98,
-      endFreq: 30,
-      duration: 0.46,
-      type: 'sawtooth',
-      gain: 0.19,
-      delay: 0.045,
-      filterFreq: 720,
-      endFilterFreq: 160,
-    });
-    this.playNoise({
-      duration: 0.52,
-      gain: 0.25,
-      filterFreq: 2200,
-      endFilterFreq: 210,
-      filterType: 'lowpass',
-      delay: 0.045,
-    });
-    // Comical bubbling leak splatter pops
-    const pops = [540, 790, 420, 680];
-    pops.forEach((f, idx) => {
+    // Wet bubble-gurgle "glug-glug-glug" resonant pops inside the straw
+    const glugs: readonly [number, number, number][] = [
+      [250, 590, 0.25],
+      [330, 760, 0.315],
+      [420, 960, 0.375],
+      [560, 1420, 0.435],
+    ];
+    for (const [f1, f2, d] of glugs) {
       this.playTone({
-        freq: f * 0.65,
-        endFreq: f * 1.45,
+        freq: f1,
+        endFreq: f2,
         duration: 0.055,
         type: 'sine',
-        gain: 0.075,
-        delay: 0.14 + idx * 0.055,
+        gain: 0.115,
+        attack: 0.004,
+        delay: d,
       });
+      this.playNoise({
+        duration: 0.042,
+        gain: 0.095,
+        attack: 0.004,
+        filterFreq: f1 * 2.1,
+        endFilterFreq: f2 * 2.2,
+        filterType: 'bandpass',
+        q: 5.5,
+        delay: d,
+      });
+    }
+    // Crisp stolen-gold coin sparkle at the end of the slurp
+    this.playTone({ freq: 1318.51, endFreq: 1567.98, duration: 0.09, type: 'sine', gain: 0.09, attack: 0.003, delay: 0.5 });
+    this.playTone({ freq: 2093.0, duration: 0.11, type: 'sine', gain: 0.075, attack: 0.003, delay: 0.55 });
+  }
+
+  /** Upgraded Rug Sweep: Brisk broom swishes (swish-swish) + quick rug-pat thump */
+  rugSweep(): void {
+    if (!this.canTrigger('rugSweep', 90)) return;
+    const j = this.jitter(0.04);
+    // Brisk broom SWISH #1 (left-to-right bristle whoosh)
+    this.playNoise({
+      duration: 0.13,
+      gain: 0.175,
+      attack: 0.018,
+      filterFreq: 820 * j,
+      peakFilterFreq: 3250 * j,
+      endFilterFreq: 950 * j,
+      filterType: 'bandpass',
+      q: 1.6,
+      delay: 0,
+    });
+    // Brisk broom SWISH #2 (faster right-to-left sweep)
+    this.playNoise({
+      duration: 0.135,
+      gain: 0.185,
+      attack: 0.015,
+      filterFreq: 940 * j,
+      peakFilterFreq: 3650 * j,
+      endFilterFreq: 860 * j,
+      filterType: 'bandpass',
+      q: 1.5,
+      delay: 0.125,
+    });
+    // Quick furtive rug-pat thump sealing the mess underneath
+    this.playTone({ freq: 155, endFreq: 52, duration: 0.12, type: 'sine', gain: 0.19, attack: 0.004, delay: 0.24 });
+    this.playNoise({
+      duration: 0.075,
+      gain: 0.1,
+      filterFreq: 480,
+      endFilterFreq: 170,
+      filterType: 'lowpass',
+      delay: 0.24,
     });
   }
 
-  deleteSlam(): void {
-    // Signature Skill 3 (4 AM Delete): Heavy mechanical keyboard THOCK + spring ping + colossal bass drop!
-    this.duckBgm(0.32, 0.5, 0.55);
-    // 1. Tactile mechanical switch click
-    this.playNoise({ duration: 0.018, gain: 0.18, filterFreq: 3800, filterType: 'bandpass', q: 2.0 });
-    this.playTone({ freq: 2450, endFreq: 860, duration: 0.02, type: 'square', gain: 0.09, attack: 0.002 });
-    // 2. Deep PBT keycap bottom-out THOCK + metallic stabilizer ring
-    this.playTone({ freq: 340, endFreq: 105, duration: 0.06, type: 'triangle', gain: 0.24, attack: 0.002, delay: 0.01 });
-    this.playNoise({ duration: 0.045, gain: 0.15, filterFreq: 680, filterType: 'bandpass', q: 1.6, delay: 0.01 });
-    this.playTone({ freq: 1460, endFreq: 1410, duration: 0.09, type: 'sine', gain: 0.045, delay: 0.014 });
-    // 3. Colossal 4 AM deletion bass drop + digital shred
-    this.playTone({ freq: 170, endFreq: 26, duration: 0.52, type: 'sine', gain: 0.32, attack: 0.004, delay: 0.042 });
+  /** Upgraded Rug Burst: Tight balloon stretch -> cartoon BOING-POP spring explosion! */
+  rugBurst(): void {
+    if (!this.canTrigger('rugBurst', 140)) return;
+    this.duckBgm(0.32, 0.48, 0.52);
+    // 1. Tight over-stuffed balloon stretch creak
     this.playTone({
-      freq: 560,
-      endFreq: 52,
-      duration: 0.38,
+      freq: 260,
+      endFreq: 680,
+      duration: 0.068,
       type: 'sawtooth',
-      gain: 0.18,
-      delay: 0.042,
-      filterFreq: 1500,
-      endFilterFreq: 180,
+      gain: 0.11,
+      attack: 0.006,
+      filterFreq: 1400,
+      filterType: 'bandpass',
+      q: 4.5,
+    });
+    // 2. Massive cartoon POP! (crisp transient snap + low chesty balloon boom + air burst)
+    this.playTone({ freq: 210, endFreq: 34, duration: 0.22, type: 'sine', gain: 0.3, attack: 0.002, delay: 0.065 });
+    this.playNoise({
+      duration: 0.06,
+      gain: 0.26,
+      attack: 0.002,
+      filterFreq: 3600,
+      endFilterFreq: 600,
+      filterType: 'bandpass',
+      q: 1.1,
+      delay: 0.065,
     });
     this.playNoise({
-      duration: 0.44,
-      gain: 0.24,
-      filterFreq: 960,
-      endFilterFreq: 140,
+      duration: 0.3,
+      gain: 0.18,
+      filterFreq: 1400,
+      endFilterFreq: 190,
       filterType: 'lowpass',
-      delay: 0.042,
+      delay: 0.07,
+    });
+    // 3. Unmistakable cartoon tight spring BOING! (wobbly pitch-bouncing coiled spring!)
+    this.playTone({
+      freq: 148,
+      endFreq: 495,
+      duration: 0.44,
+      type: 'triangle',
+      gain: 0.2,
+      attack: 0.005,
+      delay: 0.09,
+      vibratoHz: 18.5,
+      vibratoDepth: 62,
+    });
+    this.playTone({
+      freq: 296,
+      endFreq: 760,
+      duration: 0.36,
+      type: 'sawtooth',
+      gain: 0.085,
+      attack: 0.006,
+      delay: 0.095,
+      filterFreq: 1650,
+      endFilterFreq: 580,
+      vibratoHz: 18.5,
+      vibratoDepth: 74,
+    });
+    // Comical flying-evidence splatter pops
+    const pops = [560, 820, 440, 710];
+    pops.forEach((f, idx) => {
+      this.playTone({
+        freq: f * 0.62,
+        endFreq: f * 1.48,
+        duration: 0.052,
+        type: 'sine',
+        gain: 0.075,
+        delay: 0.16 + idx * 0.055,
+      });
     });
   }
 
-  apology(): void {
-    // Signature Skill 4 (Ring-Light Apology): Cheesy harp glissando + dramatic soap-opera violin swell!
-    this.duckBgm(0.45, 0.55, 0.5);
-    // Shimmering cheesy harp glissando (Dmaj9)
-    const harp = [293.66, 369.99, 440.0, 554.37, 659.25, 880.0];
-    harp.forEach((n, idx) => {
+  /** New 4 AM Delete Cast: Rapid angry keyboard clicks -> 180ms later crisp Camera Shutter CLICK! */
+  deleteCast(): void {
+    if (!this.canTrigger('deleteCast', 120)) return;
+    // 5 rapid angry mechanical keyboard clack-thocks (0ms..140ms)
+    const keys = [0.0, 0.034, 0.068, 0.104, 0.138];
+    keys.forEach((d, idx) => {
+      const pitch = 1 + ((idx % 3) - 1) * 0.1;
+      this.playNoise({
+        duration: 0.014,
+        gain: 0.17,
+        attack: 0.002,
+        filterFreq: 3900 * pitch,
+        filterType: 'bandpass',
+        q: 2.3,
+        delay: d,
+      });
       this.playTone({
-        freq: n,
-        endFreq: n * 1.003,
-        duration: 0.34,
+        freq: 460 * pitch,
+        endFreq: 165,
+        duration: 0.022,
         type: 'triangle',
-        gain: 0.095,
-        attack: 0.006,
-        delay: idx * 0.036,
-        filterFreq: 2800,
+        gain: 0.11,
+        attack: 0.002,
+        delay: d,
       });
     });
-    // Dramatic cheesy violin triad swell with lush vibrato
-    const strings = [440.0, 554.37, 659.25];
-    strings.forEach((n, idx) => {
+    // 180ms later: crisp Camera Shutter CLICK! (screenshot caught!)
+    this.playCameraShutter(0.18);
+  }
+
+  /** Massive resonant Delete-key slam (backward-compatible name) */
+  deleteSlam(): void {
+    if (!this.canTrigger('deleteSlam', 110)) return;
+    this.duckBgm(0.3, 0.52, 0.55);
+    // 1. Tactile mechanical switch snap
+    this.playNoise({ duration: 0.018, gain: 0.2, filterFreq: 3900, filterType: 'bandpass', q: 2.0 });
+    this.playTone({ freq: 2550, endFreq: 860, duration: 0.022, type: 'square', gain: 0.095, attack: 0.002 });
+    // 2. Massive PBT Delete-key bottom-out THOCK + metallic stabilizer ring
+    this.playTone({ freq: 360, endFreq: 96, duration: 0.07, type: 'triangle', gain: 0.26, attack: 0.002, delay: 0.008 });
+    this.playNoise({ duration: 0.05, gain: 0.17, filterFreq: 700, filterType: 'bandpass', q: 1.6, delay: 0.008 });
+    this.playTone({ freq: 1480, endFreq: 1410, duration: 0.11, type: 'sine', gain: 0.055, delay: 0.012 });
+    // 3. Colossal 4 AM deletion sub bass drop + resonant digital shred
+    this.playTone({ freq: 175, endFreq: 26, duration: 0.55, type: 'sine', gain: 0.32, attack: 0.004, delay: 0.04 });
+    this.playTone({
+      freq: 580,
+      endFreq: 48,
+      duration: 0.4,
+      type: 'sawtooth',
+      gain: 0.18,
+      delay: 0.04,
+      filterFreq: 1650,
+      endFilterFreq: 170,
+    });
+    this.playNoise({
+      duration: 0.46,
+      gain: 0.24,
+      filterFreq: 980,
+      endFilterFreq: 135,
+      filterType: 'lowpass',
+      delay: 0.04,
+    });
+  }
+
+  /** Massive resonant Delete-key slam on 4 AM Delete impact (alias of deleteSlam) */
+  fourAmDelete(): void {
+    this.deleteSlam();
+  }
+
+  /**
+   * 3-Stage Comedic Progression Ring-Light Apology:
+   * - castCount <= 1: Studio light switch CLICK + melodramatic sad solo piano chord + cheesy descending violin glissando!
+   * - castCount === 2: Sad piano starts -> interrupted by two awkward dry coughs!
+   * - castCount >= 3: Light clicks on -> DEAD SILENCE -> two unmistakable night Cricket chirps (chirp-chirp... chirp-chirp)!
+   */
+  ringLightApology(castCount = 1): void {
+    if (!this.canTrigger('ringLightApology', 180)) return;
+
+    // Every cast begins with the crisp studio ring-light plastic toggle switch CLICK!
+    this.playNoise({
+      duration: 0.014,
+      gain: 0.2,
+      attack: 0.002,
+      filterFreq: 4600,
+      filterType: 'bandpass',
+      q: 2.2,
+    });
+    this.playTone({ freq: 2400, endFreq: 920, duration: 0.016, type: 'triangle', gain: 0.11, attack: 0.002 });
+
+    // STAGE 3+: Dead silence -> two unmistakable night Cricket chirps (chirp-chirp... chirp-chirp)
+    if (castCount >= 3) {
+      this.duckBgm(0.08, 1.35, 0.55);
+      // ~300ms of comedic dead silence after the ring light clicks on...
+      this.playCricketChirp(0.32);
+      this.playCricketChirp(0.49);
+      this.playCricketChirp(0.88);
+      this.playCricketChirp(1.05);
+      return;
+    }
+
+    // STAGE 2: Sad piano starts -> interrupted by two awkward dry coughs!
+    if (castCount === 2) {
+      this.duckBgm(0.32, 0.78, 0.5);
+      // Melodramatic Dm solo piano starts... then awkwardly stops short
+      const abortedChord = [146.83, 220.0, 293.66, 349.23]; // D3, A3, D4, F4
+      for (const f of abortedChord) {
+        this.playPianoNote(f, 0.26, 0.075, 0.085);
+      }
+      // Two awkward dry throat-clearing coughs ("khh... khh!")
+      const coughs = [0.29, 0.5];
+      coughs.forEach((d, idx) => {
+        const pitch = idx === 0 ? 1 : 0.92;
+        this.playNoise({
+          duration: 0.09,
+          gain: 0.21,
+          attack: 0.006,
+          filterFreq: 1250 * pitch,
+          peakFilterFreq: 1550 * pitch,
+          endFilterFreq: 520 * pitch,
+          filterType: 'bandpass',
+          q: 2.8,
+          delay: d,
+        });
+        // Dry vocal glottal rasp under the cough
+        this.playTone({
+          freq: 175 * pitch,
+          endFreq: 112 * pitch,
+          duration: 0.075,
+          type: 'sawtooth',
+          gain: 0.095,
+          attack: 0.005,
+          delay: d,
+          filterFreq: 680,
+          filterType: 'bandpass',
+          q: 2.4,
+        });
+      });
+      return;
+    }
+
+    // STAGE 1 (default, castCount <= 1): Sad solo piano chord + cheesy descending violin glissando!
+    this.duckBgm(0.38, 0.85, 0.55);
+    // Warm subtle studio lamp power-on hum
+    this.playTone({ freq: 120, duration: 0.18, type: 'sine', gain: 0.035, attack: 0.02, delay: 0.015 });
+    // Melodramatic sad Dm9 solo piano chord (slightly arpeggiated for soap-opera tears)
+    const sadPiano = [146.83, 220.0, 293.66, 349.23, 440.0, 659.25]; // D3, A3, D4, F4, A4, E5
+    sadPiano.forEach((f, idx) => {
+      this.playPianoNote(f, 0.82, 0.07 + idx * 0.024, idx < 2 ? 0.09 : 0.078);
+    });
+    // Cheesy soap-opera weeping descending violin glissando (A5 -> D5 with lush vibrato!)
+    this.playTone({
+      freq: 880.0,
+      endFreq: 587.33,
+      glideDelay: 0.08,
+      duration: 0.72,
+      type: 'sawtooth',
+      gain: 0.092,
+      attack: 0.09,
+      hold: 0.14,
+      delay: 0.22,
+      detune: 5,
+      filterFreq: 1950,
+      endFilterFreq: 920,
+      vibratoHz: 5.8,
+      vibratoDepth: 8.5,
+      vibratoDelay: 0.08,
+    });
+    this.playTone({
+      freq: 880.0,
+      endFreq: 587.33,
+      glideDelay: 0.08,
+      duration: 0.72,
+      type: 'triangle',
+      gain: 0.065,
+      attack: 0.09,
+      hold: 0.14,
+      delay: 0.22,
+      detune: -5,
+      vibratoHz: 5.8,
+      vibratoDepth: 8.5,
+      vibratoDelay: 0.08,
+    });
+  }
+
+  /** Backward-compatible alias for ringLightApology */
+  apology(castCount = 1): void {
+    this.ringLightApology(castCount);
+  }
+
+  /** Ultra-crisp social-media block/kick POP-DING! */
+  instaBan(): void {
+    if (!this.canTrigger('instaBan', 80)) return;
+    const j = this.jitter(0.03);
+    // 1. Snappy UI kick-out POP!
+    this.playTone({
+      freq: 320 * j,
+      endFreq: 960 * j,
+      duration: 0.048,
+      type: 'sine',
+      gain: 0.165,
+      attack: 0.002,
+    });
+    this.playNoise({
+      duration: 0.022,
+      gain: 0.08,
+      attack: 0.002,
+      filterFreq: 3800,
+      filterType: 'highpass',
+    });
+    // 2. Ultra-crisp social-app confirmation DING! ("Blocked! Problem solved!")
+    this.playTone({
+      freq: 1174.66 * j,
+      endFreq: 1180 * j,
+      duration: 0.065,
+      type: 'sine',
+      gain: 0.13,
+      attack: 0.002,
+      delay: 0.052,
+    });
+    this.playTone({
+      freq: 1567.98 * j,
+      duration: 0.21,
+      type: 'sine',
+      gain: 0.145,
+      attack: 0.002,
+      delay: 0.095,
+    });
+    this.playTone({
+      freq: 3135.96 * j,
+      duration: 0.13,
+      type: 'triangle',
+      gain: 0.048,
+      attack: 0.002,
+      delay: 0.095,
+    });
+  }
+
+  /** Iconic variety-show / opera Face-Change Gong/Cymbal (CLANG!) + sparkly upward coin arpeggio! */
+  faceFlip(): void {
+    if (!this.canTrigger('faceFlip', 140)) return;
+    this.duckBgm(0.45, 0.35, 0.4);
+    // 1. Sichuan opera / variety-show dramatic Face-Change Gong/Cymbal CLANG!
+    this.playTone({ freq: 185, endFreq: 68, duration: 0.16, type: 'sine', gain: 0.22, attack: 0.002 });
+    const clangPartials: readonly [number, number, number][] = [
+      [587.33, 0.38, 0.12],
+      [848.0, 0.34, 0.1],
+      [1195.0, 0.28, 0.085],
+      [1740.0, 0.24, 0.065],
+      [2460.0, 0.19, 0.048],
+    ];
+    for (const [f, dur, g] of clangPartials) {
+      this.playTone({
+        freq: f,
+        endFreq: f * 0.992,
+        duration: dur,
+        type: 'triangle',
+        gain: g,
+        attack: 0.002,
+      });
+    }
+    this.playNoise({
+      duration: 0.34,
+      gain: 0.2,
+      attack: 0.002,
+      filterFreq: 3800,
+      endFilterFreq: 1350,
+      filterType: 'bandpass',
+      q: 1.2,
+    });
+
+    // 2. Instant smug sparkly upward coin arpeggio!
+    const coins = [1046.5, 1318.51, 1567.98, 2093.0, 2637.02];
+    coins.forEach((n, idx) => {
+      const d = 0.11 + idx * 0.048;
       this.playTone({
         freq: n,
-        endFreq: n * (idx === 2 ? 0.945 : 0.992), // theatrical wistful sigh at tail
-        duration: 0.62,
+        endFreq: n * 1.006,
+        duration: idx === coins.length - 1 ? 0.26 : 0.12,
+        type: 'sine',
+        gain: idx === coins.length - 1 ? 0.135 : 0.1,
+        attack: 0.003,
+        delay: d,
+      });
+      this.playTone({
+        freq: n * 2,
+        duration: 0.08,
+        type: 'triangle',
+        gain: 0.036,
+        attack: 0.002,
+        delay: d + 0.006,
+      });
+    });
+  }
+
+  /** Heavy metal barricade CLANG + short traffic whistle trill! */
+  roadblock(): void {
+    if (!this.canTrigger('roadblock', 140)) return;
+    // 1. Heavy steel barricade slamming down with metallic CLANG
+    this.playTone({ freq: 148, endFreq: 46, duration: 0.18, type: 'sine', gain: 0.25, attack: 0.002 });
+    const metalBars: readonly [number, number, number][] = [
+      [418, 0.32, 0.12],
+      [688, 0.28, 0.1],
+      [1135, 0.23, 0.075],
+      [1880, 0.17, 0.052],
+    ];
+    for (const [f, dur, g] of metalBars) {
+      this.playTone({
+        freq: f,
+        endFreq: f * 0.985,
+        duration: dur,
         type: 'sawtooth',
-        gain: 0.068,
-        attack: 0.14,
-        delay: 0.11,
-        detune: idx === 1 ? 6 : -5,
-        filterFreq: 1750,
-        endFilterFreq: 950,
-        vibratoHz: 5.6,
-        vibratoDepth: 6,
+        gain: g,
+        attack: 0.002,
+        filterFreq: 2600,
+        endFilterFreq: 900,
+      });
+    }
+    this.playNoise({
+      duration: 0.14,
+      gain: 0.19,
+      attack: 0.002,
+      filterFreq: 2400,
+      endFilterFreq: 750,
+      filterType: 'bandpass',
+      q: 1.8,
+    });
+
+    // 2. Classic short traffic-cop pea-whistle trill!
+    this.playTone({
+      freq: 2820,
+      endFreq: 2940,
+      duration: 0.24,
+      type: 'sine',
+      gain: 0.13,
+      attack: 0.012,
+      hold: 0.15,
+      delay: 0.11,
+      vibratoHz: 28,
+      vibratoDepth: 115,
+    });
+    this.playNoise({
+      duration: 0.22,
+      gain: 0.042,
+      attack: 0.012,
+      filterFreq: 3100,
+      filterType: 'bandpass',
+      q: 4.5,
+      delay: 0.11,
+    });
+  }
+
+  /** Classic PC Power-Off downward whine (bwooooom-CLICK) -> friendly 3-note startup chime + cold steam hiss! */
+  reboot(): void {
+    if (!this.canTrigger('reboot', 180)) return;
+    this.duckBgm(0.35, 0.65, 0.5);
+    // 1. Classic PC/CRT downward power-down whine ("bwooooom...")
+    this.playTone({
+      freq: 560,
+      endFreq: 58,
+      duration: 0.28,
+      type: 'sawtooth',
+      gain: 0.135,
+      attack: 0.008,
+      filterFreq: 1850,
+      endFilterFreq: 130,
+    });
+    this.playTone({
+      freq: 280,
+      endFreq: 42,
+      duration: 0.28,
+      type: 'sine',
+      gain: 0.14,
+      attack: 0.008,
+    });
+    // Mechanical power-relay CLICK at bottom of power-down
+    this.playNoise({
+      duration: 0.016,
+      gain: 0.2,
+      attack: 0.002,
+      filterFreq: 3400,
+      filterType: 'bandpass',
+      q: 2.2,
+      delay: 0.28,
+    });
+    this.playTone({ freq: 1650, endFreq: 520, duration: 0.02, type: 'triangle', gain: 0.11, attack: 0.002, delay: 0.28 });
+
+    // 2. Friendly 3-note OS startup chime (C5 -> G5 -> D6 warm major-9th glow!)
+    const chime: readonly [number, number][] = [
+      [523.25, 0.37],
+      [783.99, 0.47],
+      [1174.66, 0.57],
+    ];
+    chime.forEach(([f, d], idx) => {
+      const isLast = idx === chime.length - 1;
+      this.playTone({
+        freq: f,
+        duration: isLast ? 0.42 : 0.26,
+        type: 'triangle',
+        gain: isLast ? 0.135 : 0.11,
+        attack: 0.01,
+        delay: d,
+        filterFreq: 3400,
+      });
+      this.playTone({
+        freq: f * 2,
+        duration: isLast ? 0.3 : 0.16,
+        type: 'sine',
+        gain: 0.042,
+        attack: 0.008,
+        delay: d + 0.006,
+      });
+    });
+
+    // 3. Cold server-rack pressurized steam hiss ("psssssshhh!")
+    this.playNoise({
+      duration: 0.46,
+      gain: 0.125,
+      attack: 0.035,
+      filterFreq: 4200,
+      peakFilterFreq: 5400,
+      endFilterFreq: 1650,
+      filterType: 'highpass',
+      delay: 0.4,
+    });
+  }
+
+  /** Cartoon boing spring + tiny heroic kazoo/trumpet fanfare! */
+  internSave(): void {
+    if (!this.canTrigger('internSave', 200)) return;
+    this.duckBgm(0.35, 0.65, 0.5);
+    // 1. Bouncy cartoon boing spring (intern jumping into the line of fire!)
+    this.playTone({
+      freq: 165,
+      endFreq: 530,
+      duration: 0.28,
+      type: 'triangle',
+      gain: 0.19,
+      attack: 0.005,
+      vibratoHz: 18,
+      vibratoDepth: 56,
+    });
+    this.playTone({
+      freq: 330,
+      endFreq: 780,
+      duration: 0.22,
+      type: 'sine',
+      gain: 0.09,
+      attack: 0.005,
+      vibratoHz: 18,
+      vibratoDepth: 64,
+    });
+
+    // 2. Tiny heroic kazoo / scrappy toy-trumpet fanfare (C5 - C5 - E5 - G5!)
+    const fanfare: readonly [number, number, number][] = [
+      [523.25, 0.19, 0.09],
+      [523.25, 0.295, 0.09],
+      [659.25, 0.4, 0.11],
+      [783.99, 0.525, 0.34],
+    ];
+    fanfare.forEach(([f, d, dur], idx) => {
+      const isLast = idx === fanfare.length - 1;
+      // Nasal buzzing kazoo voice
+      this.playTone({
+        freq: f,
+        endFreq: isLast ? f * 1.008 : f,
+        duration: dur,
+        type: 'sawtooth',
+        gain: isLast ? 0.125 : 0.105,
+        attack: 0.008,
+        hold: isLast ? 0.14 : 0.03,
+        delay: d,
+        filterFreq: 1450,
+        filterType: 'bandpass',
+        q: 3.1,
+        vibratoHz: isLast ? 7.5 : 0,
+        vibratoDepth: isLast ? 9 : 0,
+      });
+      // Toy-trumpet bright harmonic sparkle
+      this.playTone({
+        freq: f,
+        duration: dur,
+        type: 'triangle',
+        gain: 0.085,
+        attack: 0.008,
+        delay: d,
+      });
+    });
+  }
+
+  /** Cheeky rapid 3-coin shopping-app bargain chime! */
+  temuDiscount(): void {
+    if (!this.canTrigger('temuDiscount', 70)) return;
+    const j = this.jitter(0.025);
+    // Bargain sticker peel/pop + rapid 3-coin ascending shopping-app jingle!
+    this.playNoise({
+      duration: 0.018,
+      gain: 0.075,
+      attack: 0.002,
+      filterFreq: 4200,
+      filterType: 'highpass',
+    });
+    const pings = [1046.5, 1318.51, 1760.0]; // C6 -> E6 -> A6 cheeky deal chime
+    pings.forEach((f, idx) => {
+      const d = idx * 0.052;
+      const isLast = idx === pings.length - 1;
+      this.playTone({
+        freq: f * j,
+        endFreq: f * j * 1.015,
+        duration: isLast ? 0.18 : 0.085,
+        type: 'sine',
+        gain: isLast ? 0.135 : 0.11,
+        attack: 0.002,
+        delay: d,
+      });
+      this.playTone({
+        freq: f * 2 * j,
+        duration: isLast ? 0.12 : 0.055,
+        type: 'triangle',
+        gain: 0.042,
+        attack: 0.002,
+        delay: d + 0.004,
       });
     });
   }
@@ -1308,33 +3493,7 @@ class SoundEngine {
   }
 
   defeat(): void {
-    this.duckBgm(0.25, 0.9, 0.7);
-    // Dramatic falling medieval minor cadence + low timpani thud
-    const notes = [392.0, 349.23, 311.13, 261.63];
-    notes.forEach((n, idx) => {
-      const delay = idx * 0.15;
-      const last = idx === notes.length - 1;
-      this.playTone({
-        freq: n,
-        endFreq: last ? n * 0.88 : n * 0.96,
-        duration: last ? 0.5 : 0.25,
-        type: 'sawtooth',
-        gain: 0.12,
-        attack: 0.02,
-        delay,
-        filterFreq: 1100,
-        endFilterFreq: 420,
-      });
-      this.playTone({
-        freq: n * 0.5,
-        endFreq: last ? n * 0.44 : n * 0.48,
-        duration: last ? 0.5 : 0.25,
-        type: 'triangle',
-        gain: 0.11,
-        delay,
-      });
-    });
-    this.playTone({ freq: 110, endFreq: 42, duration: 0.42, type: 'sine', gain: 0.22, delay: 0.45 });
+    this.playEndingJingle('defeat');
   }
 
   achievement(): void {
@@ -1355,7 +3514,6 @@ class SoundEngine {
         delay,
         filterFreq: 3800,
       });
-      // Golden glockenspiel octave overtone
       this.playTone({
         freq: n * 2,
         duration: isLast ? 0.34 : 0.12,
@@ -1365,7 +3523,6 @@ class SoundEngine {
         delay: delay + 0.008,
       });
     });
-    // Warm fifth resolution under C6
     this.playTone({
       freq: 783.99,
       duration: 0.36,
@@ -1375,7 +3532,6 @@ class SoundEngine {
       delay: 0.204,
       detune: 4,
     });
-    // Shimmering harmonic tail (E6 -> G6 -> C7) + tiny sparkle air
     const sparkles = [1318.51, 1567.98, 2093.0];
     sparkles.forEach((n, idx) => {
       this.playTone({
@@ -1671,7 +3827,6 @@ class SoundEngine {
         vibratoDepth: v.vibrato ? 3.5 : 0,
       });
     }
-    // Warm low horn triangle reinforcement for rich body
     this.playTone({
       freq: 146.83,
       duration: 1.0,

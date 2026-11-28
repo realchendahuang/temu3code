@@ -64,6 +64,9 @@ interface ExtendedSfx {
   stopBgm?: () => void;
   setBgmMuted?: (muted: boolean) => void;
   setIntensity?: (level: 0 | 1 | 2) => void;
+  setStageTheme?: (stage: StageId) => void;
+  playVoice?: (speaker: string) => void;
+  playEndingJingle?: (kind: 'saint' | 'spin' | 'unhinged' | 'defeat') => void;
   achievement?: () => void;
   policyPick?: () => void;
   inspect?: () => void;
@@ -495,6 +498,23 @@ function handleWaveStoryDialogue(stageId: StageId, waveNumber: number): void {
   if (!def) return;
   activeStoryCutIn = { stageId, waveNumber };
   renderActiveStoryDialogue();
+  const voiceSpeaker =
+    def.speakerKey === 'story.speaker.theo'
+      ? stageId === 'meadow' && waveNumber === 5
+        ? 'theo_vip'
+        : 'theo_rage'
+      : def.speakerKey === 'story.speaker.dev' || def.speakerKey === 'story.speaker.auditor'
+        ? 'dev'
+        : def.speakerKey === 'story.speaker.vip'
+          ? 'vip'
+          : def.speakerKey === 'story.speaker.blogger'
+            ? 'blogger'
+            : def.speakerKey === 'story.speaker.sniffer'
+              ? 'sniffer'
+              : def.speakerKey === 'story.speaker.gdpr'
+                ? 'gdpr'
+                : 'dev';
+  audioExt.playVoice?.(voiceSpeaker);
   if (storyDialogueTimer !== null) window.clearTimeout(storyDialogueTimer);
   storyDialogueTimer = window.setTimeout(() => {
     hideStoryDialogue();
@@ -945,6 +965,7 @@ function applyStage(id: StageId, persist = true): void {
   lastPreviewCacheKey = '';
   lastPoliciesCacheKey = '';
   engine.setDifficulty(selectedDifficulty);
+  audioExt.setStageTheme?.(id);
   engine.setStage(id);
   renderStagePicker();
   updateTitleBestRecord();
@@ -1009,6 +1030,7 @@ function restartCurrentStage(showRestartToast = true): void {
   lastPoliciesCacheKey = '';
   engine.setDifficulty(selectedDifficulty);
   engine.reset();
+  audioExt.setStageTheme?.(engine.stageId);
   audioExt.startBgm?.();
   lastAudioIntensity = -1;
   applyLanguage();
@@ -2606,6 +2628,7 @@ interface RadialBtnDef {
   label: string;
   costText: string;
   cost?: number;
+  baseCost?: number;
   towerId?: number;
   isPriorityBtn?: boolean;
   unaffordable: boolean;
@@ -2626,7 +2649,8 @@ function triggerUnaffordableFeedback(btnEl: HTMLButtonElement, missingGold: numb
 
 function buildRadialRenderKey(padId: string, existing: Tower | undefined, stageW: number, stageH: number): string {
   const towerSig = existing ? `${existing.id}:${existing.level}:${existing.branch}` : 'empty';
-  return `${engine.stageId}:${padId}:${towerSig}:${engine.lang}:${Math.round(stageW)}x${Math.round(stageH)}`;
+  const discountSig = engine.hasPolicy('temu_flash_sale') ? 'sale' : 'std';
+  return `${engine.stageId}:${padId}:${towerSig}:${discountSig}:${engine.lang}:${Math.round(stageW)}x${Math.round(stageH)}`;
 }
 
 function syncOpenRadialMenu(): void {
@@ -2649,8 +2673,15 @@ function syncOpenRadialMenu(): void {
 
   // Update button affordability & priority badge in-place so hover / previewRange / active clicks are NEVER clobbered!
   radialMenu.querySelectorAll<HTMLButtonElement>('.radial-btn[data-cost]').forEach((btn) => {
-    const cost = Number(btn.dataset.cost);
+    const baseCost = Number(btn.dataset.baseCost);
+    const rawCost = Number(btn.dataset.cost);
+    const cost = Number.isFinite(baseCost) ? engine.getTowerCost(baseCost) : rawCost;
     if (!Number.isFinite(cost)) return;
+    btn.dataset.cost = String(cost);
+    const costEl = btn.querySelector<HTMLSpanElement>('.radial-cost');
+    if (costEl && costEl.textContent !== `$${cost}`) {
+      costEl.textContent = `$${cost}`;
+    }
     const isUnaffordable = engine.gold < cost;
     btn.classList.toggle('unaffordable', isUnaffordable);
     if (isUnaffordable) btn.setAttribute('aria-disabled', 'true');
@@ -2747,6 +2778,7 @@ function renderRadialMenu(padId: string): void {
 
     for (const sp of buildSlots) {
       const stat = getTowerStat(sp.type, 1, 'none');
+      const buildCost = engine.getTowerCost(stat.cost);
       const title = getTowerTitle(engine.lang, sp.type, 'none');
       const desc = getTowerDesc(engine.lang, sp.type, 'none');
       const chips = buildTowerChips(sp.type, stat, 'none');
@@ -2762,16 +2794,17 @@ function renderRadialMenu(padId: string): void {
         dy: sp.dy * scale,
         ico: sp.ico,
         label: title,
-        costText: `$${stat.cost}`,
-        cost: stat.cost,
-        unaffordable: engine.gold < stat.cost,
+        costText: `$${buildCost}`,
+        cost: buildCost,
+        baseCost: stat.cost,
+        unaffordable: engine.gold < buildCost,
         extraClass: sp.type === 'artillery' ? 'artillery-warn' : '',
         previewRange,
-        onInspect: () => showInspector(title, desc, chips, `$${stat.cost}`, dock),
+        onInspect: () => showInspector(title, desc, chips, `$${buildCost}`, dock),
         onClick: (btnEl) => {
-          if (engine.gold < stat.cost) {
-            showInspector(title, desc, chips, `$${stat.cost}`, dock);
-            triggerUnaffordableFeedback(btnEl, stat.cost - engine.gold);
+          if (engine.gold < buildCost) {
+            showInspector(title, desc, chips, `$${buildCost}`, dock);
+            triggerUnaffordableFeedback(btnEl, buildCost - engine.gold);
             return;
           }
           if (engine.buildTower(padId, sp.type)) {
@@ -2793,6 +2826,7 @@ function renderRadialMenu(padId: string): void {
 
     if (existing.level === 1) {
       const st = getTowerStat(existing.type, 2, 'none');
+      const upgCost = engine.getTowerCost(st.cost);
       const upgChips = buildTowerChips(existing.type, st, 'none', curStat);
       const pos = nearTop
         ? { dx: -68, dy: 14 }
@@ -2804,9 +2838,10 @@ function renderRadialMenu(padId: string): void {
         dy: pos.dy * scale,
         ico: iconSvg('arrowUp', { size: 17, className: 'ico-gold', strokeWidth: 2.4 }),
         label: `${t(engine.lang, 'ui.upgrade')} Lv.2`,
-        costText: `$${st.cost}`,
-        cost: st.cost,
-        unaffordable: engine.gold < st.cost,
+        costText: `$${upgCost}`,
+        cost: upgCost,
+        baseCost: st.cost,
+        unaffordable: engine.gold < upgCost,
         extraClass: existing.type === 'artillery' ? 'artillery-warn' : '',
         previewRange: {
           x: pad.x,
@@ -2815,11 +2850,11 @@ function renderRadialMenu(padId: string): void {
           splashRadius: st.splashRadius,
           isArtillery: existing.type === 'artillery',
         },
-        onInspect: () => showInspector(`${title} → Lv.2`, desc, upgChips, `$${st.cost}`, dock),
+        onInspect: () => showInspector(`${title} → Lv.2`, desc, upgChips, `$${upgCost}`, dock),
         onClick: (btnEl) => {
-          if (engine.gold < st.cost) {
-            showInspector(`${title} → Lv.2`, desc, upgChips, `$${st.cost}`, dock);
-            triggerUnaffordableFeedback(btnEl, st.cost - engine.gold);
+          if (engine.gold < upgCost) {
+            showInspector(`${title} → Lv.2`, desc, upgChips, `$${upgCost}`, dock);
+            triggerUnaffordableFeedback(btnEl, upgCost - engine.gold);
             return;
           }
           if (engine.upgradeTower(existing.id, 'none')) closeRadialMenu();
@@ -2828,6 +2863,8 @@ function renderRadialMenu(padId: string): void {
     } else if (existing.level === 2) {
       const stA = getTowerStat(existing.type, 3, 'a');
       const stB = getTowerStat(existing.type, 3, 'b');
+      const costA = engine.getTowerCost(stA.cost);
+      const costB = engine.getTowerCost(stB.cost);
       const nameA = getTowerTitle(engine.lang, existing.type, 'a');
       const descA = getTowerDesc(engine.lang, existing.type, 'a');
       const nameB = getTowerTitle(engine.lang, existing.type, 'b');
@@ -2843,9 +2880,10 @@ function renderRadialMenu(padId: string): void {
         dy: posA.dy * scale,
         ico: iconSvg(brIcons.a.ico, { size: 17, className: brIcons.a.cls }),
         label: nameA,
-        costText: `$${stA.cost}`,
-        cost: stA.cost,
-        unaffordable: engine.gold < stA.cost,
+        costText: `$${costA}`,
+        cost: costA,
+        baseCost: stA.cost,
+        unaffordable: engine.gold < costA,
         extraClass: existing.type === 'artillery' ? 'artillery-warn' : '',
         previewRange: {
           x: pad.x,
@@ -2854,11 +2892,11 @@ function renderRadialMenu(padId: string): void {
           splashRadius: stA.splashRadius,
           isArtillery: existing.type === 'artillery',
         },
-        onInspect: () => showInspector(nameA, descA, chipsA, `$${stA.cost}`, dock),
+        onInspect: () => showInspector(nameA, descA, chipsA, `$${costA}`, dock),
         onClick: (btnEl) => {
-          if (engine.gold < stA.cost) {
-            showInspector(nameA, descA, chipsA, `$${stA.cost}`, dock);
-            triggerUnaffordableFeedback(btnEl, stA.cost - engine.gold);
+          if (engine.gold < costA) {
+            showInspector(nameA, descA, chipsA, `$${costA}`, dock);
+            triggerUnaffordableFeedback(btnEl, costA - engine.gold);
             return;
           }
           if (engine.upgradeTower(existing.id, 'a')) closeRadialMenu();
@@ -2869,9 +2907,10 @@ function renderRadialMenu(padId: string): void {
         dy: posB.dy * scale,
         ico: iconSvg(brIcons.b.ico, { size: 17, className: brIcons.b.cls }),
         label: nameB,
-        costText: `$${stB.cost}`,
-        cost: stB.cost,
-        unaffordable: engine.gold < stB.cost,
+        costText: `$${costB}`,
+        cost: costB,
+        baseCost: stB.cost,
+        unaffordable: engine.gold < costB,
         extraClass: existing.type === 'artillery' ? 'artillery-warn' : '',
         previewRange: {
           x: pad.x,
@@ -2880,11 +2919,11 @@ function renderRadialMenu(padId: string): void {
           splashRadius: stB.splashRadius,
           isArtillery: existing.type === 'artillery',
         },
-        onInspect: () => showInspector(nameB, descB, chipsB, `$${stB.cost}`, dock),
+        onInspect: () => showInspector(nameB, descB, chipsB, `$${costB}`, dock),
         onClick: (btnEl) => {
-          if (engine.gold < stB.cost) {
-            showInspector(nameB, descB, chipsB, `$${stB.cost}`, dock);
-            triggerUnaffordableFeedback(btnEl, stB.cost - engine.gold);
+          if (engine.gold < costB) {
+            showInspector(nameB, descB, chipsB, `$${costB}`, dock);
+            triggerUnaffordableFeedback(btnEl, costB - engine.gold);
             return;
           }
           if (engine.upgradeTower(existing.id, 'b')) closeRadialMenu();
@@ -3000,6 +3039,7 @@ function renderRadialMenu(padId: string): void {
     b.className = `radial-btn ${def.extraClass} ${def.unaffordable ? 'unaffordable' : ''}`.trim();
     b.title = def.label;
     if (def.cost !== undefined) b.dataset.cost = String(def.cost);
+    if (def.baseCost !== undefined) b.dataset.baseCost = String(def.baseCost);
     if (def.towerId !== undefined) b.dataset.towerId = String(def.towerId);
     if (def.unaffordable) b.setAttribute('aria-disabled', 'true');
     b.style.left = `${def.dx}px`;
@@ -3345,6 +3385,7 @@ function showResultModal(kind: 'victory' | 'defeat' | 'endless_over'): void {
   renderAchievementsWall();
   renderResultModalContent(kind);
   overlayResult.classList.remove('hidden');
+  // Note: engine.ts already triggers playEndingJingle on victory/defeat; avoid double-firing here.
   audioExt.stopBgm?.();
   lastAudioIntensity = 0;
 }
@@ -3769,6 +3810,7 @@ function launchSelectedStage(): void {
   lastPoliciesCacheKey = '';
   engine.setDifficulty(selectedDifficulty);
   engine.setStage(selectedStageId);
+  audioExt.setStageTheme?.(selectedStageId);
   audioExt.startBgm?.();
   lastAudioIntensity = -1;
   applyLanguage();

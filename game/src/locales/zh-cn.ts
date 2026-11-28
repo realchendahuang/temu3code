@@ -18,7 +18,7 @@ const zhCN: LocaleDict = {
   'prologue.p1t': '一、招牌很响，暗管很忙',
   'prologue.p1b': '你在城堡屋顶挂了块「绝不追踪」大灯牌，顺手在地下室埋了根暗管，偷偷抽用户数据赚快钱。',
   'prologue.p2t': '二、手滑拉黑，捅了马蜂窝',
-  'prologue.p2b': '有位开发者按你的 MIT 协议免费 Fork 了一份代码。你骂他山寨、威胁找 GitHub 封号，顺手点了拉黑。',
+  'prologue.p2b': '有位网友按你白纸黑字写的「免费随便用」协议做了个衍生版。你骂他山寨、威胁封他账号，顺手点了拉黑。',
   'prologue.p3t': '三、三天三夜，全网杀上门',
   'prologue.p3b': '五小时后，他把你的源码扒了个底朝天。现在查账的一波波杀过来，偏偏大厂金主正好约了这三天来签支票。',
 
@@ -43,9 +43,9 @@ const zhCN: LocaleDict = {
   'story.speaker.blogger': '爆款扒皮博主',
   'story.speaker.sniffer': '抓包硬核黑客',
   'story.speaker.gdpr': '欧盟查账官',
-  'story.meadow.w1': '哥，协议不是写着随便 Fork 吗？怎么提个建议直接拉黑？',
+  'story.meadow.w1': '哥，协议不是写着免费随便用吗？怎么提个建议直接拉黑？',
   'story.meadow.w5': '全体停火！大厂金主来了！开源嘛，巨头随便拿去用！',
-  'story.meadow.w10': '顺手把我拉黑了？晚了，仓库我已经克隆完，逐行实锤刚刚置顶。',
+  'story.meadow.w10': '顺手把我拉黑了？晚了，备份我已经存全了，逐条实锤刚刚置顶。',
   'story.bridge.w1': '全是断章取义！两条路都给我守死，谁也不许进来看后台！',
   'story.bridge.w5': '外面怎么吵成这样？别让炮弹崩着我西装，不然立刻撤资。',
   'story.bridge.w10': '还嘴硬绝不追踪？我刚抓了一整屏外发数据包，先把你这些塔静音再聊。',
@@ -168,9 +168,9 @@ const zhCN: LocaleDict = {
   'hero.rage.1': '这就找 GitHub 封你号！',
   'hero.rage.2': '没注册商标也是我的！',
   'hero.rage.3': '谁让你翻我源码的？！',
-  'hero.apology.0': '深刻反思，痛改前非。',
-  'hero.apology.1': '等下，补光灯再亮两格。',
-  'hero.apology.2': '下不为例，应该吧。',
+  'hero.apology.0': '我不是在辩解，只是大家断章取义。',
+  'hero.apology.1': '等下，抱上猫、补光灯再亮两格。',
+  'hero.apology.2': '下次还敢…不是，下不为例。',
 
   // Skills & Targeting Hints
   'skill.steal': '暗管抽水',
@@ -264,7 +264,7 @@ const zhCN: LocaleDict = {
   'enemy.dev.name': '提 Bug 的老实人',
   'enemy.dev.counter': '好心来提个小 Bug，当场喜提敌军待遇。',
   'enemy.fork.name': '二创 Fork 侠',
-  'enemy.fork.counter': '抱份免费代码跑得飞快，挨骂之后跑得更快。',
+  'enemy.fork.counter': '按规矩做了个免费衍生版，挨骂之后跑得更快。',
   'enemy.auditor.name': '源码查账员',
   'enemy.auditor.counter': '真把源码和日志翻开了，物理攻击打不动，快上画饼塔。',
   'enemy.veteran.name': '开源老兵',
@@ -330,8 +330,12 @@ const zhCN: LocaleDict = {
   'policy.fake_trademark.desc': '嘴炮塔伤害 +30%，但查账的笑得太开心，全体移速 +10%。',
   'policy.astroturf_bots.title': '水军小号控评',
   'policy.astroturf_bots.desc': '铁粉营守卫血量 +25%、攻速 +15%；代价是暗管抽水多涨 5% 警报。',
-  'policy.tiny_grey_tos.title': '4px 浅灰霸王条款',
+  'policy.tiny_grey_tos.title': '蚂蚁小字霸王条款',
   'policy.tiny_grey_tos.desc': '所有警报涨幅 -30%、金主多打款 +$20；就是低头眯眼读小字，移速慢 12%。',
+  'policy.temu_flash_sale.title': 'Temu 9.9 限时秒杀',
+  'policy.temu_flash_sale.desc': '所有造塔和升级打 8 折，塔顶贴满 9.9 包邮同款黄标。',
+  'policy.blame_intern.title': '推给临时工',
+  'policy.blame_intern.desc': '城堡口碑第一次归零时不翻车，推出背锅实习生顶包并恢复 5 点口碑。',
 
   // Achievements
   'ach.unlockedKicker': '喜提勋章',
@@ -353,7 +357,7 @@ const zhCN: LocaleDict = {
   'ach.zero_vip_harm.title': '金主零差评',
   'ach.zero_vip_harm.desc': '打通第 10 波，没吓跑过哪怕一位金主。',
   'ach.true_mit_saint.title': '真·开源圣人',
-  'ach.true_mit_saint.desc': '一次数据没偷、一位金主没伤，体面过关。',
+  'ach.true_mit_saint.desc': '打通第 10 波，全程没偷抽过用户数据、没吓跑一位金主，体面过关。',
   'ach.gdpr_slayer.title': '罚单碎纸机',
   'ach.gdpr_slayer.desc': '正面击退任意一天的第 10 波压轴 Boss。',
   'ach.endless_15.title': '热搜钉子户',
@@ -379,6 +383,7 @@ const zhCN: LocaleDict = {
   'bubble.auditEscort': '查账专员报到！',
   'bubble.apologyAgain': '又开补光灯演戏？',
   'bubble.apologyLoop': '两年道三次歉，谁信啊！',
+  'bubble.apologyCrickets': '……（冷场蟋蟀叫）',
 
   // Canvas Labels
   'canvas.paused': '已暂停',
@@ -398,6 +403,8 @@ const zhCN: LocaleDict = {
   'canvas.jammed': '已静音',
   'canvas.roadblock': '公关路障',
   'canvas.reboot': '强行重启',
+  'canvas.temuTag': '9.9包邮',
+  'canvas.crickets': '冷场中...',
 
   // Floating Combat Texts
   'float.banned': '永封！',
@@ -425,6 +432,11 @@ const zhCN: LocaleDict = {
   'float.cdShave': '-{s}s 冷却',
   'float.roadblockOn': '公关路障已升起！',
   'float.rebootOn': '强行重启！警报 -20%',
+  'float.faceFlip': '光速变脸！+${g}',
+  'float.slash99': '砍一刀 99.99%！',
+  'float.internSave': '临时工顶包！+5 口碑',
+  'float.screenshot': '咔嚓！已截图！',
+  'float.problemSolved': '已拉黑，问题解决',
 
   // Toasts
   'toast.policyActive': '条款生效：{name}',
@@ -439,10 +451,10 @@ const zhCN: LocaleDict = {
   'toast.vipHit': '一炮炸着金主了！人家当场撤资 -${g}。',
   'toast.vipShielded': 'Theo 肉身替金主挡了一炮，真敬业。',
   'toast.stealOk': '屋顶暗盖掀开，悄咪咪抽水 +${g}。',
-  'toast.rugBurst': '地毯塞满 41.6GB 撑爆了，藏里面的人全红温冲出来！',
+  'toast.rugBurst': '地毯塞满聊天记录撑爆了，藏里面的人全红温冲出来！',
   'toast.apology1': '补光灯一开，全场尬住 5.5 秒，警报降 22%。',
   'toast.apology2': '又拍道歉视频，大家只肯尬住 2.8 秒了。',
-  'toast.apology3': '信用彻底清零，全场礼貌性地慢了 1 秒。',
+  'toast.apology3': '补光灯开太亮，全场只剩蟋蟀叫，礼貌慢了 1 秒。',
   'toast.bossIncomingBlogger': '最终波：爆款扒皮博主带着四十张高清截图来敲门了。',
   'toast.bossIncomingSniffer': '最终波：抓包硬核黑客架好抓包器进场，小心防御塔被远程静音。',
   'toast.bossIncoming': '最终波：欧盟查账官拎着罚单簿敲门了。',
@@ -451,6 +463,8 @@ const zhCN: LocaleDict = {
   'toast.roadblockOn': '公关路障就位！路口查账的全被卡住，大厂金主照样走红毯。',
   'toast.rebootOn': '一把拔掉机柜电源！穿帮警报立降 20%，旁边查账的全被冷气震懵。',
   'toast.posterSaved': '战绩海报已在本地生成并保存，真没上传服务器。',
+  'toast.faceFlip': '光速变脸王！刚喷完路人秒陪笑金主，喜提双标奖金 +${g}。',
+  'toast.internSave': '危机化解！临时工光荣背锅离职，城堡口碑紧急续命 +5。',
 
   // Help, Hotkeys, Career & Codex
   'help.title': '生存手册',
@@ -480,7 +494,7 @@ const zhCN: LocaleDict = {
   'career.vips': '金主',
   'career.stolen': '抽水',
   'career.endless': '无尽',
-  'career.resetNote': '真只存在本地 LocalStorage，没上传。',
+  'career.resetNote': '只存在你浏览器本地，绝不上传，发誓。',
   'career.resetBtn': '清空存档',
   'career.resetConfirm': '再点一次真清空',
   'career.resetDone': '存档清干净了（语言和音效留着）。',

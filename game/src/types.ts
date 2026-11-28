@@ -38,7 +38,9 @@ export type PolicyId =
   | 'stealth_pipes'
   | 'fake_trademark'
   | 'astroturf_bots'
-  | 'tiny_grey_tos';
+  | 'tiny_grey_tos'
+  | 'temu_flash_sale'
+  | 'blame_intern';
 
 export interface StageGadgetState {
   kind: 'roadblock' | 'reboot';
@@ -53,7 +55,15 @@ export interface StageGadgetState {
 }
 
 export interface ComedyEffect {
-  kind: 'bill' | 'paper' | 'jamBeam' | 'receiptPulse' | 'coolantBurst';
+  kind:
+    | 'bill'
+    | 'paper'
+    | 'jamBeam'
+    | 'receiptPulse'
+    | 'coolantBurst'
+    | 'faceFlip'
+    | 'crickets'
+    | 'cameraFlash';
   x: number;
   y: number;
   vx?: number;
@@ -245,6 +255,7 @@ export interface VipUnit {
   escortedByHero: boolean;
   escortTime: number;
   aoeShieldUsed: boolean;
+  faceFlipped?: boolean;
   fleeing: boolean;
   fleeTimer: number;
   facing?: 1 | -1;
@@ -405,4 +416,5 @@ export interface RunStats {
   deletesDropped: number;
   apologiesCasted: number;
   leakRaidsTriggered: number;
+  faceFlips?: number;
 }
