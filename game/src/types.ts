@@ -27,13 +27,45 @@ export type TargetPriority = 'first' | 'strong' | 'weak';
 
 export type Difficulty = 'normal' | 'crunch' | 'gdpr';
 
+export type EndingId = 'saint' | 'unhinged' | 'spin';
+
 export type PolicyId =
   | 'star_patch'
   | 'vip_first_class'
   | 'vacuum_carpet'
   | 'rage_overclock'
   | 'pr_insurance'
-  | 'stealth_pipes';
+  | 'stealth_pipes'
+  | 'fake_trademark'
+  | 'astroturf_bots'
+  | 'tiny_grey_tos';
+
+export interface StageGadgetState {
+  kind: 'roadblock' | 'reboot';
+  x: number;
+  y: number;
+  cost: number;
+  cd: number;
+  maxCd: number;
+  activeTimer: number;
+  maxActive: number;
+  radius: number;
+}
+
+export interface ComedyEffect {
+  kind: 'bill' | 'paper' | 'jamBeam' | 'receiptPulse' | 'coolantBurst';
+  x: number;
+  y: number;
+  vx?: number;
+  vy?: number;
+  toX?: number;
+  toY?: number;
+  rot?: number;
+  vrot?: number;
+  radius?: number;
+  life: number;
+  maxLife: number;
+}
 
 export interface PolicyChoice {
   id: PolicyId;
@@ -88,7 +120,7 @@ export interface WaveBanner {
 export type TowerBaseType = 'barracks' | 'archer' | 'mage' | 'artillery';
 export type TowerBranch = 'none' | 'a' | 'b';
 
-export type EnemyKind = 'dev' | 'fork' | 'auditor' | 'veteran' | 'gdpr';
+export type EnemyKind = 'dev' | 'fork' | 'auditor' | 'veteran' | 'blogger' | 'sniffer' | 'gdpr';
 
 export type TargetingMode = 'none' | 'rally' | 'rug' | 'delete';
 
@@ -138,6 +170,7 @@ export interface Tower {
   kills?: number;
   totalDamage?: number;
   goldEarned?: number;
+  jamTimer?: number;
 }
 
 export interface Guard {
@@ -189,6 +222,7 @@ export interface Enemy {
   slowTimer: number;
   slowFactor: number;
   stunTimer: number;
+  hasteTimer?: number;
   enraged: boolean;
   hitFlash: number;
   lungeTimer?: number;

@@ -33,11 +33,13 @@ import {
   t,
 } from './i18n';
 import { iconSvg, isIconName, type IconName } from './icons';
+import { exportSharePosterPng, type SharePosterData } from './poster';
 import { GameRenderer, type RenderUIState } from './renderer';
 import type {
   AchievementDef,
   AchievementId,
   Difficulty,
+  EndingId,
   Enemy,
   EnemyKind,
   Lang,
@@ -203,6 +205,9 @@ const resultRecap = document.getElementById('result-recap') as HTMLDivElement;
 const btnCopyReport = document.getElementById('btn-copy-report') as HTMLButtonElement;
 const copyReportIco = document.getElementById('copy-report-ico') as HTMLSpanElement;
 const copyReportLabel = document.getElementById('copy-report-label') as HTMLSpanElement;
+const btnSavePoster = document.getElementById('btn-save-poster') as HTMLButtonElement;
+const savePosterIco = document.getElementById('save-poster-ico') as HTMLSpanElement;
+const savePosterLabel = document.getElementById('save-poster-label') as HTMLSpanElement;
 const btnNextStage = document.getElementById('btn-next-stage') as HTMLButtonElement;
 const btnEndless = document.getElementById('btn-endless') as HTMLButtonElement;
 const btnStageSelect = document.getElementById('btn-stage-select') as HTMLButtonElement;
@@ -345,12 +350,12 @@ const WAVE_STORY_CUTINS: Record<StageId, Partial<Record<number, WaveCutInDef>>> 
   meadow: {
     1: { avatar: './assets/enemy-dev.webp', speakerKey: 'story.speaker.dev', tone: 'info' },
     5: { avatar: './assets/hero-vip.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
-    10: { avatar: './assets/enemy-gdpr.webp', speakerKey: 'story.speaker.gdpr', tone: 'warn' },
+    10: { avatar: './assets/enemy-blogger.webp', speakerKey: 'story.speaker.blogger', tone: 'warn' },
   },
   bridge: {
     1: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
     5: { avatar: './assets/vip-exec.webp', speakerKey: 'story.speaker.vip', tone: 'gold' },
-    10: { avatar: './assets/enemy-gdpr.webp', speakerKey: 'story.speaker.gdpr', tone: 'warn' },
+    10: { avatar: './assets/enemy-sniffer.webp', speakerKey: 'story.speaker.sniffer', tone: 'purple' },
   },
   furnace: {
     1: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'purple' },
@@ -644,6 +649,10 @@ function renderStarsSvg(earned: number, total = 3, size = 12): string {
 
 let toastTimeout: number | null = null;
 let copyResetTimeout: number | null = null;
+let posterResetTimeout: number | null = null;
+let posterSaving = false;
+let gadgetInspectorActive = false;
+let gadgetInspectorKey = '';
 let restartArmed = false;
 let restartArmTimer: number | null = null;
 let resetSaveArmed = false;
@@ -692,6 +701,42 @@ const ui: RenderUIState = {
   selectedEntity: null,
   previewRange: null,
 };
+
+function setHoveredGadget(val: boolean): void {
+  (ui as RenderUIState & { hoveredGadget?: boolean }).hoveredGadget = val;
+}
+
+function hideGadgetInspector(): void {
+  gadgetInspectorActive = false;
+  gadgetInspectorKey = '';
+  if (!ui.selectedPadId && !ui.selectedEntity) {
+    inspectorCard.classList.add('hidden');
+  }
+}
+
+function showGadgetInspector(g: NonNullable<GameEngine['stageGadget']>): void {
+  const lang = engine.lang;
+  const dock: 'left' | 'right' = g.x > LOGICAL_W * 0.52 ? 'left' : 'right';
+  const cdSecs = g.cd > 0 ? Math.ceil(g.cd) : 0;
+  const key = `${g.kind}:${g.cost}:${cdSecs}:${dock}:${lang}`;
+  if (gadgetInspectorActive && gadgetInspectorKey === key && !inspectorCard.classList.contains('hidden')) {
+    inspectorCard.classList.toggle('dock-right-high', dock === 'right' && !waveCallWrap.classList.contains('hidden'));
+    return;
+  }
+  const chips: Array<{ text: string; cls?: string }> =
+    cdSecs > 0
+      ? [{ text: `${iconSvg('clock', { size: 12, className: 'ico-amber' })} <bdi dir="ltr">${cdSecs}s</bdi>`, cls: 'chip-status' }]
+      : [];
+  showInspector(
+    escapeHtml(t(lang, `gadget.${g.kind}.name`)),
+    escapeHtml(t(lang, `gadget.${g.kind}.desc`)),
+    chips,
+    `$${g.cost}`,
+    dock
+  );
+  gadgetInspectorActive = true;
+  gadgetInspectorKey = key;
+}
 
 // ---- HiDPI Canvas Buffer Sync (Contract with visuals worker) ----
 function syncCanvasHiDpi(): void {
@@ -1373,6 +1418,10 @@ function handleAchievementUnlocked(def: AchievementDef): void {
 
 function renderFieldCodex(): void {
   const lang = engine.lang;
+  const qLang = encodeURIComponent(lang);
+  const receiptLabel = escapeHtml(t(lang, 'codex.receiptLink'));
+  const renderReceiptLink = (href: string): string =>
+    `<div class="codex-card-foot"><a class="codex-receipt-link" href="${href}" target="_blank" rel="noopener">${receiptLabel} ↗</a></div>`;
 
   const coreCards: Array<{
     img: string;
@@ -1381,6 +1430,7 @@ function renderFieldCodex(): void {
     warnPill?: string;
     desc: string;
     extra?: string;
+    receiptHref?: string;
   }> = [
     {
       img: './assets/castle-t3.webp',
@@ -1388,12 +1438,14 @@ function renderFieldCodex(): void {
       badge: `${iconSvg('castle', { size: 12, className: 'ico-gold' })} 20 HP`,
       desc: t(lang, 'codex.castle.desc'),
       extra: 'is-gold',
+      receiptHref: `../?lang=${qLang}#facts`,
     },
     {
       img: './assets/hero-rage.webp',
       name: t(lang, 'codex.hero.name'),
       badge: `${iconSvg('megaphone', { size: 12, className: 'ico-crimson' })} / ${iconSvg('briefcase', { size: 12, className: 'ico-gold' })} Lv.5`,
       desc: t(lang, 'codex.hero.desc'),
+      receiptHref: `../story/?lang=${qLang}`,
     },
     {
       img: './assets/vip-exec.webp',
@@ -1402,6 +1454,7 @@ function renderFieldCodex(): void {
       warnPill: `${iconSvg('alertTriangle', { size: 11, className: 'ico-crimson' })} ${escapeHtml(t(lang, 'hud.vipWarnShort'))}`,
       desc: t(lang, 'codex.vip.desc'),
       extra: 'is-gold',
+      receiptHref: `../mail/?lang=${qLang}`,
     },
   ];
 
@@ -1422,6 +1475,7 @@ function renderFieldCodex(): void {
           </div>
         </div>
         <p class="codex-desc">${escapeHtml(c.desc)}</p>
+        ${c.receiptHref ? renderReceiptLink(c.receiptHref) : ''}
       </article>`
     )
     .join('')}</div>`;
@@ -1470,7 +1524,10 @@ function renderFieldCodex(): void {
     })
     .join('')}</div>`;
 
-  const enemyOrder: EnemyKind[] = ['dev', 'fork', 'auditor', 'veteran', 'gdpr'];
+  const enemyOrder: EnemyKind[] = ['dev', 'fork', 'auditor', 'veteran'];
+  const enemyReceiptHref: Partial<Record<EnemyKind, string>> = {
+    fork: `../story/?lang=${qLang}`,
+  };
   const enemiesHtml = `<div class="codex-grid">${enemyOrder
     .map((kind) => {
       const arch = ENEMY_ARCHETYPES[kind];
@@ -1498,23 +1555,76 @@ function renderFieldCodex(): void {
         );
       }
 
-      const badge = arch.isBoss
-        ? `${iconSvg('crown', { size: 11, className: 'ico-gold' })} BOSS · +$${arch.reward}`
-        : `+$${arch.reward}`;
-
+      const receiptHref = enemyReceiptHref[kind];
       return `
-      <article class="codex-card codex-enemy-card ${arch.isBoss ? 'is-boss is-boss-wide' : ''}">
+      <article class="codex-card codex-enemy-card">
         <div class="codex-thumb">
           <img src="./assets/enemy-${kind}.webp" alt="${escapeHtml(name)}" loading="eager" decoding="async" draggable="false" />
         </div>
         <div class="codex-info">
           <div class="codex-head">
             <span class="codex-name">${escapeHtml(name)}</span>
-            <span class="codex-badge ${arch.isBoss ? 'is-boss-badge' : 'is-price'}" dir="ltr">${badge}</span>
+            <span class="codex-badge is-price" dir="ltr">+$${arch.reward}</span>
           </div>
           <div class="codex-pills">${pills.join('')}</div>
           <p class="codex-desc">${escapeHtml(desc)}</p>
+          ${receiptHref ? renderReceiptLink(receiptHref) : ''}
         </div>
+      </article>`;
+    })
+    .join('')}</div>`;
+
+  const bossSpecs: Array<{
+    kind: 'blogger' | 'sniffer' | 'gdpr';
+    day: 1 | 2 | 3;
+    toneCls: string;
+    receiptHref: string;
+  }> = [
+    { kind: 'blogger', day: 1, toneCls: 'is-boss-blogger', receiptHref: `../story/?lang=${qLang}` },
+    { kind: 'sniffer', day: 2, toneCls: 'is-boss-sniffer', receiptHref: `../?lang=${qLang}#facts` },
+    { kind: 'gdpr', day: 3, toneCls: 'is-boss-gdpr', receiptHref: `../mail/?lang=${qLang}` },
+  ];
+
+  const bossesHtml = `<div class="codex-grid codex-boss-grid">${bossSpecs
+    .map((b) => {
+      const arch = ENEMY_ARCHETYPES[b.kind];
+      const name = t(lang, `enemy.${b.kind}.name`);
+      const desc = t(lang, `enemy.${b.kind}.counter`);
+      const dayLabel = t(lang, 'stage.num', { n: b.day });
+      const armPct = Math.round(arch.armor * 100);
+      const mrPct = Math.round(arch.magicResist * 100);
+
+      const pills: string[] = [
+        `<span class="codex-pill is-hp">${iconSvg('heart', { size: 11, className: 'ico-crimson' })} <bdi dir="ltr">${arch.hp}</bdi></span>`,
+      ];
+      if (arch.armor >= 0.25) {
+        pills.push(
+          `<span class="codex-pill is-armor">${iconSvg('shield', { size: 11, className: 'ico-slate' })} ${escapeHtml(t(lang, 'inspect.armor'))} <bdi dir="ltr">${armPct}%</bdi></span>`
+        );
+      }
+      if (arch.magicResist >= 0.25) {
+        pills.push(
+          `<span class="codex-pill is-mr">${iconSvg('sparkles', { size: 11, className: 'ico-emerald' })} ${escapeHtml(t(lang, 'inspect.mr'))} <bdi dir="ltr">${mrPct}%</bdi></span>`
+        );
+      }
+
+      return `
+      <article class="codex-card codex-boss-card is-boss ${b.toneCls}">
+        <div class="codex-core-top">
+          <div class="codex-thumb">
+            <img src="./assets/enemy-${b.kind}.webp" alt="${escapeHtml(name)}" loading="eager" decoding="async" draggable="false" />
+          </div>
+          <div class="codex-core-head">
+            <div class="codex-boss-kicker-row">
+              <span class="codex-day-pill">${escapeHtml(dayLabel)}</span>
+              <span class="codex-badge is-boss-badge" dir="ltr">${iconSvg('crown', { size: 11, className: 'ico-gold' })} +$${arch.reward}</span>
+            </div>
+            <span class="codex-name">${escapeHtml(name)}</span>
+          </div>
+        </div>
+        <div class="codex-pills">${pills.join('')}</div>
+        <p class="codex-desc">${escapeHtml(desc)}</p>
+        ${renderReceiptLink(b.receiptHref)}
       </article>`;
     })
     .join('')}</div>`;
@@ -1531,6 +1641,10 @@ function renderFieldCodex(): void {
     <section class="codex-section">
       <h3>${iconSvg('bug', { size: 15, className: 'ico-crimson' })}<span>${escapeHtml(t(lang, 'codex.secEnemies'))}</span></h3>
       ${enemiesHtml}
+    </section>
+    <section class="codex-section">
+      <h3>${iconSvg('crown', { size: 15, className: 'ico-gold' })}<span>${escapeHtml(t(lang, 'codex.secBosses'))}</span></h3>
+      ${bossesHtml}
     </section>
   `;
 }
@@ -1667,6 +1781,8 @@ function refreshActivePolicyBadges(): void {
 // ---- Next-Wave Composition Preview ----
 
 const ENTITY_META: Record<EnemyKind | 'vip', { ico: IconName; icoCls: string; order: number }> = {
+  blogger: { ico: 'megaphone', icoCls: 'ico-amber', order: 0 },
+  sniffer: { ico: 'radio', icoCls: 'ico-cyan', order: 0 },
   gdpr: { ico: 'scale', icoCls: 'ico-crimson', order: 0 },
   vip: { ico: 'briefcase', icoCls: 'ico-gold', order: 1 },
   auditor: { ico: 'search', icoCls: 'ico-slate', order: 2 },
@@ -1705,8 +1821,9 @@ function refreshWavePreview(): void {
     .map(({ kind, count }) => {
       const meta = ENTITY_META[kind];
       const ico = iconSvg(meta.ico, { size: 12, className: meta.icoCls });
-      const cls = kind === 'vip' ? 'wp-chip wp-vip' : kind === 'gdpr' ? 'wp-chip wp-boss' : 'wp-chip';
-      const label = kind === 'vip' ? `VIP×${count}` : kind === 'gdpr' ? `BOSS×${count}` : `×${count}`;
+      const isBossKind = kind !== 'vip' && ENEMY_ARCHETYPES[kind].isBoss;
+      const cls = kind === 'vip' ? 'wp-chip wp-vip' : isBossKind ? 'wp-chip wp-boss' : 'wp-chip';
+      const label = kind === 'vip' ? `VIP×${count}` : isBossKind ? `BOSS×${count}` : `×${count}`;
       return `<span class="${cls}">${ico}<span>${label}</span></span>`;
     })
     .join('');
@@ -1728,8 +1845,9 @@ function refreshWavePreview(): void {
       const ico = iconSvg(meta.ico, { size: 13, className: meta.icoCls });
       const name = t(lang, `enemy.${kind}.name`);
       const hint = t(lang, `enemy.hint.${kind}`);
+      const isBossKind = kind !== 'vip' && ENEMY_ARCHETYPES[kind].isBoss;
       const rowCls =
-        kind === 'vip' ? 'wpt-row wpt-row-vip' : kind === 'gdpr' ? 'wpt-row wpt-row-boss' : 'wpt-row';
+        kind === 'vip' ? 'wpt-row wpt-row-vip' : isBossKind ? 'wpt-row wpt-row-boss' : 'wpt-row';
       return `<div class="${rowCls}"><span class="wpt-name">${ico}<span>${escapeHtml(name)} ×${count}</span></span><span class="wpt-hint">${escapeHtml(hint)}</span></div>`;
     })
     .join('');
@@ -1875,6 +1993,17 @@ function refreshHud(): void {
     refreshSelectedEntityInspector();
   } else if (ui.selectedPadId && !radialHoveringBtn && overlayPolicy.classList.contains('hidden')) {
     refreshSelectedTowerCombatStats();
+  } else if (
+    gadgetInspectorActive &&
+    engine.stageGadget &&
+    !ui.selectedPadId &&
+    !ui.selectedEntity &&
+    ui.targetingMode === 'none' &&
+    started &&
+    !engine.gameOver &&
+    overlayPolicy.classList.contains('hidden')
+  ) {
+    showGadgetInspector(engine.stageGadget);
   }
 
   // Wave Call button + Next-Wave Preview
@@ -1954,6 +2083,9 @@ function cancelTargeting(): void {
 
 function clearSelectedEntity(): void {
   ui.selectedEntity = null;
+  setHoveredGadget(false);
+  gadgetInspectorActive = false;
+  gadgetInspectorKey = '';
   entityInspectorCacheKey = '';
   entityInspectorChipsHtml = '';
   inspectorCard.classList.remove('insp-mode-enemy', 'insp-mode-vip');
@@ -2041,6 +2173,8 @@ function showInspector(
   costBadge = '',
   dock: 'left' | 'right' = 'right'
 ): void {
+  gadgetInspectorActive = false;
+  gadgetInspectorKey = '';
   entityInspectorCacheKey = '';
   entityInspectorChipsHtml = '';
   entityInspectorBadgeHtml = '';
@@ -2171,18 +2305,19 @@ function renderTowerInspector(tower: Tower, dock: 'left' | 'right', costBadge = 
   const totalDmg = Math.max(0, Math.round(tower.totalDamage ?? 0));
   const goldEarned = Math.max(0, Math.round(tower.goldEarned ?? 0));
 
+  gadgetInspectorActive = false;
+  gadgetInspectorKey = '';
   entityInspectorCacheKey = '';
   entityInspectorChipsHtml = '';
   entityInspectorBadgeHtml = '';
   inspectedTowerId = tower.id;
   inspectedTowerRenderKey = expectedKey;
 
-  const chipsHtml =
-    chips.length > 0
-      ? `<div class="inspector-chips">${chips
-          .map((c) => `<span class="stat-chip ${c.cls ?? ''}">${c.text}</span>`)
-          .join('')}</div>`
-      : '';
+  const isJammed = (tower.jamTimer ?? 0) > 0;
+  const jammedChipHtml = `<span class="stat-chip chip-jammed${isJammed ? '' : ' hidden'}" data-field="jammed">${iconSvg('radio', { size: 12, className: 'ico-cyan' })} ${escapeHtml(t(lang, 'inspect.statusJammed'))}</span>`;
+  const chipsHtml = `<div class="inspector-chips">${chips
+    .map((c) => `<span class="stat-chip ${c.cls ?? ''}">${c.text}</span>`)
+    .join('')}${jammedChipHtml}</div>`;
   const costHtml = costBadge ? `<span class="insp-cost" dir="ltr">${costBadge}</span>` : '';
 
   let prioHtml = '';
@@ -2225,6 +2360,11 @@ function refreshSelectedTowerCombatStats(): void {
   if (!tower || tower.id !== inspectedTowerId) return;
 
   syncPriorityUiInPlace(tower, false);
+
+  const jammedEl = inspectorCard.querySelector<HTMLElement>('[data-field="jammed"]');
+  if (jammedEl) {
+    jammedEl.classList.toggle('hidden', (tower.jamTimer ?? 0) <= 0);
+  }
 
   const statsEl = inspectorCard.querySelector<HTMLDivElement>('.insp-combat-stats');
   if (!statsEl) return;
@@ -2321,6 +2461,8 @@ function renderEntityInspectorCard(
     return;
   }
 
+  gadgetInspectorActive = false;
+  gadgetInspectorKey = '';
   entityInspectorCacheKey = cacheKey;
   entityInspectorChipsHtml = chipsHtml;
   entityInspectorBadgeHtml = badge;
@@ -3109,14 +3251,34 @@ function renderResultModalContent(kind: 'victory' | 'defeat' | 'endless_over'): 
   }
 
   if (kind === 'victory') {
+    const ending: EndingId = engine.getVictoryEnding();
+    const endingIco: IconName =
+      ending === 'saint' ? 'feather' : ending === 'unhinged' ? 'flame' : 'megaphone';
+    const endingIcoCls =
+      ending === 'saint' ? 'ico-emerald' : ending === 'unhinged' ? 'ico-purple' : 'ico-gold';
+    const endingBadge = t(lang, `ending.${ending}.badge`);
+    const endingTitle = t(lang, `ending.${ending}.title`);
+    const endingDesc = t(lang, `ending.${ending}.desc`);
+
     const epilogueText = t(lang, `chapter.${stage.id}.epilogue`);
     const timeText = t(lang, `chapter.${stage.id}.time`);
     const epIco = STAGE_ICONS[stage.id] ?? 'sun';
     const epCls = STAGE_ICON_COLORS[stage.id] ?? 'ico-gold';
-    resultEpilogue.className = `result-epilogue is-${stage.id}`;
+
+    resultEpilogue.className = `result-epilogue is-${stage.id} is-ending-${ending}`;
     resultEpilogue.innerHTML = `
-      <div class="result-epilogue-kicker">${iconSvg(epIco, { size: 12, className: epCls })}<span>${escapeHtml(timeText)}</span></div>
-      <p class="result-epilogue-text">${escapeHtml(epilogueText)}</p>
+      <div class="result-ending-banner">
+        <div class="result-ending-head">
+          <span class="result-ending-badge">${iconSvg(endingIco, { size: 12, className: endingIcoCls })}<span>${escapeHtml(endingBadge)}</span></span>
+          <strong class="result-ending-title">${escapeHtml(endingTitle)}</strong>
+        </div>
+        <p class="result-ending-desc">${escapeHtml(endingDesc)}</p>
+      </div>
+      <div class="result-epilogue-divider" aria-hidden="true"></div>
+      <div class="result-chapter-cliff">
+        <div class="result-epilogue-kicker">${iconSvg(epIco, { size: 12, className: epCls })}<span>${escapeHtml(timeText)}</span></div>
+        <p class="result-epilogue-text">${escapeHtml(epilogueText)}</p>
+      </div>
     `;
   } else {
     resultEpilogue.className = 'result-epilogue hidden';
@@ -3160,6 +3322,14 @@ function renderResultModalContent(kind: 'victory' | 'defeat' | 'endless_over'): 
   btnCopyReport.classList.remove('copied');
   copyReportIco.innerHTML = iconSvg('copy', { size: 15 });
   copyReportLabel.textContent = t(lang, 'result.copy');
+
+  if (posterResetTimeout !== null) {
+    window.clearTimeout(posterResetTimeout);
+    posterResetTimeout = null;
+  }
+  btnSavePoster.classList.remove('saved');
+  savePosterIco.innerHTML = iconSvg('sparkles', { size: 15 });
+  savePosterLabel.textContent = t(lang, 'result.savePoster');
 }
 
 function showResultModal(kind: 'victory' | 'defeat' | 'endless_over'): void {
@@ -3233,6 +3403,27 @@ canvas.addEventListener('pointermove', (ev) => {
   ui.mouseX = x;
   ui.mouseY = y;
   ui.hoveredPadId = findPadAt(x, y);
+
+  const g = engine.stageGadget;
+  const canInteract = started && !engine.gameOver && overlayPolicy.classList.contains('hidden');
+  const hoveringGadget = Boolean(canInteract && g && Math.hypot(x - g.x, y - g.y) <= 40);
+  setHoveredGadget(hoveringGadget);
+  canvas.style.cursor = hoveringGadget ? 'pointer' : '';
+
+  if (hoveringGadget && g && !ui.selectedPadId && !ui.selectedEntity && ui.targetingMode === 'none') {
+    showGadgetInspector(g);
+  } else if (gadgetInspectorActive) {
+    hideGadgetInspector();
+  }
+});
+
+canvas.addEventListener('pointerleave', () => {
+  ui.hoveredPadId = null;
+  setHoveredGadget(false);
+  canvas.style.cursor = '';
+  if (gadgetInspectorActive) {
+    hideGadgetInspector();
+  }
 });
 
 canvas.addEventListener('contextmenu', (ev) => {
@@ -3280,6 +3471,29 @@ canvas.addEventListener('pointerdown', (ev) => {
   if (ui.targetingMode === 'rally' && ui.rallyTowerId !== null) {
     engine.setBarracksRally(ui.rallyTowerId, x, y);
     cancelTargeting();
+    return;
+  }
+
+  // Check clickable canvas Stage Gadget before pad/hero movement checks
+  const gadget = engine.stageGadget;
+  if (gadget && Math.hypot(x - gadget.x, y - gadget.y) <= (isTouch ? 50 : 42)) {
+    if (gadget.cd > 0) {
+      audioExt.error?.();
+      return;
+    }
+    if (engine.gold < gadget.cost) {
+      audioExt.error?.();
+      showToast(t(engine.lang, 'hud.notEnoughGold', { g: gadget.cost - engine.gold }), 'warn');
+      return;
+    }
+    if (engine.triggerStageGadget()) {
+      closeRadialMenu();
+      clearSelectedEntity();
+      gadgetInspectorKey = '';
+      if (audioExt.policyPick) audioExt.policyPick();
+      else sfx.megaphone();
+      refreshHud();
+    }
     return;
   }
 
@@ -3825,6 +4039,81 @@ btnCopyReport.addEventListener('click', async () => {
     copyReportIco.innerHTML = iconSvg('copy', { size: 15 });
     copyReportLabel.textContent = t(engine.lang, 'result.copy');
   }, 2200);
+});
+
+btnSavePoster.addEventListener('click', async () => {
+  if (posterSaving) return;
+  posterSaving = true;
+  btnSavePoster.disabled = true;
+  try {
+    const kind = lastResultKind ?? 'victory';
+    const lang = engine.lang;
+    const stage = engine.getStage();
+    const stageName = t(lang, `stage.${stage.id}.name`);
+    const difficultyLabel = t(lang, `diff.${engine.difficulty}`);
+    const ending: EndingId | undefined = kind === 'victory' ? engine.getVictoryEnding() : undefined;
+    const badgeText =
+      kind === 'victory' && ending
+        ? t(lang, `ending.${ending}.badge`)
+        : kind === 'endless_over'
+          ? t(lang, 'result.rankEndless', { w: engine.waveIndex })
+          : t(lang, 'result.rankDefeat');
+    const titleText =
+      kind === 'victory' && ending
+        ? t(lang, `ending.${ending}.title`)
+        : resultTitle.textContent?.trim() ||
+          (kind === 'endless_over'
+            ? t(lang, 'result.endlessOverTitle', { w: engine.waveIndex })
+            : t(lang, 'result.defeatTitle'));
+    const quoteText =
+      kind === 'victory' && ending
+        ? t(lang, `ending.${ending}.desc`)
+        : resultSubtitle.textContent?.trim() ||
+          (kind === 'endless_over' ? t(lang, 'result.endlessOverSub') : t(lang, 'result.defeatSub'));
+    const s = engine.stats;
+    const posterData: SharePosterData = {
+      kind,
+      endingId: ending,
+      dir: getLangMeta(lang).dir,
+      stageName,
+      difficultyLabel,
+      waveText: t(lang, 'hud.callWave', { n: engine.waveIndex }),
+      stars: kind === 'victory' ? engine.getStars() : 0,
+      badgeText,
+      titleText,
+      quoteText,
+      metrics: [
+        { label: t(lang, 'metric.blocked'), value: String(s.enemiesBlocked), accent: 'cyan' },
+        { label: t(lang, 'metric.vips'), value: String(s.vipsEscorted), accent: 'gold' },
+        { label: t(lang, 'metric.stolen'), value: `+$${s.goldStolen}`, accent: 'purple' },
+        { label: t(lang, 'metric.rugs'), value: String(s.rugsBurst), accent: 'crimson' },
+      ],
+      footerUrl: 'temu3code.com/game/',
+      footerNote: t(lang, 'title.footerWink'),
+      portraitSrc:
+        kind === 'victory' && ending !== 'unhinged'
+          ? './assets/hero-vip.webp'
+          : './assets/hero-rage.webp',
+      castleSrc: './assets/castle-t3.webp',
+    };
+
+    await exportSharePosterPng(posterData);
+    btnSavePoster.classList.add('saved');
+    savePosterIco.innerHTML = iconSvg('check', { size: 15, className: 'ico-emerald', strokeWidth: 2.5 });
+    savePosterLabel.textContent = t(engine.lang, 'result.posterSaved');
+    showToast(t(engine.lang, 'toast.posterSaved'), 'good', 'check');
+    if (posterResetTimeout !== null) window.clearTimeout(posterResetTimeout);
+    posterResetTimeout = window.setTimeout(() => {
+      btnSavePoster.classList.remove('saved');
+      savePosterIco.innerHTML = iconSvg('sparkles', { size: 15 });
+      savePosterLabel.textContent = t(engine.lang, 'result.savePoster');
+    }, 2400);
+  } catch {
+    audioExt.error?.();
+  } finally {
+    posterSaving = false;
+    btnSavePoster.disabled = false;
+  }
 });
 
 btnNextStage.addEventListener('click', () => {

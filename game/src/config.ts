@@ -85,6 +85,30 @@ export const POLICY_POOL: PolicyChoice[] = [
     descZh: '偷数据多赚+35%，警报少涨6%',
     descEn: 'Steal Data +35% cash, -6% alarm.',
   },
+  {
+    id: 'fake_trademark',
+    icon: 'scrollText',
+    titleZh: '假商标律师函',
+    titleEn: 'Fake Trademark Threat',
+    descZh: '热评塔伤害 +30%，但敌人移速 +10%',
+    descEn: 'Hot-Take Towers +30% DMG, but enemies move +10% faster.',
+  },
+  {
+    id: 'astroturf_bots',
+    icon: 'bot',
+    titleZh: '刷赞水军脚本',
+    titleEn: 'Astroturf Bot Farm',
+    descZh: '兵营粉丝血量 +25%、攻速 +15%，但抽数据多涨 +5% 警报',
+    descEn: 'Barracks Guards +25% HP & +15% attack speed, but Siphon Data adds +5% alarm.',
+  },
+  {
+    id: 'tiny_grey_tos',
+    icon: 'eyeOff',
+    titleZh: '浅灰八号字条款',
+    titleEn: 'Tiny Grey ToS',
+    descZh: '警报涨幅 -30%，金主多给 +$20，但移速 -12%',
+    descEn: 'All alarm gains -30%, VIPs pay +$20 more, but walk 12% slower.',
+  },
 ];
 
 // Fallback title/desc fields are kept for backward compatibility; runtime UI
@@ -475,14 +499,42 @@ export const ENEMY_ARCHETYPES: Record<EnemyKind, EnemyArchetype> = {
     nameZh: '硬核开源老兵',
     nameEn: 'OS Veteran',
   },
+  blogger: {
+    kind: 'blogger',
+    hp: 1650,
+    speed: 27,
+    armor: 0.28,
+    magicResist: 0.15,
+    reward: 170,
+    lifeCost: 5,
+    radius: 32,
+    attackDamage: 28,
+    isBoss: true,
+    nameZh: '爆款长文博主',
+    nameEn: 'Viral Teardown Author',
+  },
+  sniffer: {
+    kind: 'sniffer',
+    hp: 2050,
+    speed: 25,
+    armor: 0.32,
+    magicResist: 0.32,
+    reward: 195,
+    lifeCost: 5,
+    radius: 33,
+    attackDamage: 32,
+    isBoss: true,
+    nameZh: '抓包技术大佬',
+    nameEn: 'Packet Sniffer',
+  },
   gdpr: {
     kind: 'gdpr',
-    hp: 2400,
+    hp: 2500,
     speed: 25,
     armor: 0.38,
-    magicResist: 0.28,
-    reward: 250,
-    lifeCost: 10,
+    magicResist: 0.25,
+    reward: 230,
+    lifeCost: 6,
     radius: 34,
     attackDamage: 36,
     isBoss: true,
@@ -636,10 +688,10 @@ export const CAMPAIGN_WAVES: WaveDef[] = [
   },
   {
     waveNumber: 10,
-    titleZh: '最终决战：EU GDPR 监管重装骑士降临！',
-    titleEn: 'FINAL BOSS: EU GDPR Sovereign Enforcer!',
+    titleZh: '第一天决战：爆款长文博主带着实锤进场！',
+    titleEn: 'DAY 1 BOSS: Viral Teardown Author!',
     events: makeSeq([
-      [0.5, 0, 'gdpr', 1, 1],
+      [0.5, 0, 'blogger', 1, 1],
       [2.2, 0, 'auditor', 5, 1.6],
       [2.8, 1, 'veteran', 5, 1.5],
       [8.5, 1, 'vip', 1, 1],
@@ -651,6 +703,8 @@ export const CAMPAIGN_WAVES: WaveDef[] = [
     ]),
   },
 ];
+
+const ENDLESS_BOSS_CYCLE: readonly EnemyKind[] = ['blogger', 'sniffer', 'gdpr'];
 
 export function generateEndlessWave(waveNumber: number): WaveDef {
   const tier = Math.max(1, waveNumber - 10);
@@ -675,10 +729,13 @@ export function generateEndlessWave(waveNumber: number): WaveDef {
     items.push([15.8, primaryLane, 'veteran', Math.min(6, 2 + Math.floor(tier / 2)), 0.95]);
   }
   if (waveNumber % 3 === 0) {
-    items.push([2.0, primaryLane, 'gdpr', 1, 1]);
+    const cycleIdx = Math.max(0, Math.floor((waveNumber - 12) / 3));
+    const bossKind = ENDLESS_BOSS_CYCLE[cycleIdx % ENDLESS_BOSS_CYCLE.length];
+    items.push([2.0, primaryLane, bossKind, 1, 1]);
     if (tier >= 9) {
-      // Wave 21+ double-lane GDPR enforcers!
-      items.push([9.5, secondaryLane, 'gdpr', 1, 1]);
+      // Wave 21+ double-lane boss enforcers!
+      const secondBossKind = ENDLESS_BOSS_CYCLE[(cycleIdx + 1) % ENDLESS_BOSS_CYCLE.length];
+      items.push([9.5, secondaryLane, secondBossKind, 1, 1]);
     }
   }
   return {
@@ -902,10 +959,10 @@ const BRIDGE_CAMPAIGN_WAVES: WaveDef[] = [
   },
   {
     waveNumber: 10,
-    titleZh: '最终裁决：EU GDPR 巨装 + 双路审计总攻！',
-    titleEn: 'FINAL VERDICT: GDPR Boss & Dual-Lane Auditors!',
+    titleZh: '第二天决战：抓包技术大佬 + 双路审计总攻！',
+    titleEn: 'DAY 2 BOSS: Packet Sniffer & Dual-Lane Auditors!',
     events: makeSeq([
-      [0.4, 0, 'gdpr', 1, 1],
+      [0.4, 0, 'sniffer', 1, 1],
       [1.8, 0, 'auditor', 6, 1.35],
       [2.2, 1, 'auditor', 5, 1.4],
       [6.8, 1, 'vip', 1, 1],
@@ -1148,7 +1205,7 @@ export const STAGES: Record<StageId, StageConfig> = {
     descEn: 'Crossroads · W2 dual lane',
     castlePos: { x: 1165, y: 342 },
     castleSignPos: { x: 1165, y: 208 },
-    heroStart: { x: 555, y: 360 },
+    heroStart: { x: 660, y: 360 },
     entryBadges: [
       { x: 56, y: 156 },
       { x: 56, y: 560 },

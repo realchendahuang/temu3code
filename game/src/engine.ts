@@ -22,7 +22,9 @@ import { getHeroBubbles, t } from './i18n';
 import type {
   AchievementDef,
   AchievementId,
+  ComedyEffect,
   Difficulty,
+  EndingId,
   Enemy,
   EnemyKind,
   FakeRug,
@@ -41,6 +43,7 @@ import type {
   RunStats,
   ScorchCrater,
   SpawnEvent,
+  StageGadgetState,
   StageId,
   SuctionBeam,
   TargetPriority,
@@ -70,6 +73,7 @@ const MAX_FLYING_COINS = 35;
 const MAX_SCORCH_CRATERS = 10;
 const MAX_PARTICLES = 220;
 const MAX_FLOATING_TEXTS = 48;
+const MAX_COMEDY_EFFECTS = 120;
 
 const VALID_ACHIEVEMENT_IDS = new Set<AchievementId>(ACHIEVEMENTS.map((a) => a.id));
 
@@ -250,7 +254,9 @@ export class GameEngine {
   public screenShake = 0;
   public signFlipTimer = 0; // castle roof "No Telemetry" trapdoor animation
   public leakFlashTimer = 0;
+  public redCarpetTimer = 0;
   public movePing: { x: number; y: number; timer: number } | null = null;
+  public stageGadget: StageGadgetState | null = null;
 
   public towers: Tower[] = [];
   public guards: Guard[] = [];
@@ -265,6 +271,7 @@ export class GameEngine {
   public suctionBeams: SuctionBeam[] = [];
   public particles: Particle[] = [];
   public floatingTexts: FloatingText[] = [];
+  public comedyEffects: ComedyEffect[] = [];
   public unlockedAchievements: AchievementId[] = [];
   public flyingCoins: FlyingCoin[] = [];
   public waveBanner: WaveBanner | null = null;
@@ -309,8 +316,39 @@ export class GameEngine {
     this.callbacks = callbacks;
     this.unlockedAchievements = loadUnlockedAchievements();
     this.gold = this.getStartingGold();
+    this.stageGadget = this.createInitialStageGadget();
     this.hero = this.createInitialHero();
     this.stats = this.createInitialStats();
+  }
+
+  private createInitialStageGadget(): StageGadgetState | null {
+    if (this.stageId === 'bridge') {
+      return {
+        kind: 'roadblock',
+        x: 555,
+        y: 315,
+        cost: 45,
+        cd: 0,
+        maxCd: 24,
+        activeTimer: 0,
+        maxActive: 4.8,
+        radius: 120,
+      };
+    }
+    if (this.stageId === 'furnace') {
+      return {
+        kind: 'reboot',
+        x: 640,
+        y: 218,
+        cost: 30,
+        cd: 0,
+        maxCd: 26,
+        activeTimer: 0,
+        maxActive: 2.4,
+        radius: 250,
+      };
+    }
+    return null;
   }
 
   public getStage(): StageConfig {
@@ -426,6 +464,19 @@ export class GameEngine {
           v.payout += 45;
         }
       }
+    } else if (id === 'astroturf_bots') {
+      for (const tw of this.towers) {
+        if (tw.type === 'barracks') {
+          this.syncBarracksGuards(tw);
+        }
+      }
+    } else if (id === 'tiny_grey_tos') {
+      for (const v of this.vips) {
+        if (!v.fleeing) {
+          v.baseSpeed *= 0.88;
+          v.payout += 20;
+        }
+      }
     }
 
     const label = t(this.lang, `policy.${chosen.id}.title`);
@@ -486,6 +537,19 @@ export class GameEngine {
     return this.stats.stealCasts === 0 && this.stats.vipsScared === 0 && !this.gameOver;
   }
 
+  public getVictoryEnding(): EndingId {
+    if (this.stats.goldStolen === 0 && this.stats.vipsScared === 0) {
+      return 'saint';
+    }
+    if (
+      this.stats.apologiesCasted >= 3 ||
+      (this.stats.deletesDropped >= 2 && this.stats.goldStolen >= 180)
+    ) {
+      return 'unhinged';
+    }
+    return 'spin';
+  }
+
   private getPendingDraftMilestone(completedWave: number): number | null {
     const milestones = [3, 6, 9];
     for (let w = 14; w <= completedWave; w += 4) {
@@ -532,7 +596,9 @@ export class GameEngine {
     this.screenShake = 0;
     this.signFlipTimer = 0;
     this.leakFlashTimer = 0;
+    this.redCarpetTimer = 0;
     this.movePing = null;
+    this.stageGadget = this.createInitialStageGadget();
 
     this.towers = [];
     this.guards = [];
@@ -547,6 +613,7 @@ export class GameEngine {
     this.suctionBeams = [];
     this.particles = [];
     this.floatingTexts = [];
+    this.comedyEffects = [];
     this.flyingCoins = [];
     this.waveBanner = null;
     this.spawnQueue = [];
@@ -824,7 +891,12 @@ export class GameEngine {
 
     sfx.waveHorn();
     if (def.waveNumber === totalCampaignWaves) {
-      this.callbacks.onToast(t(this.lang, 'toast.bossIncoming'), 'warn');
+      const bossToastKey = def.events.some((ev) => ev.entityType === 'blogger')
+        ? 'toast.bossIncomingBlogger'
+        : def.events.some((ev) => ev.entityType === 'sniffer')
+          ? 'toast.bossIncomingSniffer'
+          : 'toast.bossIncoming';
+      this.callbacks.onToast(t(this.lang, bossToastKey), 'warn');
     } else {
       this.callbacks.onToast(
         t(this.lang, 'wave.toastFmt', { n: def.waveNumber, title: localizedDesc }),
@@ -882,6 +954,7 @@ export class GameEngine {
       kills: 0,
       totalDamage: 0,
       goldEarned: 0,
+      jamTimer: 0,
     };
     this.towers.push(tower);
     this.builtBaseTypes.add(type);
@@ -1021,6 +1094,11 @@ export class GameEngine {
     ];
     const variant: Guard['variant'] =
       tw.level === 3 ? (tw.branch === 'a' ? 'vouched' : 'bot') : 'normal';
+    const hasAstroturf = this.hasPolicy('astroturf_bots');
+    const guardMaxHp = hasAstroturf
+      ? Math.round((stat.guardHp ?? 90) * 1.25)
+      : (stat.guardHp ?? 90);
+    const guardCooldown = hasAstroturf ? stat.cooldown / 1.15 : stat.cooldown;
 
     const existing = this.guards.filter((g) => g.towerId === tw.id);
     while (existing.length < 3) {
@@ -1032,12 +1110,12 @@ export class GameEngine {
         y: tw.y + 8,
         homeX: tw.rallyPoint.x + offsets[i].x,
         homeY: tw.rallyPoint.y + offsets[i].y,
-        hp: stat.guardHp ?? 90,
-        maxHp: stat.guardHp ?? 90,
+        hp: guardMaxHp,
+        maxHp: guardMaxHp,
         damage: stat.guardDamage ?? 8,
         armor: stat.guardArmor ?? 0.08,
         attackTimer: 0,
-        attackCooldown: stat.cooldown,
+        attackCooldown: guardCooldown,
         engagedEnemyId: null,
         respawnTimer: 0,
         alive: true,
@@ -1056,14 +1134,13 @@ export class GameEngine {
       const off = offsets[idx % 3];
       g.homeX = tw.rallyPoint.x + off.x;
       g.homeY = tw.rallyPoint.y + off.y;
-      const newMax = stat.guardHp ?? 90;
-      if (newMax > g.maxHp) {
-        g.hp += newMax - g.maxHp;
+      if (guardMaxHp > g.maxHp && g.alive) {
+        g.hp += guardMaxHp - g.maxHp;
       }
-      g.maxHp = newMax;
+      g.maxHp = guardMaxHp;
       g.damage = stat.guardDamage ?? 8;
       g.armor = stat.guardArmor ?? 0.08;
-      g.attackCooldown = stat.cooldown;
+      g.attackCooldown = guardCooldown;
       g.variant = variant;
     });
     tw.guardIds = existing.map((g) => g.id);
@@ -1206,7 +1283,9 @@ export class GameEngine {
     sfx.stealTelemetry();
     this.callbacks.onToast(t(this.lang, 'toast.stealOk', { g: earned }), 'purple');
 
-    this.addLeakAlarm(hasStealth ? 28 : 34);
+    const baseAlarm = hasStealth ? 28 : 34;
+    const astroturfPenalty = this.hasPolicy('astroturf_bots') ? 5 : 0;
+    this.addLeakAlarm(baseAlarm + astroturfPenalty);
     this.callbacks.onHudDirty();
     return true;
   }
@@ -1363,8 +1442,84 @@ export class GameEngine {
     return true;
   }
 
+  public triggerStageGadget(): boolean {
+    const g = this.stageGadget;
+    if (!g || this.gameOver || this.pendingPolicies !== null || g.cd > 0) return false;
+    if (this.gold < g.cost) {
+      this.callbacks.onToast(
+        t(this.lang, 'hud.notEnoughGold', { g: g.cost - this.gold }),
+        'warn'
+      );
+      (sfx as unknown as { error?: () => void }).error?.();
+      return false;
+    }
+
+    this.gold -= g.cost;
+    g.cd = g.maxCd;
+    g.activeTimer = g.maxActive;
+
+    if (g.kind === 'roadblock') {
+      this.screenShake = Math.max(this.screenShake, 7);
+      for (const e of this.enemies) {
+        if (Math.hypot(e.x - g.x, e.y - g.y) <= g.radius) {
+          e.stunTimer = Math.max(e.stunTimer, 0.7);
+        }
+      }
+      this.pushParticle({
+        x: g.x,
+        y: g.y,
+        vx: 0,
+        vy: 0,
+        size: g.radius,
+        color: '#f59e0b',
+        life: 0.45,
+        maxLife: 0.45,
+        ring: true,
+      });
+      this.spawnBurst(g.x, g.y, '#fbbf24', 18, 115);
+      this.addFloatText(g.x, g.y - 68, t(this.lang, 'float.roadblockOn'), '#fbbf24', 1.24);
+      sfx.rugSweep();
+      this.callbacks.onToast(t(this.lang, 'toast.roadblockOn'), 'good');
+    } else {
+      this.screenShake = Math.max(this.screenShake, 9);
+      this.leakAlarm = Math.max(0, this.leakAlarm - 20);
+      for (const e of this.enemies) {
+        if (Math.hypot(e.x - g.x, e.y - g.y) <= g.radius) {
+          e.stunTimer = Math.max(e.stunTimer, 1.7);
+        }
+      }
+      this.pushComedyEffect({
+        kind: 'coolantBurst',
+        x: g.x,
+        y: g.y,
+        radius: g.radius,
+        life: 1.0,
+        maxLife: 1.0,
+      });
+      this.pushParticle({
+        x: g.x,
+        y: g.y,
+        vx: 0,
+        vy: 0,
+        size: g.radius,
+        color: '#38bdf8',
+        life: 0.52,
+        maxLife: 0.52,
+        ring: true,
+      });
+      this.spawnBurst(g.x, g.y, '#38bdf8', 24, 145);
+      this.addFloatText(g.x, g.y - 68, t(this.lang, 'float.rebootOn'), '#38bdf8', 1.26);
+      sfx.apology();
+      this.callbacks.onToast(t(this.lang, 'toast.rebootOn'), 'good');
+    }
+
+    this.callbacks.onHudDirty();
+    return true;
+  }
+
   private addLeakAlarm(amount: number): void {
-    const scaled = amount * DIFFICULTY_CONFIG[this.difficulty].alarmMult;
+    const tosMult = this.hasPolicy('tiny_grey_tos') ? 0.7 : 1;
+    const scaled = amount * DIFFICULTY_CONFIG[this.difficulty].alarmMult * tosMult;
     this.leakAlarm = Math.min(100, this.leakAlarm + scaled);
     if (this.leakAlarm >= 100) {
       this.triggerLeakRaid();
@@ -1447,13 +1602,14 @@ export class GameEngine {
       slowTimer: 0,
       slowFactor: 0,
       stunTimer: 0,
+      hasteTimer: 0,
       enraged: false,
       hitFlash: 0,
       lungeTimer: 0,
       walkPhase: Math.random() * 6,
       bubbleText: null,
       bubbleTimer: 0,
-      bossAuraTimer: 4.5,
+      bossAuraTimer: kind === 'blogger' ? 4.0 : kind === 'sniffer' ? 3.8 : 4.5,
     };
     this.enemies.push(e);
     if (arch.isBoss) {
@@ -1467,6 +1623,9 @@ export class GameEngine {
     const laneOffset = (Math.random() - 0.5) * 14;
     const pos = sampleStagePathAt(this.stageId, lane, 0, laneOffset);
     const hasFirstClass = this.hasPolicy('vip_first_class');
+    const hasTinyTos = this.hasPolicy('tiny_grey_tos');
+    const vipSpeedMult = (hasFirstClass ? 1.25 : 1) * (hasTinyTos ? 0.88 : 1);
+    const vipBonus = (hasFirstClass ? 45 : 0) + (hasTinyTos ? 20 : 0);
     const v: VipUnit = {
       id: this.nextId++,
       lane,
@@ -1474,8 +1633,8 @@ export class GameEngine {
       x: pos.x,
       y: pos.y,
       laneOffset,
-      baseSpeed: hasFirstClass ? 54 * 1.25 : 54,
-      payout: VIP_PAYOUT + (hasFirstClass ? 45 : 0),
+      baseSpeed: 54 * vipSpeedMult,
+      payout: VIP_PAYOUT + vipBonus,
       escortedByHero: false,
       escortTime: 0,
       aoeShieldUsed: false,
@@ -1540,6 +1699,15 @@ export class GameEngine {
     if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - dt * 28);
     if (this.signFlipTimer > 0) this.signFlipTimer = Math.max(0, this.signFlipTimer - dt);
     if (this.leakFlashTimer > 0) this.leakFlashTimer = Math.max(0, this.leakFlashTimer - dt);
+    if (this.redCarpetTimer > 0) this.redCarpetTimer = Math.max(0, this.redCarpetTimer - dt);
+    if (this.stageGadget) {
+      if (this.stageGadget.activeTimer > 0) {
+        this.stageGadget.activeTimer = Math.max(0, this.stageGadget.activeTimer - dt);
+      }
+      if (this.stageGadget.cd > 0) {
+        this.stageGadget.cd = Math.max(0, this.stageGadget.cd - dt);
+      }
+    }
     if (this.heroIgnoreVipTimer > 0) {
       this.heroIgnoreVipTimer = Math.max(0, this.heroIgnoreVipTimer - dt);
     }
@@ -1570,6 +1738,9 @@ export class GameEngine {
       this.addLeakAlarm(Math.min(3.2, this.leakPuddles.length * 0.9) * dt);
     }
     if (this.waveActive && this.hasPolicy('rage_overclock')) {
+      this.addLeakAlarm(0.35 * dt);
+    }
+    if (this.stageId === 'furnace' && this.waveActive && !this.gameOver) {
       this.addLeakAlarm(0.35 * dt);
     }
     for (const p of this.leakPuddles) p.pulse += dt * 3.5;
@@ -1729,6 +1900,20 @@ export class GameEngine {
         vip.fleeTimer = 2.4;
         vip.bubbleText = t(this.lang, 'bubble.vipFlee');
         vip.bubbleTimer = 2.4;
+        for (let i = 0; i < 7; i++) {
+          const life = 1.05 + Math.random() * 0.5;
+          this.pushComedyEffect({
+            kind: 'paper',
+            x: vip.x + (Math.random() - 0.5) * 18,
+            y: vip.y - 14 + (Math.random() - 0.5) * 12,
+            vx: (Math.random() - 0.5) * 120,
+            vy: -(75 + Math.random() * 80),
+            rot: (Math.random() - 0.5) * Math.PI,
+            vrot: (Math.random() - 0.5) * 8.5,
+            life,
+            maxLife: life,
+          });
+        }
         const penalty = VIP_PENALTY + (this.hasPolicy('vip_first_class') ? 25 : 0);
         const fine = Math.min(this.gold, penalty);
         this.gold -= fine;
@@ -1787,7 +1972,9 @@ export class GameEngine {
       if (v.dist >= path.totalLength - 8) {
         // Reached Castle!
         const doubled = v.escortTime >= 1.2 || heroNear;
-        const policyBonus = this.hasPolicy('vip_first_class') ? 45 : 0;
+        const policyBonus =
+          (this.hasPolicy('vip_first_class') ? 45 : 0) +
+          (this.hasPolicy('tiny_grey_tos') ? 20 : 0);
         const pay = (doubled ? VIP_ESCORT_PAYOUT : VIP_PAYOUT) + policyBonus;
         this.gold += pay;
         this.stats.vipsEscorted++;
@@ -1799,6 +1986,21 @@ export class GameEngine {
           this.callbacks.onToast(t(this.lang, 'toast.vipEntered', { g: pay }), 'good');
         }
         const castle = stage.castlePos;
+        this.redCarpetTimer = 3.8;
+        for (let i = 0; i < 10; i++) {
+          const life = 1.15 + Math.random() * 0.55;
+          this.pushComedyEffect({
+            kind: 'bill',
+            x: castle.x - 42 + (Math.random() - 0.5) * 34,
+            y: castle.y - 18 + (Math.random() - 0.5) * 16,
+            vx: (Math.random() - 0.5) * 135 - 24,
+            vy: -(95 + Math.random() * 95),
+            rot: (Math.random() - 0.5) * Math.PI,
+            vrot: (Math.random() - 0.5) * 7.5,
+            life,
+            maxLife: life,
+          });
+        }
         this.spawnFlyingCoins(castle.x - 32, castle.y - 24, pay, doubled ? 6 : 4);
         this.addFloatText(castle.x - 36, castle.y - 40, `+$${pay} ${t(this.lang, 'canvas.vip')}`, '#fde047', 1.3);
         this.spawnBurst(castle.x - 30, castle.y, '#fde047', 16, 95);
@@ -2032,13 +2234,15 @@ export class GameEngine {
 
       if (!g.alive) {
         if (g.tempLife !== undefined) continue;
-        g.respawnTimer -= dt;
-        if (g.respawnTimer <= 0) {
-          g.alive = true;
-          g.hp = g.maxHp;
-          const tw = this.towers.find((t0) => t0.id === g.towerId);
-          g.x = tw ? tw.x : g.homeX;
-          g.y = tw ? tw.y + 8 : g.homeY;
+        const tw = this.towers.find((t0) => t0.id === g.towerId);
+        if (!tw || (tw.jamTimer ?? 0) <= 0) {
+          g.respawnTimer -= dt;
+          if (g.respawnTimer <= 0) {
+            g.alive = true;
+            g.hp = g.maxHp;
+            g.x = tw ? tw.x : g.homeX;
+            g.y = tw ? tw.y + 8 : g.homeY;
+          }
         }
         keep.push(g);
         continue;
@@ -2154,36 +2358,105 @@ export class GameEngine {
         e.slowTimer -= dt;
         if (e.slowTimer <= 0) e.slowFactor = 0;
       }
+      if (e.hasteTimer && e.hasteTimer > 0) {
+        e.hasteTimer = Math.max(0, e.hasteTimer - dt);
+      }
       if (e.stunTimer > 0) {
         e.stunTimer -= dt;
         alive.push(e);
         continue;
       }
 
-      // Boss GDPR periodic rally pulse (speed-buffs nearby open-source forces!)
+      // Bespoke Boss active skills: Blogger receipt haste, Sniffer tower jam, GDPR Article 83 rally
       if (e.isBoss) {
         e.bossAuraTimer -= dt;
         if (e.bossAuraTimer <= 0) {
-          e.bossAuraTimer = 6.0;
-          this.pushParticle({
-            x: e.x,
-            y: e.y - 14,
-            vx: 0,
-            vy: 0,
-            size: 135,
-            color: '#60a5fa',
-            life: 0.48,
-            maxLife: 0.48,
-            ring: true,
-          });
-          for (const ally of this.enemies) {
-            if (ally.id !== e.id && Math.hypot(ally.x - e.x, ally.y - e.y) <= 145) {
-              this.bossRallyTimers.set(ally.id, 2.5);
-              ally.slowFactor *= 0.5;
+          if (e.kind === 'blogger') {
+            e.bossAuraTimer = 6.5;
+            this.pushComedyEffect({
+              kind: 'receiptPulse',
+              x: e.x,
+              y: e.y - 12,
+              radius: 155,
+              life: 0.72,
+              maxLife: 0.72,
+            });
+            this.pushParticle({
+              x: e.x,
+              y: e.y - 12,
+              vx: 0,
+              vy: 0,
+              size: 155,
+              color: '#f59e0b',
+              life: 0.48,
+              maxLife: 0.48,
+              ring: true,
+            });
+            for (const ally of this.enemies) {
+              if (ally.id !== e.id && Math.hypot(ally.x - e.x, ally.y - e.y) <= 155) {
+                ally.hasteTimer = Math.max(ally.hasteTimer ?? 0, 3.2);
+              }
             }
+            e.bubbleText = t(this.lang, 'bubble.bloggerReceipt');
+            e.bubbleTimer = 2.6;
+          } else if (e.kind === 'sniffer') {
+            let bestTower: Tower | null = null;
+            let bestDist = 320;
+            for (const tw of this.towers) {
+              if ((tw.jamTimer ?? 0) > 0) continue;
+              const d = Math.hypot(tw.x - e.x, tw.y - e.y);
+              if (d <= bestDist) {
+                bestDist = d;
+                bestTower = tw;
+              }
+            }
+            if (bestTower) {
+              e.bossAuraTimer = 6.0;
+              bestTower.jamTimer = 3.2;
+              this.pushComedyEffect({
+                kind: 'jamBeam',
+                x: e.x,
+                y: e.y - 26,
+                toX: bestTower.x,
+                toY: bestTower.y - 24,
+                life: 0.75,
+                maxLife: 0.75,
+              });
+              this.spawnBurst(bestTower.x, bestTower.y - 22, '#22d3ee', 10, 75);
+              e.bubbleText = t(this.lang, 'bubble.snifferJam');
+              e.bubbleTimer = 2.6;
+              this.addFloatText(
+                bestTower.x,
+                bestTower.y - 42,
+                t(this.lang, 'float.towerJammed'),
+                '#22d3ee',
+                1.12
+              );
+            } else {
+              e.bossAuraTimer = 0.6;
+            }
+          } else {
+            e.bossAuraTimer = 6.0;
+            this.pushParticle({
+              x: e.x,
+              y: e.y - 14,
+              vx: 0,
+              vy: 0,
+              size: 135,
+              color: '#60a5fa',
+              life: 0.48,
+              maxLife: 0.48,
+              ring: true,
+            });
+            for (const ally of this.enemies) {
+              if (ally.id !== e.id && Math.hypot(ally.x - e.x, ally.y - e.y) <= 145) {
+                this.bossRallyTimers.set(ally.id, 2.5);
+                ally.slowFactor *= 0.5;
+              }
+            }
+            e.bubbleText = t(this.lang, 'bubble.gdprArticle83');
+            e.bubbleTimer = 2.6;
           }
-          e.bubbleText = t(this.lang, 'bubble.gdprArticle83');
-          e.bubbleTimer = 2.6;
         }
       }
 
@@ -2251,6 +2524,16 @@ export class GameEngine {
 
       const forkBoost = this.forkBoostTimers.has(e.id) ? 1.48 : 1;
       const bossRallyBoost = this.bossRallyTimers.has(e.id) ? 1.25 : 1;
+      const hasteBoost = (e.hasteTimer ?? 0) > 0 ? 1.28 : 1;
+      const trademarkBoost = this.hasPolicy('fake_trademark') ? 1.1 : 1;
+      const roadblockSlow =
+        this.stageGadget &&
+        this.stageGadget.kind === 'roadblock' &&
+        this.stageGadget.activeTimer > 0 &&
+        Math.hypot(e.x - this.stageGadget.x, e.y - this.stageGadget.y) <= this.stageGadget.radius
+          ? 0.58
+          : 0;
+      const effectiveSlow = Math.min(0.85, Math.max(e.slowFactor, roadblockSlow));
 
       const speed =
         e.baseSpeed *
@@ -2258,7 +2541,9 @@ export class GameEngine {
         craterBoost *
         forkBoost *
         bossRallyBoost *
-        (1 - e.slowFactor);
+        hasteBoost *
+        trademarkBoost *
+        (1 - effectiveSlow);
 
       e.dist += speed * dt;
       e.walkPhase += dt * (speed * 0.17);
@@ -2290,10 +2575,11 @@ export class GameEngine {
             pendingLeakAlarm += 7;
             e.bubbleText = t(this.lang, 'bubble.auditorLogFound');
             e.bubbleTimer = 2.4;
+            const shownAlarm = Math.round(7 * (this.hasPolicy('tiny_grey_tos') ? 0.7 : 1));
             this.addFloatText(
               e.x,
               e.y - 34,
-              t(this.lang, 'float.alarmUp', { p: 7 }),
+              t(this.lang, 'float.alarmUp', { p: shownAlarm }),
               '#e879f9',
               1.05
             );
@@ -2353,13 +2639,21 @@ export class GameEngine {
   }
 
   private updateTowers(dt: number): void {
-    // Precompute @bot scraper speed aura sources
+    // Precompute active (unjammed) @bot scraper speed aura sources
     const botAuras = this.towers.filter(
-      (tw) => tw.type === 'barracks' && tw.level === 3 && tw.branch === 'b'
+      (tw) =>
+        tw.type === 'barracks' &&
+        tw.level === 3 &&
+        tw.branch === 'b' &&
+        (tw.jamTimer ?? 0) <= 0
     );
 
     for (const tw of this.towers) {
       if (tw.recoil > 0) tw.recoil = Math.max(0, tw.recoil - dt * 5);
+      if (tw.jamTimer && tw.jamTimer > 0) {
+        tw.jamTimer = Math.max(0, tw.jamTimer - dt);
+        continue;
+      }
       if (tw.type === 'barracks') continue;
 
       if (tw.rampDecay > 0) {
@@ -2412,6 +2706,9 @@ export class GameEngine {
         const cdFactor = isGatling ? Math.max(0.52, 1 - tw.rampStacks * 0.06) : 1;
         tw.cooldownTimer = stat.cooldown * cdFactor;
 
+        const baseDmg = this.hasPolicy('fake_trademark')
+          ? Math.round(stat.damage * 1.3)
+          : stat.damage;
         const crit = isSniper && Math.random() < 0.32;
         this.projectiles.push({
           id: this.nextId++,
@@ -2426,7 +2723,7 @@ export class GameEngine {
           progress: 0,
           duration: isSniper ? 0.16 : 0.23,
           arcHeight: isSniper ? 10 : 32,
-          damage: crit ? stat.damage * 2 : stat.damage,
+          damage: crit ? baseDmg * 2 : baseDmg,
           damageType: 'physical',
           splashRadius: 0,
           slowAmount: stat.slowAmount,
@@ -2721,7 +3018,12 @@ export class GameEngine {
       this.addFloatText(e.x, e.y - 24, `+$${reward}`, '#fde047', e.isBoss ? 1.4 : 0.92);
       this.spawnBurst(e.x, e.y - 12, e.isBoss ? '#60a5fa' : '#f8fafc', e.isBoss ? 34 : 10, e.isBoss ? 160 : 75);
       sfx.coin();
-      if (e.isBoss || e.kind === 'gdpr') {
+      if (
+        e.isBoss ||
+        e.kind === 'blogger' ||
+        e.kind === 'sniffer' ||
+        e.kind === 'gdpr'
+      ) {
         this.unlockAchievement('gdpr_slayer');
       }
       this.callbacks.onHudDirty();
@@ -2749,7 +3051,10 @@ export class GameEngine {
   private triggerBossEnforcement(boss: Enemy): void {
     this.screenShake = Math.max(this.screenShake, 12);
     sfx.alarmSiren();
-    this.spawnBurst(boss.x, boss.y - 16, '#60a5fa', 26, 155);
+
+    const accentColor =
+      boss.kind === 'blogger' ? '#f59e0b' : boss.kind === 'sniffer' ? '#22d3ee' : '#60a5fa';
+    this.spawnBurst(boss.x, boss.y - 16, accentColor, 26, 155);
     this.spawnBurst(boss.x, boss.y - 16, '#fde047', 16, 120);
     this.pushParticle({
       x: boss.x,
@@ -2757,7 +3062,7 @@ export class GameEngine {
       vx: 0,
       vy: 0,
       size: 130,
-      color: '#60a5fa',
+      color: accentColor,
       life: 0.52,
       maxLife: 0.52,
       ring: true,
@@ -2774,35 +3079,70 @@ export class GameEngine {
       ring: true,
     });
 
-    boss.bubbleText = t(this.lang, 'bubble.gdprPhase2');
-    boss.bubbleTimer = 3.2;
-    this.addFloatText(
-      boss.x,
-      boss.y - 50,
-      t(this.lang, 'float.gdprEnforce'),
-      '#60a5fa',
-      1.32
-    );
-    this.callbacks.onToast(
-      t(this.lang, 'toast.gdprReinforce'),
-      'warn'
-    );
+    let escortKind: EnemyKind = 'auditor';
+    let escortBubbleKey = 'bubble.auditEscort';
+    if (boss.kind === 'blogger') {
+      escortKind = 'fork';
+      escortBubbleKey = 'bubble.forkBurst';
+      this.pushComedyEffect({
+        kind: 'receiptPulse',
+        x: boss.x,
+        y: boss.y - 12,
+        radius: 155,
+        life: 0.78,
+        maxLife: 0.78,
+      });
+      boss.bubbleText = t(this.lang, 'bubble.bloggerPhase2');
+      boss.bubbleTimer = 3.2;
+      this.addFloatText(
+        boss.x,
+        boss.y - 50,
+        t(this.lang, 'float.bloggerEnforce'),
+        '#f59e0b',
+        1.32
+      );
+      this.callbacks.onToast(t(this.lang, 'toast.bloggerReinforce'), 'warn');
+    } else if (boss.kind === 'sniffer') {
+      escortKind = 'auditor';
+      escortBubbleKey = 'bubble.auditorLeak';
+      boss.bubbleText = t(this.lang, 'bubble.snifferPhase2');
+      boss.bubbleTimer = 3.2;
+      this.addFloatText(
+        boss.x,
+        boss.y - 50,
+        t(this.lang, 'float.snifferEnforce'),
+        '#22d3ee',
+        1.32
+      );
+      this.callbacks.onToast(t(this.lang, 'toast.snifferReinforce'), 'warn');
+    } else {
+      boss.bubbleText = t(this.lang, 'bubble.gdprPhase2');
+      boss.bubbleTimer = 3.2;
+      this.addFloatText(
+        boss.x,
+        boss.y - 50,
+        t(this.lang, 'float.gdprEnforce'),
+        '#60a5fa',
+        1.32
+      );
+      this.callbacks.onToast(t(this.lang, 'toast.gdprReinforce'), 'warn');
+    }
 
     const offsets = [
       { back: 36, side: -14 },
       { back: 62, side: 14 },
     ];
     for (const off of offsets) {
-      const escort = this.spawnEnemy('auditor', boss.lane);
+      const escort = this.spawnEnemy(escortKind, boss.lane);
       escort.dist = Math.max(10, boss.dist - off.back);
       escort.laneOffset = off.side;
       const pos = sampleStagePathAt(this.stageId, escort.lane, escort.dist, escort.laneOffset);
       escort.x = pos.x;
       escort.y = pos.y;
       escort.enraged = true;
-      escort.bubbleText = t(this.lang, 'bubble.auditEscort');
+      escort.bubbleText = t(this.lang, escortBubbleKey);
       escort.bubbleTimer = 2.4;
-      this.spawnBurst(escort.x, escort.y - 10, '#60a5fa', 10, 85);
+      this.spawnBurst(escort.x, escort.y - 10, accentColor, 10, 85);
     }
   }
 
@@ -2839,6 +3179,28 @@ export class GameEngine {
       f.y += f.vy * dt;
       return f.life > 0;
     });
+    if (this.comedyEffects.length > 0) {
+      const nextFx: ComedyEffect[] = [];
+      for (const fx of this.comedyEffects) {
+        fx.life -= dt;
+        if (fx.life <= 0) continue;
+        if (fx.kind === 'bill' || fx.kind === 'paper') {
+          if (fx.vx !== undefined) {
+            fx.x += fx.vx * dt;
+            fx.vx *= Math.max(0, 1 - dt * 1.4);
+          }
+          if (fx.vy !== undefined) {
+            fx.y += fx.vy * dt;
+            fx.vy += (fx.kind === 'bill' ? 115 : 95) * dt;
+          }
+          if (fx.rot !== undefined && fx.vrot !== undefined) {
+            fx.rot += fx.vrot * dt;
+          }
+        }
+        nextFx.push(fx);
+      }
+      this.comedyEffects = nextFx;
+    }
     if (this.flyingCoins.length > 0) {
       const nextCoins: FlyingCoin[] = [];
       for (const c of this.flyingCoins) {
@@ -2925,6 +3287,13 @@ export class GameEngine {
     this.particles.push(p);
     if (this.particles.length > MAX_PARTICLES) {
       this.particles.splice(0, this.particles.length - MAX_PARTICLES);
+    }
+  }
+
+  private pushComedyEffect(fx: ComedyEffect): void {
+    this.comedyEffects.push(fx);
+    if (this.comedyEffects.length > MAX_COMEDY_EFFECTS) {
+      this.comedyEffects.splice(0, this.comedyEffects.length - MAX_COMEDY_EFFECTS);
     }
   }
 

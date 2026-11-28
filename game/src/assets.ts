@@ -15,6 +15,8 @@ export type AssetKey =
   | 'enemy-fork'
   | 'enemy-auditor'
   | 'enemy-veteran'
+  | 'enemy-blogger'
+  | 'enemy-sniffer'
   | 'enemy-gdpr'
   | 'hero-rage-walk'
   | 'hero-vip-walk'
@@ -24,6 +26,8 @@ export type AssetKey =
   | 'enemy-fork-walk'
   | 'enemy-auditor-walk'
   | 'enemy-veteran-walk'
+  | 'enemy-blogger-walk'
+  | 'enemy-sniffer-walk'
   | 'enemy-gdpr-walk';
 
 const ALL_KEYS: AssetKey[] = [
@@ -43,6 +47,8 @@ const ALL_KEYS: AssetKey[] = [
   'enemy-fork',
   'enemy-auditor',
   'enemy-veteran',
+  'enemy-blogger',
+  'enemy-sniffer',
   'enemy-gdpr',
   'hero-rage-walk',
   'hero-vip-walk',
@@ -52,6 +58,8 @@ const ALL_KEYS: AssetKey[] = [
   'enemy-fork-walk',
   'enemy-auditor-walk',
   'enemy-veteran-walk',
+  'enemy-blogger-walk',
+  'enemy-sniffer-walk',
   'enemy-gdpr-walk',
 ];
 
