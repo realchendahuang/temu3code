@@ -22,7 +22,7 @@ export type Lang =
   | 'id'
   | 'hi';
 
-export type StageId = 'meadow' | 'bridge' | 'furnace';
+export type StageId = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court';
 export type TargetPriority = 'first' | 'strong' | 'weak';
 
 export type Difficulty = 'normal' | 'crunch' | 'gdpr';
@@ -40,10 +40,14 @@ export type PolicyId =
   | 'astroturf_bots'
   | 'tiny_grey_tos'
   | 'temu_flash_sale'
-  | 'blame_intern';
+  | 'blame_intern'
+  | 'ring_light_filter'
+  | 'nda_blanket'
+  | 'shell_company'
+  | 'pro_bono_stunt';
 
 export interface StageGadgetState {
-  kind: 'roadblock' | 'reboot';
+  kind: 'roadblock' | 'reboot' | 'spotlight' | 'filibuster';
   x: number;
   y: number;
   cost: number;
@@ -63,7 +67,11 @@ export interface ComedyEffect {
     | 'coolantBurst'
     | 'faceFlip'
     | 'crickets'
-    | 'cameraFlash';
+    | 'cameraFlash'
+    | 'spotlightBeam'
+    | 'paperStorm'
+    | 'gavelWave'
+    | 'legalHeal';
   x: number;
   y: number;
   vx?: number;
@@ -96,7 +104,11 @@ export type AchievementId =
   | 'gdpr_slayer'
   | 'endless_15'
   | 'canyon_master'
-  | 'trilogy_lord';
+  | 'trilogy_lord'
+  | 'studio_star'
+  | 'court_acquitted'
+  | 'series_grandmaster'
+  | 'star_collector';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -106,6 +118,23 @@ export interface AchievementDef {
   descZh: string;
   descEn: string;
 }
+
+export type StarUpgradeId =
+  | 'seed_cash'
+  | 'fan_gym'
+  | 'algo_boost'
+  | 'vip_carpet'
+  | 'thick_rug'
+  | 'media_school';
+
+export interface StarUpgradeDef {
+  id: StarUpgradeId;
+  icon: IconName;
+  maxLevel: 2;
+  costs: [1, 2];
+}
+
+export type StarUpgradeState = Record<StarUpgradeId, 0 | 1 | 2>;
 
 export interface FlyingCoin {
   x: number;
@@ -130,7 +159,18 @@ export interface WaveBanner {
 export type TowerBaseType = 'barracks' | 'archer' | 'mage' | 'artillery';
 export type TowerBranch = 'none' | 'a' | 'b';
 
-export type EnemyKind = 'dev' | 'fork' | 'auditor' | 'veteran' | 'blogger' | 'sniffer' | 'gdpr';
+export type EnemyKind =
+  | 'dev'
+  | 'fork'
+  | 'auditor'
+  | 'veteran'
+  | 'troll'
+  | 'lawyer'
+  | 'blogger'
+  | 'sniffer'
+  | 'gdpr'
+  | 'streamer'
+  | 'judge';
 
 export type TargetingMode = 'none' | 'rally' | 'rug' | 'delete';
 
@@ -203,6 +243,7 @@ export interface Guard {
   walkPhase: number;
   hitFlash: number;
   lungeTimer?: number;
+  stunTimer?: number;
   tempLife?: number;
   variant: 'normal' | 'vouched' | 'bot' | 'fan';
   salutingVip: boolean;
@@ -241,6 +282,11 @@ export interface Enemy {
   bubbleText: string | null;
   bubbleTimer: number;
   bossAuraTimer: number;
+  spotlightDebuffTimer?: number;
+  clipTimer?: number;
+  healAuraTimer?: number;
+  bossShieldTimer?: number;
+  spotlightTipped?: boolean;
 }
 
 export interface VipUnit {
@@ -256,6 +302,7 @@ export interface VipUnit {
   escortTime: number;
   aoeShieldUsed: boolean;
   faceFlipped?: boolean;
+  spotlightTipped?: boolean;
   fleeing: boolean;
   fleeTimer: number;
   facing?: 1 | -1;

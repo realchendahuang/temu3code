@@ -123,10 +123,25 @@ interface RoadLanternPost {
   side: number;
 }
 
-type RoadTheme = 'meadow' | 'bridge' | 'furnace';
+type RoadTheme = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court';
 
 function getRoadTheme(stage: StageConfig): RoadTheme {
   return stage.roadTheme as RoadTheme;
+}
+
+interface StudioCableBand {
+  x: number;
+  y: number;
+  ang: number;
+  width: number;
+  striped: boolean;
+}
+
+interface CourtStanchionPair {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
 }
 
 interface FurnacePinchAnchor {
@@ -159,7 +174,37 @@ interface StageScenery {
   crossingCenter: Vec2 | null;
   furnaceJunctions: FurnaceJunctions | null;
   fiberEdgeStrips: FiberEdgeStrip[];
+  studioCables: StudioCableBand[];
+  studioPedestalCenter: Vec2 | null;
+  courtPlazaCenter: Vec2 | null;
+  courtStanchions: CourtStanchionPair[];
   combinedRoadPath: Path2D | null;
+}
+
+interface StudioDustMote {
+  baseX: number;
+  baseY: number;
+  ampX: number;
+  ampY: number;
+  speedX: number;
+  speedY: number;
+  pulseSpeed: number;
+  phase: number;
+  radius: number;
+  tone: 'gold' | 'champagne' | 'rose';
+}
+
+interface CourtSunMote {
+  baseX: number;
+  baseY: number;
+  driftX: number;
+  driftY: number;
+  swayAmp: number;
+  swaySpeed: number;
+  pulseSpeed: number;
+  phase: number;
+  radius: number;
+  warm: boolean;
 }
 
 interface TwilightFirefly {
@@ -523,6 +568,70 @@ function buildFiberEdgeStrips(
   return strips;
 }
 
+function buildRoadEdgeStrips(
+  paths: [SampledPath, SampledPath],
+  castleX: number,
+  edgeOffset: number
+): FiberEdgeStrip[] {
+  const strips: FiberEdgeStrip[] = [];
+
+  for (let laneIdx = 0; laneIdx < paths.length; laneIdx++) {
+    const path = paths[laneIdx];
+    const otherPts = paths[laneIdx === 0 ? 1 : 0].points;
+    const pts = path.points;
+
+    for (const side of [-1, 1]) {
+      let current: Vec2[] = [];
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (p.x > castleX - 42) {
+          if (current.length >= 2) {
+            strips.push({ points: current, laneIdx, side, path2d: buildPolylinePath2D(current) });
+          }
+          current = [];
+          continue;
+        }
+        const prev = pts[Math.max(0, i - 1)];
+        const next = pts[Math.min(pts.length - 1, i + 1)];
+        const dx = next.x - prev.x;
+        const dy = next.y - prev.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const ex = p.x + nx * side * edgeOffset;
+        const ey = p.y + ny * side * edgeOffset;
+
+        let skipPoint = false;
+        for (let j = 0; j < otherPts.length; j += 2) {
+          const op = otherPts[j];
+          // Avoid messy curb crossover inside other lane OR duplicate strips on merged straightaways
+          if (Math.hypot(ex - op.x, ey - op.y) < 22) {
+            skipPoint = true;
+            break;
+          }
+          if (laneIdx === 1 && Math.hypot(p.x - op.x, p.y - op.y) < 16) {
+            skipPoint = true;
+            break;
+          }
+        }
+
+        if (skipPoint) {
+          if (current.length >= 2) {
+            strips.push({ points: current, laneIdx, side, path2d: buildPolylinePath2D(current) });
+          }
+          current = [];
+        } else {
+          current.push({ x: ex, y: ey });
+        }
+      }
+      if (current.length >= 2) {
+        strips.push({ points: current, laneIdx, side, path2d: buildPolylinePath2D(current) });
+      }
+    }
+  }
+  return strips;
+}
+
 // Painted warm amber lantern positions & alpine waterfall accents on map-bridge.webp (1280x720)
 const BRIDGE_PAINTED_LANTERNS: Vec2[] = [
   { x: 235, y: 66 },
@@ -573,6 +682,39 @@ const FURNACE_SPARKS: FurnaceSpark[] = Array.from({ length: 30 }, (_, i) => {
     palette,
   };
 });
+
+// Deterministic warm champagne-gold & rose dust motes drifting across Stage 4 Livestream Studio Backlot
+const STUDIO_DUST_MOTES: StudioDustMote[] = Array.from({ length: 26 }, (_, i) => {
+  const roll = hash01(i * 47.1 + 2.9);
+  const tone: StudioDustMote['tone'] =
+    roll < 0.55 ? 'gold' : roll < 0.84 ? 'champagne' : 'rose';
+  return {
+    baseX: 56 + hash01(i * 27.3 + 5.1) * (LOGICAL_W - 112),
+    baseY: 72 + hash01(i * 33.7 + 1.8) * (LOGICAL_H - 144),
+    ampX: 18 + hash01(i * 15.1 + 6.4) * 30,
+    ampY: 12 + hash01(i * 21.9 + 3.2) * 22,
+    speedX: 0.22 + hash01(i * 9.7 + 4.1) * 0.3,
+    speedY: 0.28 + hash01(i * 17.3 + 8.5) * 0.34,
+    pulseSpeed: 1.5 + hash01(i * 29.3 + 7.7) * 2.0,
+    phase: hash01(i * 51.7 + 0.6) * Math.PI * 2,
+    radius: 1.5 + hash01(i * 13.9 + 9.1) * 1.45,
+    tone,
+  };
+});
+
+// Deterministic golden-hour marble dust motes drifting gently through Stage 5 Courthouse sunbeams
+const COURT_SUN_MOTES: CourtSunMote[] = Array.from({ length: 24 }, (_, i) => ({
+  baseX: 60 + hash01(i * 31.1 + 2.3) * (LOGICAL_W - 120),
+  baseY: 64 + hash01(i * 19.7 + 6.8) * (LOGICAL_H - 128),
+  driftX: 8 + hash01(i * 11.3 + 1.5) * 10,
+  driftY: 3.5 + hash01(i * 23.7 + 4.9) * 5.5,
+  swayAmp: 10 + hash01(i * 37.3 + 7.2) * 16,
+  swaySpeed: 0.42 + hash01(i * 13.1 + 8.3) * 0.5,
+  pulseSpeed: 1.6 + hash01(i * 41.3 + 3.7) * 1.9,
+  phase: hash01(i * 59.1 + 5.4) * Math.PI * 2,
+  radius: 1.45 + hash01(i * 17.9 + 2.1) * 1.35,
+  warm: hash01(i * 43.7 + 1.2) > 0.35,
+}));
 
 // Exact waypoints along the painted top-left brook on map-meadow.webp (1280x720)
 const BROOK_UPPER_PTS: Vec2[] = [
@@ -785,9 +927,13 @@ export class GameRenderer {
     const dustColor =
       theme === 'furnace'
         ? 'rgba(125, 211, 252, 0.42)'
-        : theme === 'bridge'
-          ? 'rgba(203, 213, 225, 0.48)'
-          : 'rgba(217, 198, 159, 0.58)';
+        : theme === 'studio'
+          ? 'rgba(251, 191, 36, 0.36)'
+          : theme === 'court'
+            ? 'rgba(245, 240, 224, 0.56)'
+            : theme === 'bridge'
+              ? 'rgba(203, 213, 225, 0.48)'
+              : 'rgba(217, 198, 159, 0.58)';
     const count = heavy ? 3 : 1;
     for (let i = 0; i < count; i++) {
       this.pushSpark({
@@ -997,11 +1143,19 @@ export class GameRenderer {
     const grassTufts: GrassTuft[] = [];
     const cobbleSlabs: CobbleSlab[] = [];
     const lanternPosts: RoadLanternPost[] = [];
+    const studioCables: StudioCableBand[] = [];
+    const courtStanchions: CourtStanchionPair[] = [];
     const theme = getRoadTheme(stage);
     const crossingCenter = findCrossingCenter(stage.sampledPaths, stage.id);
     const furnaceJunctions = findFurnaceJunctions(stage.sampledPaths, theme);
+    const studioPedestalCenter: Vec2 | null = theme === 'studio' ? { x: 620, y: 355 } : null;
+    const courtPlazaCenter: Vec2 | null = theme === 'court' ? { x: 490, y: 355 } : null;
     const fiberEdgeStrips =
-      theme === 'furnace' ? buildFiberEdgeStrips(stage.sampledPaths, stage.castlePos.x) : [];
+      theme === 'furnace'
+        ? buildFiberEdgeStrips(stage.sampledPaths, stage.castlePos.x)
+        : theme === 'studio'
+          ? buildRoadEdgeStrips(stage.sampledPaths, stage.castlePos.x, 24.5)
+          : [];
 
     // Precompute deterministic road pebbles & stone flecks (exact Stage 1 meadow recipe preserved!)
     let seed = 1;
@@ -1257,6 +1411,114 @@ export class GameRenderer {
       }
     }
 
+    // Bespoke Stage 4 ('studio' — Livestream Studio Backlot) rubber cable crossing bands along dark-slate corridors
+    if (theme === 'studio') {
+      let cabSeed = 6100;
+      for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
+        const path = stage.sampledPaths[pIdx];
+        let nextDist = pIdx === 0 ? 185 : 230;
+        for (let i = 4; i < path.points.length - 6; i++) {
+          const d = path.cumDist[i];
+          if (d < nextDist) continue;
+          const pt = path.points[i];
+          if (pt.x < 120 || pt.x > stage.castlePos.x - 110) continue;
+          if (pIdx === 1 && pt.x > 840) continue;
+          if (Math.hypot(pt.x - 620, pt.y - 355) < 76) continue;
+          if (Math.hypot(pt.x - 880, pt.y - 348) < 52) continue;
+
+          const prev = path.points[Math.max(0, i - 2)];
+          const next = path.points[Math.min(path.points.length - 1, i + 2)];
+          const ang = Math.atan2(next.y - prev.y, next.x - prev.x);
+          studioCables.push({
+            x: pt.x,
+            y: pt.y,
+            ang,
+            width: 44 + hash01(cabSeed++) * 4,
+            striped: hash01(cabSeed++) < 0.55,
+          });
+          nextDist = d + 235 + hash01(cabSeed++) * 75;
+        }
+      }
+    }
+
+    // Bespoke Stage 5 ('court' — Grand Capitol Courthouse Plaza) ivory-gold marble flagstones & velvet-rope stanchions
+    if (theme === 'court') {
+      let mSeed = 7200;
+      const plaza = courtPlazaCenter ?? { x: 490, y: 355 };
+      const gateMerge = { x: 995, y: 350 };
+      for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
+        const path = stage.sampledPaths[pIdx];
+        let nextSlabDist = 16;
+        let rowToggle = 0;
+        for (let i = 1; i < path.points.length - 1; i++) {
+          const d = path.cumDist[i];
+          if (d < nextSlabDist) continue;
+          nextSlabDist = d + 21 + hash01(mSeed++) * 4;
+          rowToggle++;
+
+          const pt = path.points[i];
+          if (pt.x < -12 || pt.x > stage.castlePos.x - 54) continue;
+          if (pIdx === 1 && pt.x > gateMerge.x - 14) continue;
+          if (Math.hypot(pt.x - plaza.x, pt.y - plaza.y) < 47) continue;
+          if (Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34) continue;
+
+          const prev = path.points[Math.max(0, i - 1)];
+          const next = path.points[Math.min(path.points.length - 1, i + 1)];
+          const ang = Math.atan2(next.y - prev.y, next.x - prev.x);
+          const nx = -Math.sin(ang);
+          const ny = Math.cos(ang);
+
+          const offsets = rowToggle % 2 === 0 ? [-10.5, 10.5] : [-12.5, 0, 12.5];
+          for (const latOff of offsets) {
+            const jitterT = (hash01(mSeed++) - 0.5) * 1.8;
+            const sx = pt.x + nx * latOff + Math.cos(ang) * jitterT;
+            const sy = pt.y + ny * latOff + Math.sin(ang) * jitterT;
+            if (Math.hypot(sx - plaza.x, sy - plaza.y) < 44) continue;
+            if (Math.hypot(sx - gateMerge.x, sy - gateMerge.y) < 32) continue;
+            cobbleSlabs.push({
+              x: sx,
+              y: sy,
+              w: offsets.length === 2 ? 16.5 + hash01(mSeed++) * 3 : 12 + hash01(mSeed++) * 2.5,
+              h: offsets.length === 2 ? 10 + hash01(mSeed++) * 2 : 8.5 + hash01(mSeed++) * 2,
+              rot: ang + (hash01(mSeed++) - 0.5) * 0.05,
+              tone: hash01(mSeed++),
+              // Reuse moss flag to mark subtle inlaid gold marble veining
+              moss: hash01(mSeed++) < 0.28,
+            });
+          }
+        }
+      }
+
+      // Place polished brass velvet-rope press stanchion pairs cleanly along courthouse edges
+      const candidateRopes: CourtStanchionPair[] = [
+        { x1: 122, y1: 112, x2: 196, y2: 112 },
+        { x1: 540, y1: 108, x2: 626, y2: 108 },
+        { x1: 874, y1: 118, x2: 954, y2: 132 },
+        { x1: 128, y1: 604, x2: 204, y2: 604 },
+        { x1: 544, y1: 608, x2: 630, y2: 608 },
+        { x1: 874, y1: 598, x2: 954, y2: 582 },
+      ];
+      const isClearStanchion = (px: number, py: number): boolean => {
+        if (px < 70 || px > stage.castlePos.x - 115 || py < 74 || py > LOGICAL_H - 54) return false;
+        if (closestPointOnPaths(stage.sampledPaths, px, py).distToRoad < 35) return false;
+        if (stage.pads.some((pad) => Math.hypot(pad.x - px, pad.y - py) < 54)) return false;
+        if (Math.hypot(px - 741, py - 338) < 92) return false;
+        if (Math.hypot(px - 490, py - 355) < 74) return false;
+        return true;
+      };
+      for (const pair of candidateRopes) {
+        const midX = (pair.x1 + pair.x2) * 0.5;
+        const midY = (pair.y1 + pair.y2) * 0.5;
+        if (
+          isClearStanchion(pair.x1, pair.y1) &&
+          isClearStanchion(pair.x2, pair.y2) &&
+          closestPointOnPaths(stage.sampledPaths, midX, midY).distToRoad >= 34
+        ) {
+          courtStanchions.push(pair);
+        }
+      }
+    }
+
     const scenery: StageScenery = {
       roadPebbles,
       grassTufts,
@@ -1265,6 +1527,10 @@ export class GameRenderer {
       crossingCenter,
       furnaceJunctions,
       fiberEdgeStrips,
+      studioCables,
+      studioPedestalCenter,
+      courtPlazaCenter,
+      courtStanchions,
       combinedRoadPath: buildCombinedRoadPath2D(stage.sampledPaths),
     };
     this.sceneryCache.set(stage.id, scenery);
@@ -1369,7 +1635,13 @@ export class GameRenderer {
         this.prevEnemyFlash.delete(id);
         // Spawn knockback spin + comic puff for defeated enemies (skip enemies that reached castle gate)
         if (snap.x < castleGateX) {
-          const spriteW = snap.isBoss ? 92 : snap.kind === 'auditor' || snap.kind === 'veteran' ? 54 : 46;
+          const spriteW = snap.isBoss
+            ? snap.kind === 'judge'
+              ? 96
+              : 92
+            : snap.kind === 'auditor' || snap.kind === 'veteran' || snap.kind === 'lawyer'
+              ? 54
+              : 46;
           this.dyingUnits.push({
             x: snap.x,
             y: snap.y,
@@ -1577,7 +1849,15 @@ export class GameRenderer {
     // Stage-matched base fill only needed during screen shake to prevent edge slivers
     if (shaking) {
       ctx.fillStyle =
-        roadTheme === 'furnace' ? '#162033' : roadTheme === 'bridge' ? '#4a4e16' : '#477f2f';
+        roadTheme === 'furnace'
+          ? '#162033'
+          : roadTheme === 'studio'
+            ? '#191729'
+            : roadTheme === 'court'
+              ? '#d8cfb8'
+              : roadTheme === 'bridge'
+                ? '#4a4e16'
+                : '#477f2f';
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     }
 
@@ -1624,6 +1904,16 @@ export class GameRenderer {
         y: g.y + 42,
         draw: () => this.drawRoadblockBarricadeProps(g, engine),
       });
+    } else if (
+      engine.stageGadget &&
+      engine.stageGadget.kind === 'filibuster' &&
+      engine.stageGadget.activeTimer > 0
+    ) {
+      const g = engine.stageGadget;
+      drawables.push({
+        y: g.y + 34,
+        draw: () => this.drawFilibusterMountainProps(g, engine),
+      });
     }
 
     for (const tw of engine.towers) {
@@ -1658,12 +1948,30 @@ export class GameRenderer {
     this.drawFallingDeletes(engine);
     this.drawParticles(engine);
     this.drawComedyEffects(engine);
+    if (
+      engine.stageGadget &&
+      engine.stageGadget.kind === 'filibuster' &&
+      engine.stageGadget.activeTimer > 0
+    ) {
+      this.drawFilibusterActiveHudOverlay(engine.stageGadget, engine, ui);
+    }
     this.drawRendererSparks();
+    if (
+      engine.stageGadget &&
+      engine.stageGadget.kind === 'spotlight' &&
+      engine.stageGadget.activeTimer > 0
+    ) {
+      this.drawSpotlightAirOverlay(engine.stageGadget, engine);
+    }
     if (roadTheme === 'bridge') {
       this.drawTwilightFireflies(engine);
     } else if (roadTheme === 'furnace') {
       this.drawFurnaceOverheatSmoke(engine);
       this.drawMidnightFurnaceSparks(engine);
+    } else if (roadTheme === 'studio') {
+      this.drawStudioDustMotes(engine);
+    } else if (roadTheme === 'court') {
+      this.drawCourtSunMotes(engine);
     }
     this.drawFloatingTexts(engine);
 
@@ -1915,9 +2223,19 @@ export class GameRenderer {
     const theme = getRoadTheme(stage);
     const isBridge = theme === 'bridge';
     const isFurnace = theme === 'furnace';
+    const isStudio = theme === 'studio';
+    const isCourt = theme === 'court';
 
     // Opaque stage-matched base fill
-    sctx.fillStyle = isFurnace ? '#162033' : isBridge ? '#4a4e16' : '#477f2f';
+    sctx.fillStyle = isFurnace
+      ? '#162033'
+      : isStudio
+        ? '#191729'
+        : isCourt
+          ? '#d8cfb8'
+          : isBridge
+            ? '#4a4e16'
+            : '#477f2f';
     sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
     // 1. Hand-painted backdrop image (or crisp themed fallback gradient while loading)
@@ -1937,6 +2255,34 @@ export class GameRenderer {
       moonWash.addColorStop(0.48, 'rgba(56, 189, 248, 0.06)');
       moonWash.addColorStop(1, 'rgba(76, 29, 149, 0.24)');
       sctx.fillStyle = moonWash;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isStudio) {
+      const grad = sctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+      grad.addColorStop(0, '#1e1a2e');
+      grad.addColorStop(0.48, '#28223d');
+      grad.addColorStop(1, '#141122');
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      const studioWash = sctx.createRadialGradient(620, 355, 40, 620, 355, 760);
+      studioWash.addColorStop(0, 'rgba(251, 191, 36, 0.16)');
+      studioWash.addColorStop(0.5, 'rgba(244, 63, 94, 0.08)');
+      studioWash.addColorStop(1, 'rgba(15, 10, 28, 0.34)');
+      sctx.fillStyle = studioWash;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isCourt) {
+      const grad = sctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+      grad.addColorStop(0, '#ddd2b9');
+      grad.addColorStop(0.48, '#cfc3a7');
+      grad.addColorStop(1, '#a99c80');
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      const courtWash = sctx.createRadialGradient(260, 110, 48, 640, 360, 840);
+      courtWash.addColorStop(0, 'rgba(255, 246, 214, 0.28)');
+      courtWash.addColorStop(0.55, 'rgba(245, 158, 11, 0.07)');
+      courtWash.addColorStop(1, 'rgba(69, 48, 22, 0.22)');
+      sctx.fillStyle = courtWash;
       sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     } else if (isBridge) {
       const grad = sctx.createLinearGradient(0, 0, 0, LOGICAL_H);
@@ -1971,6 +2317,22 @@ export class GameRenderer {
       moonVignette.addColorStop(1, 'rgba(8, 12, 28, 0.30)');
       sctx.fillStyle = moonVignette;
       sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isStudio) {
+      const studioVignette = sctx.createRadialGradient(620, 330, 90, 640, 360, 860);
+      studioVignette.addColorStop(0, 'rgba(254, 240, 138, 0.09)');
+      studioVignette.addColorStop(0.45, 'rgba(244, 63, 94, 0.04)');
+      studioVignette.addColorStop(0.8, 'rgba(30, 16, 46, 0.14)');
+      studioVignette.addColorStop(1, 'rgba(10, 6, 20, 0.34)');
+      sctx.fillStyle = studioVignette;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    } else if (isCourt) {
+      const courtGlow = sctx.createRadialGradient(220, 86, 48, 640, 360, 880);
+      courtGlow.addColorStop(0, 'rgba(255, 244, 198, 0.18)');
+      courtGlow.addColorStop(0.48, 'rgba(251, 191, 36, 0.05)');
+      courtGlow.addColorStop(0.82, 'rgba(69, 46, 18, 0.07)');
+      courtGlow.addColorStop(1, 'rgba(28, 22, 16, 0.22)');
+      sctx.fillStyle = courtGlow;
+      sctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     } else if (isBridge) {
       const goldenHour = sctx.createRadialGradient(210, 95, 50, 640, 360, 860);
       goldenHour.addColorStop(0, 'rgba(255, 210, 128, 0.17)');
@@ -1997,7 +2359,178 @@ export class GameRenderer {
     const theme = getRoadTheme(stage);
     const isBridge = theme === 'bridge';
     const isFurnace = theme === 'furnace';
+    const isStudio = theme === 'studio';
+    const isCourt = theme === 'court';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
+
+    if (isStudio) {
+      // Day 4 (Studio Backlot): Gentle pulsing warm softbox & crimson/magenta neon studio rim glows near edges
+      const softPulseA = 0.76 + 0.24 * Math.sin(animT * 1.7);
+      const softPulseB = 0.76 + 0.24 * Math.sin(animT * 2.1 + 1.9);
+      const warmSoftbox = this.getGlowSprite(
+        'studio-softbox-warm',
+        128,
+        [
+          [0, 'rgba(254, 243, 199, 0.24)'],
+          [0.48, 'rgba(251, 191, 36, 0.10)'],
+          [1, 'rgba(25, 23, 41, 0)'],
+        ],
+        0.06
+      );
+      const crimsonNeon = this.getGlowSprite(
+        'studio-neon-crimson',
+        128,
+        [
+          [0, 'rgba(244, 63, 94, 0.22)'],
+          [0.52, 'rgba(217, 70, 239, 0.09)'],
+          [1, 'rgba(25, 23, 41, 0)'],
+        ],
+        0.06
+      );
+      const goldSpotPool = this.getGlowSprite(
+        'studio-center-pool',
+        128,
+        [
+          [0, 'rgba(254, 249, 195, 0.18)'],
+          [0.55, 'rgba(245, 158, 11, 0.07)'],
+          [1, 'rgba(25, 23, 41, 0)'],
+        ],
+        0.08
+      );
+
+      ctx.save();
+      if (warmSoftbox) {
+        // Aligned directly to the 4 painted corner studio softboxes on map-studio.webp
+        ctx.globalAlpha = softPulseA;
+        ctx.drawImage(warmSoftbox, 130 - 155, 68 - 135, 310, 270);
+        ctx.globalAlpha = softPulseB;
+        ctx.drawImage(warmSoftbox, 1054 - 155, 68 - 135, 310, 270);
+        ctx.globalAlpha = softPulseB * 0.92;
+        ctx.drawImage(warmSoftbox, 144 - 150, 610 - 130, 300, 260);
+        ctx.globalAlpha = softPulseA * 0.92;
+        ctx.drawImage(warmSoftbox, 1138 - 150, 610 - 130, 300, 260);
+      }
+      if (crimsonNeon) {
+        // Aligned to painted magenta/neon studio wall strips along top & bottom edges
+        ctx.globalAlpha = softPulseB * 0.85;
+        ctx.drawImage(crimsonNeon, 228 - 115, 52 - 90, 230, 180);
+        ctx.globalAlpha = softPulseA * 0.8;
+        ctx.drawImage(crimsonNeon, 616 - 120, 56 - 90, 240, 180);
+        ctx.globalAlpha = softPulseA * 0.85;
+        ctx.drawImage(crimsonNeon, 198 - 120, 650 - 95, 240, 190);
+        ctx.globalAlpha = softPulseB * 0.85;
+        ctx.drawImage(crimsonNeon, 1068 - 120, 650 - 95, 240, 190);
+      }
+      if (goldSpotPool) {
+        ctx.globalAlpha = 0.72 + 0.28 * Math.sin(animT * 2.4);
+        ctx.drawImage(goldSpotPool, 620 - 110, 355 - 110, 220, 220);
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (isCourt) {
+      // Day 5 (Grand Courthouse Plaza): Drifting golden sunbeams + animated rippling Scales Fountain water shimmer at (741, 338)
+      ctx.save();
+      // 3 subtle diagonal golden-hour sunbeam shafts drifting slowly across the marble plaza
+      for (let i = 0; i < 3; i++) {
+        const sweep = Math.sin(animT * 0.28 + i * 2.1) * 34;
+        const bx = 210 + i * 335 + sweep;
+        const beamW = 135 + (i % 2) * 38;
+        const alpha = 0.055 + 0.025 * Math.sin(animT * 0.8 + i * 1.7);
+        const beamGrad = ctx.createLinearGradient(bx, 0, bx + 260, LOGICAL_H);
+        beamGrad.addColorStop(0, `rgba(255, 248, 210, ${alpha * 1.4})`);
+        beamGrad.addColorStop(0.55, `rgba(253, 224, 71, ${alpha})`);
+        beamGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(bx - beamW * 0.5, 0);
+        ctx.lineTo(bx + beamW * 0.5, 0);
+        ctx.lineTo(bx + beamW * 0.5 + 290, LOGICAL_H);
+        ctx.lineTo(bx - beamW * 0.5 + 290, LOGICAL_H);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Animated rippling Scales Fountain water shimmer aligned pixel-perfectly inside painted turquoise basin at (741, 338)!
+      const fx = 741;
+      const fy = 338;
+      const waterHalo = this.getGlowSprite(
+        'court-fountain-aqua',
+        128,
+        [
+          [0, 'rgba(224, 242, 254, 0.22)'],
+          [0.52, 'rgba(56, 189, 248, 0.16)'],
+          [0.82, 'rgba(20, 184, 166, 0.08)'],
+          [1, 'rgba(14, 116, 144, 0)'],
+        ],
+        0.15
+      );
+      if (waterHalo) {
+        ctx.globalAlpha = 0.78 + 0.22 * Math.sin(animT * 2.2);
+        ctx.drawImage(waterHalo, fx - 58, fy - 44, 116, 88);
+      }
+
+      // Clip ripples cleanly inside the painted turquoise inner fountain oval so stone border & scales stay sharp
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(fx, fy - 2, 54, 38, 0, 0, Math.PI * 2);
+      ctx.clip();
+
+      // 3 expanding concentric translucent water ripples radiating out from the golden scales pedestal
+      for (let rIdx = 0; rIdx < 3; rIdx++) {
+        const rp = (animT * 0.55 + rIdx * 0.333) % 1;
+        const rx = 14 + rp * 40;
+        const ry = 9 + rp * 28;
+        const rAlpha = (1 - rp) * 0.58;
+        ctx.strokeStyle = `rgba(224, 250, 255, ${rAlpha})`;
+        ctx.lineWidth = 1.7 - rp * 0.75;
+        ctx.beginPath();
+        ctx.ellipse(fx, fy - 1, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Orbiting sunlit golden-aqua caustic glints shimmering on the turquoise water surface
+      for (let g = 0; g < 10; g++) {
+        const ang = (g / 10) * Math.PI * 2 + animT * 0.45;
+        const ringScale = g % 2 === 0 ? 0.76 : 0.48;
+        const gx = fx + Math.cos(ang) * 50 * ringScale;
+        const gy = fy - 2 + Math.sin(ang) * 34 * ringScale;
+        const tw = 0.32 + 0.68 * Math.max(0, Math.sin(animT * 4.0 + g * 1.9));
+        ctx.fillStyle =
+          g % 2 === 0 ? `rgba(255, 252, 230, ${0.78 * tw})` : `rgba(186, 242, 255, ${0.72 * tw})`;
+        ctx.beginPath();
+        ctx.ellipse(gx, gy, 3.4 * tw, 1.45 * tw, ang * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Soft golden glimmer halos on the painted courthouse lamp posts lining top & bottom margins
+      const lampGlow = this.getGlowSprite('court-lamp-warm', 64, [
+        [0, 'rgba(254, 249, 195, 0.38)'],
+        [0.48, 'rgba(251, 191, 36, 0.16)'],
+        [1, 'rgba(245, 158, 11, 0)'],
+      ]);
+      if (lampGlow) {
+        const lampPts: ReadonlyArray<[number, number]> = [
+          [132, 60],
+          [368, 56],
+          [912, 56],
+          [1148, 60],
+          [132, 642],
+          [352, 646],
+          [928, 646],
+          [1148, 642],
+        ];
+        for (let i = 0; i < lampPts.length; i++) {
+          const [lx, ly] = lampPts[i];
+          ctx.globalAlpha = 0.75 + 0.25 * Math.sin(animT * 3.4 + i * 1.3);
+          ctx.drawImage(lampGlow, lx - 32, ly - 32, 64, 64);
+        }
+      }
+      ctx.restore();
+      return;
+    }
 
     if (isFurnace) {
       // Drifting midnight server haze shadows (pre-baked soft cloud sprite)
@@ -2368,6 +2901,72 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  private drawStudioDustMotes(engine: GameEngine): void {
+    const ctx = this.ctx;
+    const t = engine.time > 0 ? engine.time : this.uiAnimTime;
+    const goldHalo = this.getGlowSprite('studio-mote-gold', 48, [
+      [0, 'rgba(254, 249, 195, 0.84)'],
+      [0.38, 'rgba(250, 204, 21, 0.38)'],
+      [1, 'rgba(245, 158, 11, 0)'],
+    ]);
+    const roseHalo = this.getGlowSprite('studio-mote-rose', 48, [
+      [0, 'rgba(255, 228, 230, 0.78)'],
+      [0.4, 'rgba(244, 63, 94, 0.34)'],
+      [1, 'rgba(217, 70, 239, 0)'],
+    ]);
+
+    ctx.save();
+    for (const m of STUDIO_DUST_MOTES) {
+      const x = m.baseX + Math.sin(t * m.speedX + m.phase) * m.ampX;
+      const y = m.baseY + Math.cos(t * m.speedY + m.phase * 1.29) * m.ampY;
+      const pulse = 0.26 + 0.74 * (0.5 + 0.5 * Math.sin(t * m.pulseSpeed + m.phase));
+      const haloR = m.radius * (4.0 + pulse * 2.0);
+      const sprite = m.tone === 'rose' ? roseHalo : goldHalo;
+      if (sprite) {
+        ctx.globalAlpha = pulse * 0.78;
+        ctx.drawImage(sprite, x - haloR, y - haloR, haloR * 2, haloR * 2);
+      }
+      ctx.globalAlpha = 0.5 + 0.45 * pulse;
+      ctx.fillStyle =
+        m.tone === 'rose' ? '#ffe4e6' : m.tone === 'champagne' ? '#fffbeb' : '#fef08a';
+      ctx.beginPath();
+      ctx.arc(x, y, m.radius * (0.58 + 0.38 * pulse), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private drawCourtSunMotes(engine: GameEngine): void {
+    const ctx = this.ctx;
+    const t = engine.time > 0 ? engine.time : this.uiAnimTime;
+    const sunHalo = this.getGlowSprite('court-mote-sun', 48, [
+      [0, 'rgba(255, 251, 235, 0.85)'],
+      [0.42, 'rgba(253, 224, 71, 0.34)'],
+      [1, 'rgba(217, 119, 6, 0)'],
+    ]);
+
+    ctx.save();
+    const wrapW = LOGICAL_W + 64;
+    const wrapH = LOGICAL_H - 64;
+    for (const m of COURT_SUN_MOTES) {
+      const x = ((m.baseX + t * m.driftX) % wrapW) - 32;
+      const rawY = (((m.baseY + t * m.driftY) % wrapH) + wrapH) % wrapH;
+      const y = 32 + rawY + Math.sin(t * m.swaySpeed + m.phase) * m.swayAmp;
+      const pulse = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * m.pulseSpeed + m.phase));
+      const haloR = m.radius * (3.6 + pulse * 1.8);
+      if (sunHalo) {
+        ctx.globalAlpha = pulse * 0.65;
+        ctx.drawImage(sunHalo, x - haloR, y - haloR, haloR * 2, haloR * 2);
+      }
+      ctx.globalAlpha = 0.52 + 0.42 * pulse;
+      ctx.fillStyle = m.warm ? '#fef9c3' : '#ffffff';
+      ctx.beginPath();
+      ctx.arc(x, y, m.radius * (0.55 + 0.4 * pulse), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   private drawBrookHighlights(engine: GameEngine): void {
     const ctx = this.ctx;
     const t = engine.time;
@@ -2453,6 +3052,8 @@ export class GameRenderer {
     const theme = getRoadTheme(stage);
     const isBridge = theme === 'bridge';
     const isFurnace = theme === 'furnace';
+    const isStudio = theme === 'studio';
+    const isCourt = theme === 'court';
 
     const strokeStaticPaths = (
       width: number,
@@ -2498,6 +3099,368 @@ export class GameRenderer {
       sctx.fill();
       sctx.restore();
     };
+
+    if (isStudio) {
+      // Stage 4 (Livestream Studio Backlot): Dark-slate backstage asphalt + crimson & warm velvet-gold red-carpet trim!
+      strokeStaticPaths(72, 'rgba(10, 8, 22, 0.50)', undefined, 2.2);
+      strokeStaticPaths(63, '#171222', undefined, 1.2);
+      strokeStaticPaths(57, '#881337', undefined, 0.4); // Rich theater-crimson outer velvet piping
+      strokeStaticPaths(51, '#b45309', undefined, 0.2); // Warm velvet-gold trim inset
+      strokeStaticPaths(46, '#262b3d', undefined, -0.2); // Dark-slate studio backstage asphalt
+      strokeStaticPaths(38, '#30374d', undefined, -0.5);
+      strokeStaticPaths(22, 'rgba(226, 232, 240, 0.12)', undefined, -0.8);
+      strokeStaticPaths(1.6, 'rgba(251, 191, 36, 0.20)', [14, 18], 0);
+
+      // Clean non-overlapping velvet-crimson & warm gold red-carpet trim ribbons hugging both road curbs
+      sctx.save();
+      sctx.lineCap = 'round';
+      sctx.lineJoin = 'round';
+      const strokeStrip = (strip: FiberEdgeStrip) => {
+        if (strip.path2d) {
+          sctx.stroke(strip.path2d);
+        } else {
+          sctx.beginPath();
+          strip.points.forEach((p, idx) => {
+            if (idx === 0) sctx.moveTo(p.x, p.y);
+            else sctx.lineTo(p.x, p.y);
+          });
+          sctx.stroke();
+        }
+      };
+      for (const strip of scenery.fiberEdgeStrips) {
+        sctx.strokeStyle = '#9f1239';
+        sctx.lineWidth = 4.2;
+        strokeStrip(strip);
+
+        sctx.strokeStyle = '#f59e0b';
+        sctx.lineWidth = 1.6;
+        strokeStrip(strip);
+
+        sctx.strokeStyle = 'rgba(254, 240, 138, 0.65)';
+        sctx.lineWidth = 1.0;
+        sctx.setLineDash([7, 9]);
+        strokeStrip(strip);
+        sctx.setLineDash([]);
+      }
+      sctx.restore();
+
+      // Subtle studio rubber cable crossing bands laid neatly across the backstage asphalt
+      sctx.save();
+      for (const cab of scenery.studioCables) {
+        sctx.save();
+        sctx.translate(cab.x, cab.y);
+        sctx.rotate(cab.ang + Math.PI / 2);
+        const cw = cab.width;
+        const ch = 9.5;
+
+        // Ground contact shadow
+        sctx.fillStyle = 'rgba(6, 8, 18, 0.56)';
+        sctx.beginPath();
+        sctx.roundRect(-cw / 2, -ch / 2 + 1.4, cw, ch, 2.2);
+        sctx.fill();
+
+        // Heavy matte black rubber cable ramp body
+        sctx.fillStyle = '#181b26';
+        sctx.strokeStyle = '#090b12';
+        sctx.lineWidth = 1.2;
+        sctx.beginPath();
+        sctx.roundRect(-cw / 2, -ch / 2, cw, ch, 2);
+        sctx.fill();
+        sctx.stroke();
+
+        // Subtle recessed 3-channel studio cable grooves
+        sctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+        sctx.lineWidth = 1;
+        for (const gy of [-2.3, 0, 2.3]) {
+          sctx.beginPath();
+          sctx.moveTo(-cw / 2 + 5, gy);
+          sctx.lineTo(cw / 2 - 5, gy);
+          sctx.stroke();
+        }
+
+        // Studio gaffer/safety amber edge caps
+        sctx.fillStyle = cab.striped ? '#eab308' : '#b45309';
+        sctx.fillRect(-cw / 2 + 1.5, -ch / 2 + 1.2, 4.5, ch - 2.4);
+        sctx.fillRect(cw / 2 - 6, -ch / 2 + 1.2, 4.5, ch - 2.4);
+        sctx.restore();
+      }
+      sctx.restore();
+
+      // Fine slate asphalt mica & warm gold dust speckles
+      sctx.save();
+      for (const pb of scenery.roadPebbles) {
+        if (Math.hypot(pb.x - 620, pb.y - 355) < 52) continue;
+        sctx.save();
+        sctx.translate(pb.x, pb.y);
+        sctx.rotate(pb.rot);
+        sctx.fillStyle =
+          pb.shade > 0.62 ? 'rgba(253, 224, 71, 0.16)' : 'rgba(10, 12, 22, 0.34)';
+        sctx.beginPath();
+        sctx.ellipse(0, 0, pb.rx * 0.62, pb.ry * 0.62, 0, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.restore();
+      }
+      sctx.restore();
+
+      // Central Spotlight Pedestal Ring around (620, 355)
+      if (scenery.studioPedestalCenter) {
+        const px = scenery.studioPedestalCenter.x;
+        const py = scenery.studioPedestalCenter.y;
+        sctx.save();
+        sctx.translate(px, py);
+
+        // Floor shadow & outer brushed-brass soundstage turntable ring
+        sctx.fillStyle = 'rgba(8, 6, 18, 0.56)';
+        sctx.beginPath();
+        sctx.arc(0, 3, 47, 0, Math.PI * 2);
+        sctx.fill();
+
+        const rimGrad = sctx.createRadialGradient(-8, -8, 6, 0, 0, 44);
+        rimGrad.addColorStop(0, '#37304d');
+        rimGrad.addColorStop(0.65, '#211c33');
+        rimGrad.addColorStop(1, '#141022');
+        sctx.fillStyle = rimGrad;
+        sctx.strokeStyle = '#d97706';
+        sctx.lineWidth = 2.6;
+        sctx.beginPath();
+        sctx.arc(0, 0, 43.5, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.stroke();
+
+        // Inner velvet-crimson & gold soundstage accent ring
+        sctx.strokeStyle = 'rgba(190, 18, 60, 0.72)';
+        sctx.lineWidth = 3.2;
+        sctx.beginPath();
+        sctx.arc(0, 0, 36.5, 0, Math.PI * 2);
+        sctx.stroke();
+
+        sctx.strokeStyle = 'rgba(254, 240, 138, 0.52)';
+        sctx.lineWidth = 1.2;
+        sctx.setLineDash([6, 6]);
+        sctx.beginPath();
+        sctx.arc(0, 0, 32, 0, Math.PI * 2);
+        sctx.stroke();
+        sctx.setLineDash([]);
+
+        // 4 studio floor gaffer-tape registration marks around the turntable
+        sctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+        sctx.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2 + Math.PI / 4;
+          sctx.save();
+          sctx.rotate(a);
+          sctx.beginPath();
+          sctx.moveTo(47, -5);
+          sctx.lineTo(52, -5);
+          sctx.lineTo(52, 5);
+          sctx.stroke();
+          sctx.restore();
+        }
+        sctx.restore();
+      }
+      return;
+    }
+
+    if (isCourt) {
+      // Stage 5 (Grand Courthouse Plaza): Ivory-cream & pale-gold marble flagstones with dark-bronze borders!
+      strokeStaticPaths(70, 'rgba(42, 32, 20, 0.34)', undefined, 2.2);
+      strokeStaticPaths(61, '#3b2e20', undefined, 1.2); // Dignified dark-bronze curb border
+      strokeStaticPaths(55, '#926f3c', undefined, 0.4); // Burnished gold-bronze bevel trim
+      strokeStaticPaths(49, '#c8b48c', undefined, 0.2); // Pale-gold marble mortar base
+      strokeStaticPaths(44, '#ece3cf', undefined, -0.3); // Ivory-cream marble roadway
+      strokeStaticPaths(26, 'rgba(255, 252, 242, 0.44)', undefined, -0.8);
+      strokeStaticPaths(1.5, 'rgba(146, 111, 60, 0.26)', [16, 14], 0);
+
+      // Individual grand ivory-cream & pale-gold marble flagstones (baked once!)
+      sctx.save();
+      for (const slab of scenery.cobbleSlabs) {
+        sctx.save();
+        sctx.translate(slab.x, slab.y);
+        sctx.rotate(slab.rot);
+
+        // Subtle stone tile seam shadow
+        sctx.fillStyle = 'rgba(66, 50, 30, 0.32)';
+        sctx.beginPath();
+        sctx.roundRect(-slab.w / 2 + 0.6, -slab.h / 2 + 0.9, slab.w, slab.h, 2.2);
+        sctx.fill();
+
+        const fill =
+          slab.tone < 0.3
+            ? '#f3ecdd'
+            : slab.tone < 0.62
+              ? '#ebe0c9'
+              : slab.tone < 0.85
+                ? '#e3d5b7'
+                : '#efe6d2';
+        sctx.fillStyle = fill;
+        sctx.strokeStyle = 'rgba(104, 78, 46, 0.42)';
+        sctx.lineWidth = 1.05;
+        sctx.beginPath();
+        sctx.roundRect(-slab.w / 2, -slab.h / 2, slab.w, slab.h, 2);
+        sctx.fill();
+        sctx.stroke();
+
+        // Crisp sunlit alabaster top bevel sheen
+        sctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+        sctx.lineWidth = 0.9;
+        sctx.beginPath();
+        sctx.moveTo(-slab.w / 2 + 2, -slab.h / 2 + 1.1);
+        sctx.lineTo(slab.w / 2 - 2, -slab.h / 2 + 1.1);
+        sctx.stroke();
+
+        // Occasional delicate pale-gold marble veining
+        if (slab.moss) {
+          sctx.strokeStyle = 'rgba(180, 134, 58, 0.28)';
+          sctx.lineWidth = 0.9;
+          sctx.beginPath();
+          sctx.moveTo(-slab.w * 0.32, slab.h * 0.16);
+          sctx.quadraticCurveTo(0, -slab.h * 0.14, slab.w * 0.32, slab.h * 0.08);
+          sctx.stroke();
+        }
+        sctx.restore();
+      }
+      sctx.restore();
+
+      // Ornate Central Courthouse Mosaic Plaza at (490, 355) beneath the Filibuster Podium
+      if (scenery.courtPlazaCenter) {
+        const cx = scenery.courtPlazaCenter.x;
+        const cy = scenery.courtPlazaCenter.y;
+        sctx.save();
+        sctx.translate(cx, cy);
+
+        sctx.fillStyle = 'rgba(42, 32, 20, 0.32)';
+        sctx.beginPath();
+        sctx.arc(0, 3, 50, 0, Math.PI * 2);
+        sctx.fill();
+
+        sctx.fillStyle = '#3b2e20';
+        sctx.beginPath();
+        sctx.arc(0, 1, 47.5, 0, Math.PI * 2);
+        sctx.fill();
+
+        sctx.fillStyle = '#a17c43';
+        sctx.beginPath();
+        sctx.arc(0, 0, 44.5, 0, Math.PI * 2);
+        sctx.fill();
+
+        const marbleGrad = sctx.createRadialGradient(-8, -8, 4, 0, 0, 42);
+        marbleGrad.addColorStop(0, '#fbf8f0');
+        marbleGrad.addColorStop(0.62, '#ede3ce');
+        marbleGrad.addColorStop(1, '#d9c8a5');
+        sctx.fillStyle = marbleGrad;
+        sctx.beginPath();
+        sctx.arc(0, 0, 41.5, 0, Math.PI * 2);
+        sctx.fill();
+
+        // 8 dignified bronze radial mosaic seams
+        sctx.strokeStyle = 'rgba(92, 68, 38, 0.38)';
+        sctx.lineWidth = 1.25;
+        sctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          sctx.moveTo(Math.cos(a) * 26, Math.sin(a) * 26);
+          sctx.lineTo(Math.cos(a) * 41.5, Math.sin(a) * 41.5);
+        }
+        sctx.stroke();
+
+        sctx.strokeStyle = 'rgba(180, 134, 58, 0.65)';
+        sctx.lineWidth = 1.8;
+        sctx.beginPath();
+        sctx.arc(0, 0, 29, 0, Math.PI * 2);
+        sctx.stroke();
+        sctx.restore();
+      }
+
+      // Fine pale-gold & bronze stone speckles along courthouse flagstones
+      sctx.save();
+      for (const pb of scenery.roadPebbles) {
+        if (Math.hypot(pb.x - 490, pb.y - 355) < 48) continue;
+        sctx.save();
+        sctx.translate(pb.x, pb.y);
+        sctx.rotate(pb.rot);
+        sctx.fillStyle =
+          pb.shade > 0.55 ? 'rgba(255, 253, 245, 0.42)' : 'rgba(120, 92, 54, 0.24)';
+        sctx.beginPath();
+        sctx.ellipse(0, 0, pb.rx * 0.62, pb.ry * 0.62, 0, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.restore();
+      }
+      sctx.restore();
+
+      // Velvet-rope brass press stanchions lining courthouse edges (baked once!)
+      sctx.save();
+      for (const pair of scenery.courtStanchions) {
+        const midX = (pair.x1 + pair.x2) * 0.5;
+        const midY = (pair.y1 + pair.y2) * 0.5 + 8.5;
+
+        // Rope ground shadow
+        sctx.strokeStyle = 'rgba(30, 22, 14, 0.30)';
+        sctx.lineWidth = 3.2;
+        sctx.lineCap = 'round';
+        sctx.beginPath();
+        sctx.moveTo(pair.x1, pair.y1 + 2);
+        sctx.quadraticCurveTo(midX, midY + 3, pair.x2, pair.y2 + 2);
+        sctx.stroke();
+
+        // Draped crimson velvet rope
+        sctx.strokeStyle = '#7f1d1d';
+        sctx.lineWidth = 4.6;
+        sctx.beginPath();
+        sctx.moveTo(pair.x1, pair.y1 - 12);
+        sctx.quadraticCurveTo(midX, midY - 12, pair.x2, pair.y2 - 12);
+        sctx.stroke();
+
+        sctx.strokeStyle = '#dc2626';
+        sctx.lineWidth = 2.4;
+        sctx.beginPath();
+        sctx.moveTo(pair.x1, pair.y1 - 12.6);
+        sctx.quadraticCurveTo(midX, midY - 12.6, pair.x2, pair.y2 - 12.6);
+        sctx.stroke();
+
+        // Flanking polished brass stanchion posts
+        for (const [px, py] of [
+          [pair.x1, pair.y1],
+          [pair.x2, pair.y2],
+        ]) {
+          sctx.fillStyle = 'rgba(30, 22, 14, 0.42)';
+          sctx.beginPath();
+          sctx.ellipse(px, py + 2.5, 7, 3.2, 0, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.fillStyle = '#926f3c';
+          sctx.strokeStyle = '#2c2014';
+          sctx.lineWidth = 1.4;
+          sctx.beginPath();
+          sctx.ellipse(px, py + 0.5, 5.5, 2.5, 0, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.stroke();
+
+          sctx.strokeStyle = '#451a03';
+          sctx.lineWidth = 4.2;
+          sctx.beginPath();
+          sctx.moveTo(px, py);
+          sctx.lineTo(px, py - 15);
+          sctx.stroke();
+
+          sctx.strokeStyle = '#facc15';
+          sctx.lineWidth = 2.1;
+          sctx.beginPath();
+          sctx.moveTo(px, py);
+          sctx.lineTo(px, py - 15);
+          sctx.stroke();
+
+          sctx.fillStyle = '#fef08a';
+          sctx.strokeStyle = '#78350f';
+          sctx.lineWidth = 1.2;
+          sctx.beginPath();
+          sctx.arc(px, py - 16, 3.2, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.stroke();
+        }
+      }
+      sctx.restore();
+      return;
+    }
 
     if (isFurnace) {
       // Stage 3 (4 AM Server Furnace): Static Dark-Obsidian Circuit-Stone Road & Beveled Slabs
@@ -2711,6 +3674,8 @@ export class GameRenderer {
     const theme = getRoadTheme(stage);
     const isBridge = theme === 'bridge';
     const isFurnace = theme === 'furnace';
+    const isStudio = theme === 'studio';
+    const isCourt = theme === 'court';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
 
     const strokeDynamicPaths = (
@@ -2758,7 +3723,9 @@ export class GameRenderer {
         const alpha = laneOpen ? 0.52 : 0.24;
         ctx.strokeStyle = isFurnace
           ? `rgba(103, 232, 249, ${alpha})`
-          : `rgba(254, 240, 138, ${alpha})`;
+          : isCourt
+            ? `rgba(161, 98, 7, ${Math.min(0.82, alpha * 1.25)})`
+            : `rgba(254, 240, 138, ${alpha})`;
         ctx.lineWidth = 2.6;
         for (let d = 55 + shift; d < path.totalLength - 75; d += spacing) {
           let i = 0;
@@ -2778,6 +3745,58 @@ export class GameRenderer {
         }
       }
       ctx.restore();
+    }
+
+    if (isStudio) {
+      // Animated warm studio spotlight pedestal LED bulbs orbiting (620, 355)
+      if (scenery.studioPedestalCenter) {
+        const px = scenery.studioPedestalCenter.x;
+        const py = scenery.studioPedestalCenter.y;
+        ctx.save();
+        ctx.translate(px, py);
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2 + animT * 0.25;
+          const bx = Math.cos(a) * 39.8;
+          const by = Math.sin(a) * 39.8;
+          const tw = 0.45 + 0.55 * Math.sin(animT * 4.2 + i * 0.9);
+          ctx.fillStyle =
+            i % 3 === 0
+              ? `rgba(251, 113, 133, ${0.55 + 0.4 * tw})`
+              : `rgba(254, 240, 138, ${0.55 + 0.4 * tw})`;
+          ctx.beginPath();
+          ctx.arc(bx, by, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      if (engine.waveIndex === 0) {
+        strokeDynamicPaths(3, 'rgba(253, 224, 71, 0.42)', [10, 18], -animT * 34);
+      }
+      return;
+    }
+
+    if (isCourt) {
+      // Subtle animated golden shimmer on central Courthouse Mosaic Plaza at (490, 355)
+      if (scenery.courtPlazaCenter) {
+        const cx = scenery.courtPlazaCenter.x;
+        const cy = scenery.courtPlazaCenter.y;
+        const sh = 0.65 + 0.35 * Math.sin(animT * 2.4);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = `rgba(217, 159, 44, ${0.42 + 0.22 * sh})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 8]);
+        ctx.lineDashOffset = -animT * 12;
+        ctx.beginPath();
+        ctx.arc(0, 0, 35, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+      if (engine.waveIndex === 0) {
+        strokeDynamicPaths(3, 'rgba(180, 118, 28, 0.46)', [10, 18], -animT * 32);
+      }
+      return;
     }
 
     if (isFurnace) {
@@ -3596,6 +4615,8 @@ export class GameRenderer {
     const theme = getRoadTheme(stage);
     const isBridge = theme === 'bridge';
     const isFurnace = theme === 'furnace';
+    const isStudio = theme === 'studio';
+    const isCourt = theme === 'court';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
 
     // Crisp entry gate stone/wood/obsidian-portal bollards flanking the left road entrances
@@ -3707,22 +4728,65 @@ export class GameRenderer {
             ctx.fill();
           }
 
-          // Carved medieval gate pillar
-          ctx.fillStyle = active ? (isBridge ? '#6b7280' : '#78716c') : '#64748b';
-          ctx.strokeStyle = '#1c1917';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(bx - 7, by - 14, 14, 18, 3);
-          ctx.fill();
-          ctx.stroke();
+          // Carved medieval / studio / courthouse gate pillar
+          if (isStudio) {
+            const lp = 0.72 + 0.28 * Math.sin(animT * 4.5 + dy);
+            if (active) {
+              const halo = ctx.createRadialGradient(bx, by - 14, 2, bx, by - 14, 24);
+              halo.addColorStop(0, `rgba(244, 63, 94, ${0.46 * lp})`);
+              halo.addColorStop(0.55, `rgba(250, 204, 21, ${0.20 * lp})`);
+              halo.addColorStop(1, 'rgba(244, 63, 94, 0)');
+              ctx.fillStyle = halo;
+              ctx.beginPath();
+              ctx.arc(bx, by - 14, 24, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = '#27223a';
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 1.9;
+            ctx.beginPath();
+            ctx.roundRect(bx - 7, by - 14, 14, 18, 3);
+            ctx.fill();
+            ctx.stroke();
 
-          // Glowing golden lantern cap (extra radiant when VIP is on lane!)
-          const capGlow = vipOnLane ? '#fde047' : active ? '#fbbf24' : '#94a3b8';
-          ctx.fillStyle = capGlow;
-          ctx.beginPath();
-          ctx.arc(bx, by - 14, vipOnLane ? 5.5 : 4, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+            ctx.fillStyle = vipOnLane ? '#fde047' : active ? '#fb7185' : '#64748b';
+            ctx.strokeStyle = '#181024';
+            ctx.beginPath();
+            ctx.arc(bx, by - 14, vipOnLane ? 5.5 : 4.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else if (isCourt) {
+            ctx.fillStyle = active ? '#ece3cf' : '#cbd5e1';
+            ctx.strokeStyle = '#5c462c';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(bx - 7.5, by - 15, 15, 19, 2.5);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = vipOnLane ? '#fde047' : active ? '#eab308' : '#94a3b8';
+            ctx.strokeStyle = '#451a03';
+            ctx.beginPath();
+            ctx.arc(bx, by - 15, vipOnLane ? 5.6 : 4.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = active ? (isBridge ? '#6b7280' : '#78716c') : '#64748b';
+            ctx.strokeStyle = '#1c1917';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(bx - 7, by - 14, 14, 18, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            // Glowing golden lantern cap (extra radiant when VIP is on lane!)
+            const capGlow = vipOnLane ? '#fde047' : active ? '#fbbf24' : '#94a3b8';
+            ctx.fillStyle = capGlow;
+            ctx.beginPath();
+            ctx.arc(bx, by - 14, vipOnLane ? 5.5 : 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
         }
       }
 
@@ -3836,21 +4900,36 @@ export class GameRenderer {
       ctx.ellipse(2, 26, 12, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Wooden post
-      ctx.fillStyle = isBridge ? '#573b24' : '#6d4726';
-      ctx.strokeStyle = '#26170b';
+      // Wooden / Studio / Courthouse post & plaque
+      ctx.fillStyle = isStudio ? '#27223a' : isCourt ? '#6b4226' : isBridge ? '#573b24' : '#6d4726';
+      ctx.strokeStyle = isStudio ? '#0f0c1a' : '#26170b';
       ctx.lineWidth = 2;
       ctx.fillRect(-4, -2, 8, 28);
       ctx.strokeRect(-4, -2, 8, 28);
 
-      // Arrow-tipped wooden signboard (auto-sized for all 18 languages)
+      // Arrow-tipped signboard (auto-sized for all 18 languages)
       const signFont = '800 11px system-ui, -apple-system, sans-serif';
       ctx.font = signFont;
       const textW = ctx.measureText(label).width;
       const leftX = -43;
       const rightX = Math.max(36, Math.min(88, Math.ceil(leftX + 14 + textW + 10)));
       const tipX = rightX + 10;
-      ctx.fillStyle = active ? (isBridge ? '#fde68a' : '#fef3c7') : '#cbd5e1';
+      ctx.fillStyle = active
+        ? isStudio
+          ? '#1e162e'
+          : isCourt
+            ? '#451a03'
+            : isBridge
+              ? '#fde68a'
+              : '#fef3c7'
+        : '#cbd5e1';
+      ctx.strokeStyle = active
+        ? isStudio
+          ? '#f59e0b'
+          : isCourt
+            ? '#eab308'
+            : '#26170b'
+        : '#475569';
       ctx.beginPath();
       ctx.moveTo(leftX, -19);
       ctx.lineTo(rightX, -19);
@@ -3861,16 +4940,20 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Nail rivets
-      ctx.fillStyle = '#475569';
+      // Nail / Studio ON-AIR LED / Brass Courthouse rivet
+      ctx.fillStyle = isStudio && active ? '#fb7185' : isCourt && active ? '#fde047' : '#475569';
       ctx.beginPath();
-      ctx.arc(leftX + 7, -7.5, 1.8, 0, Math.PI * 2);
+      ctx.arc(leftX + 7, -7.5, isStudio && active ? 2.4 : 1.8, 0, Math.PI * 2);
       ctx.fill();
 
       const textLeft = leftX + 12;
       const maxTextW = Math.max(58, rightX - textLeft - 2);
       const textCx = (textLeft + rightX) / 2;
-      ctx.fillStyle = active ? '#1e293b' : '#475569';
+      ctx.fillStyle = active
+        ? isStudio || isCourt
+          ? '#fef3c7'
+          : '#1e293b'
+        : '#475569';
       ctx.font = signFont;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -4429,6 +5512,149 @@ export class GameRenderer {
         ctx.lineTo(cx - side * 8, cy + 8);
         ctx.stroke();
       }
+    } else if (g.kind === 'spotlight') {
+      // Day 4 Ring-Light Spotlight: blazing golden-white illuminated stage pool & sweeping cones across g.radius (220px)!
+      const shimmer = 0.86 + 0.14 * Math.sin(t * 7.2);
+      const spotGrad = ctx.createRadialGradient(0, 0, 14, 0, 0, g.radius);
+      spotGrad.addColorStop(0, `rgba(255, 253, 232, ${0.34 * fade * shimmer})`);
+      spotGrad.addColorStop(0.42, `rgba(254, 240, 138, ${0.21 * fade})`);
+      spotGrad.addColorStop(0.78, `rgba(250, 204, 21, ${0.13 * fade})`);
+      spotGrad.addColorStop(0.94, `rgba(251, 191, 36, ${0.22 * fade * shimmer})`);
+      spotGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.fillStyle = spotGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dual sweeping golden-white studio spotlight wedges rotating across the floor zone
+      const sweepA = t * 1.15;
+      for (let w = 0; w < 2; w++) {
+        const a0 = sweepA + w * Math.PI;
+        const wedgeGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, g.radius);
+        wedgeGrad.addColorStop(0, `rgba(255, 255, 245, ${0.24 * fade})`);
+        wedgeGrad.addColorStop(0.7, `rgba(254, 240, 138, ${0.14 * fade})`);
+        wedgeGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = wedgeGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, g.radius, a0 - 0.42, a0 + 0.42);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Outer golden-white ring-light aperture perimeter + live duration arc
+      ctx.strokeStyle = `rgba(254, 249, 195, ${0.88 * fade})`;
+      ctx.lineWidth = 3.0;
+      ctx.setLineDash([18, 10]);
+      ctx.lineDashOffset = -t * 48;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = `rgba(250, 204, 21, ${0.78 * fade})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius * 0.84, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * activeFrac);
+      ctx.stroke();
+
+      // Sparkling ground lens-flare bokeh rings & warm studio shimmer motes
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2 + t * (0.36 + (i % 3) * 0.1);
+        const dist = (0.28 + hash01(i * 23.7 + 4.1) * 0.64) * g.radius;
+        const px = Math.cos(ang) * dist;
+        const py = Math.sin(ang) * dist;
+        const tw = 0.45 + 0.55 * Math.sin(t * 5.8 + i * 1.7);
+        if (i % 3 === 0) {
+          ctx.strokeStyle = `rgba(255, 251, 235, ${0.42 * tw * fade})`;
+          ctx.fillStyle = `rgba(254, 240, 138, ${0.12 * tw * fade})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(px, py, 7 + (i % 4) * 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          this.drawFourPointStar(px, py, 4.2 * tw + 1.2, `rgba(255, 253, 230, ${0.85 * fade})`);
+        }
+      }
+    } else if (g.kind === 'filibuster') {
+      // Day 5 Legal Filibuster: parchment-gold injunction zone + red "PENDING REVIEW" wax-seal ring + swirling fine-print pages!
+      const pulse = 0.86 + 0.14 * Math.sin(t * 6.4);
+      const legalGrad = ctx.createRadialGradient(0, 0, 16, 0, 0, g.radius);
+      legalGrad.addColorStop(0, `rgba(254, 243, 199, ${0.30 * fade})`);
+      legalGrad.addColorStop(0.55, `rgba(245, 158, 11, ${0.15 * fade})`);
+      legalGrad.addColorStop(0.88, `rgba(220, 38, 38, ${0.22 * fade * pulse})`);
+      legalGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+      ctx.fillStyle = legalGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crimson "PENDING REVIEW" wax-seal perimeter ring
+      ctx.strokeStyle = `rgba(127, 29, 29, ${0.72 * fade})`;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(220, 38, 38, ${0.92 * fade})`;
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([16, 10]);
+      ctx.lineDashOffset = t * 34;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Inner burnished-gold active injunction duration arc
+      ctx.strokeStyle = `rgba(250, 204, 21, ${0.82 * fade})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.radius - 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * activeFrac);
+      ctx.stroke();
+
+      // 6 scalloped crimson wax-seal stamps orbiting the perimeter ring
+      for (let s = 0; s < 6; s++) {
+        const a = (s / 6) * Math.PI * 2 + t * 0.45;
+        const sx = Math.cos(a) * g.radius;
+        const sy = Math.sin(a) * g.radius;
+        ctx.fillStyle = `rgba(185, 28, 28, ${0.95 * fade})`;
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.88 * fade})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = `rgba(254, 226, 226, ${0.85 * fade})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 16 swirling 10,000-page legal fine-print sheets orbiting across the filibuster zone
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2 + t * (0.85 + (i % 3) * 0.22);
+        const dist = (0.26 + hash01(i * 31.1 + 2.7) * 0.68) * g.radius;
+        const px = Math.cos(ang) * dist;
+        const py = Math.sin(ang) * dist;
+        ctx.save();
+        ctx.globalAlpha = fade * (0.68 + 0.28 * Math.sin(t * 5 + i));
+        ctx.translate(px, py);
+        ctx.rotate(ang + t * 2.4 + i);
+        ctx.fillStyle = '#fffbeb';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 1;
+        ctx.fillRect(-5.2, -6.8, 10.4, 13.6);
+        ctx.strokeRect(-5.2, -6.8, 10.4, 13.6);
+        // Tiny red legal header + dense fine-print lines
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-3.6, -5.0, 5.2, 1.4);
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(-3.6, -2.2, 7.2, 1.0);
+        ctx.fillRect(-3.6, 0.2, 6.4, 1.0);
+        ctx.fillRect(-3.6, 2.6, 6.8, 1.0);
+        ctx.restore();
+      }
     } else {
       // Day 3 Server Reboot: crisp icy-blue coolant field shimmer across g.radius!
       const shimmer = 0.8 + 0.2 * Math.sin(t * 7.5);
@@ -4475,6 +5701,269 @@ export class GameRenderer {
         }
       }
     }
+
+    ctx.restore();
+  }
+
+  private drawFilibusterMountainProps(g: StageGadgetState, engine: GameEngine): void {
+    const ctx = this.ctx;
+    const t = engine.time > 0 ? engine.time : this.uiAnimTime;
+    const fade = Math.min(1, g.activeTimer * 2.5);
+    const popT = Math.min(1, (g.maxActive - g.activeTimer) / 0.22);
+    const dropOffset = (1 - Math.pow(popT, 0.55)) * -34;
+
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.translate(g.x, g.y + dropOffset);
+
+    // Wide contact shadow under towering legal paper mountain
+    ctx.fillStyle = 'rgba(28, 20, 12, 0.44)';
+    ctx.beginPath();
+    ctx.ellipse(0, 16, 48, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Helper: draw one hefty stack of 10,000-page ivory legal reams + mahogany binder cover
+    const drawPaperStack = (ox: number, oy: number, w: number, h: number, tilt: number, redCover: boolean) => {
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.rotate(tilt);
+
+      // Mahogany / crimson base binder board
+      ctx.fillStyle = redCover ? '#7f1d1d' : '#5c2d0e';
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 - 1.5, -h - 2, w + 3, h + 5, 2.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Dense stacked ivory fine-print paper block
+      ctx.fillStyle = '#fef9e7';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, -h, w, h, 1.8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Horizontal ruled page-layer seams
+      ctx.strokeStyle = 'rgba(146, 111, 60, 0.45)';
+      ctx.lineWidth = 0.9;
+      for (let py = -h + 4; py < -2; py += 4.2) {
+        ctx.beginPath();
+        ctx.moveTo(-w / 2 + 2, py);
+        ctx.lineTo(w / 2 - 2, py);
+        ctx.stroke();
+      }
+
+      // Red legal exhibit sticky-note tabs poking out the sides
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(w / 2 - 1, -h * 0.72, 4.5, 3.2);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-w / 2 - 3.5, -h * 0.42, 4.5, 3.2);
+
+      // Top cover sheet angled perspective cap
+      ctx.fillStyle = '#fffdf7';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 - 1, -h - 5, w + 2, 7.5, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny crimson "FINE PRINT" title line on top sheet
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(-w * 0.32, -h - 2.4, w * 0.64, 1.8);
+      ctx.restore();
+    };
+
+    // 3 towering staggered stacks forming a comedic mountain of legal fine print (framed cleanly below top label pill)
+    drawPaperStack(-28, 12, 24, 26, -0.09, false);
+    drawPaperStack(28, 13, 24, 24, 0.08, true);
+    drawPaperStack(0, 14, 28, 34, Math.sin(t * 5) * 0.025, true);
+
+    // Prominent crimson scalloped wax-seal medallion stamped on front of main stack
+    ctx.fillStyle = '#b91c1c';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, -6, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawCanvasIcon(ctx, 'scale', 0, -6, 10, '#fef08a', 2.2);
+
+    // Fluttering loose legal sheets peeling gently off the flanks of the paper mountain (clear of center label pill)
+    for (let i = 0; i < 4; i++) {
+      const ph = (t * 0.9 + i * 0.25) % 1;
+      const side = i % 2 === 0 ? -1 : 1;
+      const fx = side * (22 + ph * 20) + Math.sin(t * 3.4 + i * 1.9) * 5;
+      const fy = -24 - ph * 20;
+      ctx.save();
+      ctx.globalAlpha = fade * Math.sin(ph * Math.PI);
+      ctx.translate(fx, fy);
+      ctx.rotate(Math.sin(t * 5 + i) * 0.65);
+      ctx.fillStyle = '#fffbeb';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 0.9;
+      ctx.fillRect(-4.5, -5.8, 9, 11.6);
+      ctx.strokeRect(-4.5, -5.8, 9, 11.6);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  private drawFilibusterActiveHudOverlay(
+    g: StageGadgetState,
+    engine: GameEngine,
+    ui: RenderUIState
+  ): void {
+    const ctx = this.ctx;
+    const isHover = Boolean(ui.hoveredGadget);
+    const canAfford = engine.gold >= g.cost;
+    const scale = isHover ? 1.07 : 1;
+    const r = 25;
+
+    ctx.save();
+    ctx.translate(g.x, g.y);
+
+    // Crisp Label Pill cleanly above the towering paper mountain (100% unoccluded)
+    const shortLbl = translate(engine.lang, 'gadget.filibuster.short');
+    const nameLbl = translate(engine.lang, 'gadget.filibuster.name');
+    const labelText =
+      shortLbl !== 'gadget.filibuster.short'
+        ? shortLbl
+        : nameLbl !== 'gadget.filibuster.name'
+          ? nameLbl
+          : 'FINE PRINT';
+    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    ctx.font = labelFont;
+    const pillW = Math.max(54, Math.min(126, Math.ceil(ctx.measureText(labelText).width) + 14));
+    const pillH = 16;
+    const pillY = -(r + 24) * scale;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2 + 1, pillY + 1.5, pillW, pillH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = '#451a03';
+    ctx.strokeStyle = isHover ? '#ffffff' : '#eab308';
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2, pillY, pillW, pillH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labelText, 0, pillY + pillH / 2 + 0.5, pillW - 8);
+
+    // Bottom row flanking badges: Cooldown pill (left) + Price pill (right), clear of center wax seal!
+    const badgeY = (r - 3) * scale;
+    const badgeH = 16;
+    const badgeFont = '900 10px monospace';
+    ctx.font = badgeFont;
+
+    if (g.cd > 0) {
+      const cdText = `${Math.ceil(g.cd)}s`;
+      const cdW = Math.max(34, Math.ceil(ctx.measureText(cdText).width) + 10);
+      const cdX = -20 * scale;
+
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(cdX - cdW / 2 + 1, badgeY - badgeH / 2 + 1.5, cdW, badgeH, 6);
+      ctx.fill();
+
+      ctx.fillStyle = '#1c1917';
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(cdX - cdW / 2, badgeY - badgeH / 2, cdW, badgeH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cdText, cdX, badgeY + 0.5);
+    }
+
+    const priceText = `$${g.cost}`;
+    const priceW = Math.max(34, Math.ceil(ctx.measureText(priceText).width) + 10);
+    const priceX = (g.cd > 0 ? 20 : 16) * scale;
+    const shortGold = !canAfford;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+    ctx.beginPath();
+    ctx.roundRect(priceX - priceW / 2 + 1, badgeY - badgeH / 2 + 1.5, priceW, badgeH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = g.cd > 0 ? '#1e293b' : shortGold ? '#450a0a' : '#451a03';
+    ctx.strokeStyle = g.cd > 0 ? '#64748b' : shortGold ? '#dc2626' : '#facc15';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(priceX - priceW / 2, badgeY - badgeH / 2, priceW, badgeH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = g.cd > 0 ? '#94a3b8' : shortGold ? '#fca5a5' : '#fde047';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(priceText, priceX, badgeY + 0.5);
+
+    ctx.restore();
+  }
+
+  private drawSpotlightAirOverlay(g: StageGadgetState, engine: GameEngine): void {
+    const ctx = this.ctx;
+    const t = engine.time > 0 ? engine.time : this.uiAnimTime;
+    const fade = Math.min(1, g.activeTimer * 2.5);
+    const sweepX = Math.sin(t * 1.65) * 38;
+
+    ctx.save();
+    ctx.globalAlpha = fade;
+
+    // Sweeping overhead volumetric golden-white Studio Spotlight Cone fanning down onto (g.x, g.y)
+    const topX = g.x + sweepX * 0.55;
+    const topY = Math.max(0, g.y - 290);
+    const coneGrad = ctx.createLinearGradient(topX, topY, g.x, g.y + g.radius * 0.55);
+    coneGrad.addColorStop(0, 'rgba(255, 254, 240, 0.24)');
+    coneGrad.addColorStop(0.45, 'rgba(254, 240, 138, 0.13)');
+    coneGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = coneGrad;
+    ctx.beginPath();
+    ctx.moveTo(topX - 24, topY);
+    ctx.lineTo(topX + 24, topY);
+    ctx.lineTo(g.x + g.radius * 0.88 + sweepX * 0.25, g.y + g.radius * 0.35);
+    ctx.lineTo(g.x - g.radius * 0.88 + sweepX * 0.25, g.y + g.radius * 0.35);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle translucent sparkling lens-flare bokeh rings drifting down the beam axis
+    const bokehSpecs: ReadonlyArray<[number, number, number]> = [
+      [0.24, 16, 0.24],
+      [0.44, 24, 0.18],
+      [0.64, 13, 0.26],
+      [0.82, 30, 0.14],
+    ];
+    for (let i = 0; i < bokehSpecs.length; i++) {
+      const [u, rad, baseA] = bokehSpecs[i];
+      const bx = topX + (g.x + sweepX * 0.22 - topX) * u + Math.sin(t * 2.2 + i * 1.5) * 14;
+      const by = topY + (g.y - topY) * u;
+      const tw = 0.7 + 0.3 * Math.sin(t * 4.5 + i * 2.1);
+      ctx.strokeStyle = `rgba(255, 253, 232, ${baseA * tw * 1.5})`;
+      ctx.fillStyle = `rgba(254, 240, 138, ${baseA * tw * 0.55})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(bx, by, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Bright overhead ring-light glare star sparkle
+    this.drawFourPointStar(topX, topY + 12, 12 + Math.sin(t * 8) * 2.5, 'rgba(255, 254, 240, 0.85)');
 
     ctx.restore();
   }
@@ -4594,6 +6083,8 @@ export class GameRenderer {
     const ctx = this.ctx;
     const t = engine.time > 0 ? engine.time : this.uiAnimTime;
     const isRoadblock = g.kind === 'roadblock';
+    const isSpotlight = g.kind === 'spotlight';
+    const isFilibuster = g.kind === 'filibuster';
     const isReady = g.cd <= 0 && g.activeTimer <= 0;
     const isActive = g.activeTimer > 0;
     const canAfford = engine.gold >= g.cost;
@@ -4613,6 +6104,14 @@ export class GameRenderer {
         halo.addColorStop(0, isHover ? 'rgba(250, 204, 21, 0.55)' : 'rgba(250, 204, 21, 0.34)');
         halo.addColorStop(0.6, isHover ? 'rgba(245, 158, 11, 0.25)' : 'rgba(245, 158, 11, 0.14)');
         halo.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      } else if (isSpotlight) {
+        halo.addColorStop(0, isHover ? 'rgba(255, 253, 230, 0.72)' : 'rgba(254, 240, 138, 0.44)');
+        halo.addColorStop(0.55, isHover ? 'rgba(250, 204, 21, 0.32)' : 'rgba(245, 158, 11, 0.16)');
+        halo.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      } else if (isFilibuster) {
+        halo.addColorStop(0, isHover ? 'rgba(251, 191, 36, 0.58)' : 'rgba(217, 119, 6, 0.36)');
+        halo.addColorStop(0.6, isHover ? 'rgba(220, 38, 38, 0.24)' : 'rgba(185, 28, 28, 0.14)');
+        halo.addColorStop(1, 'rgba(185, 28, 28, 0)');
       } else {
         halo.addColorStop(0, isHover ? 'rgba(103, 232, 249, 0.62)' : 'rgba(34, 211, 238, 0.38)');
         halo.addColorStop(0.6, isHover ? 'rgba(56, 189, 248, 0.28)' : 'rgba(14, 165, 233, 0.14)');
@@ -4629,7 +6128,11 @@ export class GameRenderer {
       const ringF = (t * 0.85) % 1;
       ctx.strokeStyle = isRoadblock
         ? `rgba(253, 224, 71, ${(1 - ringF) * 0.72})`
-        : `rgba(103, 232, 249, ${(1 - ringF) * 0.78})`;
+        : isSpotlight
+          ? `rgba(255, 253, 230, ${(1 - ringF) * 0.84})`
+          : isFilibuster
+            ? `rgba(251, 191, 36, ${(1 - ringF) * 0.78})`
+            : `rgba(103, 232, 249, ${(1 - ringF) * 0.78})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, r + 2 + ringF * 14, 0, Math.PI * 2);
@@ -4671,6 +6174,81 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.arc(0, 0, r + 3.5, 0, Math.PI * 2);
       ctx.stroke();
+    } else if (isSpotlight) {
+      // Day 4 Studio Tripod Ring-Light Console: sleek tripod legs + glowing white-gold LED ring bezel!
+      ctx.strokeStyle = '#18181b';
+      ctx.lineWidth = 4.6;
+      ctx.lineCap = 'round';
+      for (const legAng of [Math.PI * 0.22, Math.PI * 0.78, -Math.PI * 0.5]) {
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(legAng) * 18, Math.sin(legAng) * 18);
+        ctx.lineTo(Math.cos(legAng) * 32, Math.sin(legAng) * 32 + 2);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.6;
+      for (const legAng of [Math.PI * 0.22, Math.PI * 0.78, -Math.PI * 0.5]) {
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(legAng) * 19, Math.sin(legAng) * 19);
+        ctx.lineTo(Math.cos(legAng) * 31, Math.sin(legAng) * 31 + 1.5);
+        ctx.stroke();
+      }
+
+      // Outer dark-studio ring housing
+      ctx.fillStyle = '#1f192e';
+      ctx.strokeStyle = isHover ? '#ffffff' : isActive ? '#fef08a' : '#f59e0b';
+      ctx.lineWidth = isHover ? 3 : 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Luminous studio Ring-Light LED diffuser ring
+      ctx.strokeStyle = isActive
+        ? '#ffffff'
+        : g.cd > 0
+          ? 'rgba(148, 163, 184, 0.5)'
+          : `rgba(255, 251, 235, ${0.72 + pulse * 0.28})`;
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 0.8, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (isFilibuster) {
+      // Day 5 Courthouse Mahogany Legal Podium & Binder Cart bezel!
+      // Tiny stacked legal binder corners peeking cleanly at sides of the mahogany cart
+      ctx.fillStyle = '#fef3c7';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-r - 5, -9, 10, 18, 2);
+      ctx.roundRect(r - 5, -9, 10, 18, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-r - 4, -4, 4, 2.4);
+      ctx.fillRect(r, 2, 4, 2.4);
+
+      // Ornate mahogany podium rim with gleaming courtroom brass trim
+      const mahogGrad = ctx.createLinearGradient(-r, -r, r, r);
+      mahogGrad.addColorStop(0, '#92400e');
+      mahogGrad.addColorStop(0.5, '#5c260a');
+      mahogGrad.addColorStop(1, '#3b1506');
+      ctx.fillStyle = mahogGrad;
+      ctx.strokeStyle = isHover ? '#fef08a' : isActive ? '#f87171' : '#eab308';
+      ctx.lineWidth = isHover ? 3 : 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 8 tiny burnished brass lectern rivets around bezel
+      ctx.fillStyle = '#fde047';
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * (r + 0.8), Math.sin(a) * (r + 0.8), 1.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else {
       // Glowing cyan Server Reboot console bezel
       ctx.fillStyle = '#0c192c';
@@ -4707,6 +6285,32 @@ export class GameRenderer {
         dishGrad.addColorStop(0.7, '#1c1917');
         dishGrad.addColorStop(1, '#0c0a09');
       }
+    } else if (isSpotlight) {
+      if (isActive) {
+        dishGrad.addColorStop(0, '#ffffff');
+        dishGrad.addColorStop(0.5, '#fef08a');
+        dishGrad.addColorStop(1, '#ca8a04');
+      } else if (g.cd > 0) {
+        dishGrad.addColorStop(0, '#2c2640');
+        dishGrad.addColorStop(1, '#131020');
+      } else {
+        dishGrad.addColorStop(0, '#4a3514');
+        dishGrad.addColorStop(0.65, '#241b35');
+        dishGrad.addColorStop(1, '#120d1f');
+      }
+    } else if (isFilibuster) {
+      if (isActive) {
+        dishGrad.addColorStop(0, '#fef3c7');
+        dishGrad.addColorStop(0.55, '#dc2626');
+        dishGrad.addColorStop(1, '#7f1d1d');
+      } else if (g.cd > 0) {
+        dishGrad.addColorStop(0, '#3b2e26');
+        dishGrad.addColorStop(1, '#1c1410');
+      } else {
+        dishGrad.addColorStop(0, '#692a0c');
+        dishGrad.addColorStop(0.72, '#3d1708');
+        dishGrad.addColorStop(1, '#200b04');
+      }
     } else {
       if (isActive) {
         dishGrad.addColorStop(0, '#e0f2fe');
@@ -4722,7 +6326,13 @@ export class GameRenderer {
       }
     }
     ctx.fillStyle = dishGrad;
-    ctx.strokeStyle = isRoadblock ? '#f59e0b' : '#38bdf8';
+    ctx.strokeStyle = isRoadblock
+      ? '#f59e0b'
+      : isSpotlight
+        ? '#fef08a'
+        : isFilibuster
+          ? '#eab308'
+          : '#38bdf8';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
@@ -4739,6 +6349,33 @@ export class GameRenderer {
         0,
         21,
         isActive ? '#0f172a' : g.cd > 0 ? '#64748b' : canAfford ? '#fde047' : '#f87171',
+        2.3
+      );
+    } else if (isSpotlight) {
+      // Glowing studio Ring-Light / Sun aperture emblem
+      ctx.save();
+      if (isActive) {
+        ctx.rotate(t * 2.2);
+      }
+      drawCanvasIcon(
+        ctx,
+        'sun',
+        0,
+        0,
+        21,
+        isActive ? '#78350f' : g.cd > 0 ? '#64748b' : canAfford ? '#fef9c3' : '#f87171',
+        2.4
+      );
+      ctx.restore();
+    } else if (isFilibuster) {
+      // Ornate legal fine-print scroll / binder emblem
+      drawCanvasIcon(
+        ctx,
+        'scrollText',
+        0,
+        0,
+        20,
+        isActive ? '#fef9c3' : g.cd > 0 ? '#78716c' : canAfford ? '#fde047' : '#f87171',
         2.3
       );
     } else {
@@ -4778,7 +6415,13 @@ export class GameRenderer {
     // Active duration glowing progress arc
     if (isActive) {
       const aFrac = Math.max(0, Math.min(1, g.activeTimer / Math.max(0.1, g.maxActive)));
-      ctx.strokeStyle = isRoadblock ? '#fef08a' : '#e0f2fe';
+      ctx.strokeStyle = isRoadblock
+        ? '#fef08a'
+        : isSpotlight
+          ? '#ffffff'
+          : isFilibuster
+            ? '#fca5a5'
+            : '#e0f2fe';
       ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.arc(0, 0, r + 1.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * aFrac);
@@ -4801,7 +6444,9 @@ export class GameRenderer {
       ctx.fill();
       ctx.restore();
 
-      ctx.strokeStyle = isRoadblock ? 'rgba(250, 204, 21, 0.85)' : 'rgba(56, 189, 248, 0.9)';
+      ctx.strokeStyle = isRoadblock || isSpotlight || isFilibuster
+        ? 'rgba(250, 204, 21, 0.85)'
+        : 'rgba(56, 189, 248, 0.9)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, r - 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cdFrac);
@@ -4814,15 +6459,36 @@ export class GameRenderer {
       ctx.strokeStyle = '#020617';
       ctx.lineWidth = 3.5;
       ctx.strokeText(secLabel, 0, 1);
-      ctx.fillStyle = isRoadblock ? '#fef08a' : '#bae6fd';
+      ctx.fillStyle = isRoadblock || isSpotlight || isFilibuster ? '#fef08a' : '#bae6fd';
       ctx.fillText(secLabel, 0, 1);
     }
 
     ctx.restore(); // end scale
 
+    // When Day 5 Filibuster paper mountain is active, its label/cooldown/cost pills are drawn ON TOP of the mountain & paper storm!
+    if (isFilibuster && isActive) {
+      ctx.restore();
+      return;
+    }
+
     // Crisp Gadget Label Pill above the console (auto-sized for all 18 languages)
-    const labelKey = isRoadblock ? 'canvas.roadblock' : 'canvas.reboot';
-    const labelText = translate(engine.lang, labelKey);
+    const resolveGadgetLabel = (): string => {
+      if (isRoadblock) return translate(engine.lang, 'canvas.roadblock');
+      if (isSpotlight) {
+        const s = translate(engine.lang, 'gadget.spotlight.short');
+        if (s !== 'gadget.spotlight.short') return s;
+        const n = translate(engine.lang, 'gadget.spotlight.name');
+        return n !== 'gadget.spotlight.name' ? n : 'SPOTLIGHT';
+      }
+      if (isFilibuster) {
+        const s = translate(engine.lang, 'gadget.filibuster.short');
+        if (s !== 'gadget.filibuster.short') return s;
+        const n = translate(engine.lang, 'gadget.filibuster.name');
+        return n !== 'gadget.filibuster.name' ? n : 'FINE PRINT';
+      }
+      return translate(engine.lang, 'canvas.reboot');
+    };
+    const labelText = resolveGadgetLabel();
     const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
     ctx.font = labelFont;
     const pillW = Math.max(54, Math.min(126, Math.ceil(ctx.measureText(labelText).width) + 14));
@@ -4834,19 +6500,29 @@ export class GameRenderer {
     ctx.roundRect(-pillW / 2 + 1, pillY + 1.5, pillW, pillH, 6);
     ctx.fill();
 
-    ctx.fillStyle = isRoadblock ? '#1c1917' : '#082f49';
+    ctx.fillStyle = isRoadblock
+      ? '#1c1917'
+      : isSpotlight
+        ? '#241838'
+        : isFilibuster
+          ? '#451a03'
+          : '#082f49';
     ctx.strokeStyle = isHover
       ? '#ffffff'
       : isRoadblock
         ? '#facc15'
-        : '#38bdf8';
+        : isSpotlight
+          ? '#fef08a'
+          : isFilibuster
+            ? '#eab308'
+            : '#38bdf8';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.roundRect(-pillW / 2, pillY, pillW, pillH, 6);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = isRoadblock ? '#fef08a' : '#e0f2fe';
+    ctx.fillStyle = isRoadblock || isSpotlight || isFilibuster ? '#fef08a' : '#e0f2fe';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(labelText, 0, pillY + pillH / 2 + 0.5, pillW - 8);
@@ -4947,6 +6623,8 @@ export class GameRenderer {
     const theme = getRoadTheme(stage);
     const isBridge = theme === 'bridge';
     const isFurnace = theme === 'furnace';
+    const isStudio = theme === 'studio';
+    const isCourt = theme === 'court';
     const pulse = 0.5 + 0.5 * Math.sin((engine.time > 0 ? engine.time : this.uiAnimTime) * 4.2);
 
     for (const pad of stage.pads) {
@@ -4959,18 +6637,29 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(pad.x, pad.y);
 
-      // Stage 3: Subtle dark-blue / cyan outer rim light around obsidian build pedestal
-      if (isFurnace) {
-        const padRim = this.getGlowSprite(
-          'pad-rim-furnace',
-          64,
-          [
-            [0, 'rgba(56, 189, 248, 0.26)'],
-            [0.65, 'rgba(37, 99, 235, 0.17)'],
-            [1, 'rgba(15, 23, 42, 0)'],
-          ],
-          0.35
-        );
+      // Stage 3/4: Subtle outer rim light around dark build pedestals so they pop cleanly
+      if (isFurnace || isStudio) {
+        const padRim = isFurnace
+          ? this.getGlowSprite(
+              'pad-rim-furnace',
+              64,
+              [
+                [0, 'rgba(56, 189, 248, 0.26)'],
+                [0.65, 'rgba(37, 99, 235, 0.17)'],
+                [1, 'rgba(15, 23, 42, 0)'],
+              ],
+              0.35
+            )
+          : this.getGlowSprite(
+              'pad-rim-studio',
+              64,
+              [
+                [0, 'rgba(251, 191, 36, 0.24)'],
+                [0.65, 'rgba(244, 63, 94, 0.14)'],
+                [1, 'rgba(25, 23, 41, 0)'],
+              ],
+              0.35
+            );
         if (padRim) {
           ctx.globalAlpha = 0.7 + pulse * 0.3;
           ctx.drawImage(padRim, -46, -24, 92, 52);
@@ -4979,11 +6668,13 @@ export class GameRenderer {
       }
 
       // Soft ground shadow under stone foundation
-      ctx.fillStyle = isFurnace
+      ctx.fillStyle = isFurnace || isStudio
         ? 'rgba(4, 8, 18, 0.62)'
-        : isBridge
-          ? 'rgba(20, 22, 14, 0.48)'
-          : 'rgba(18, 32, 12, 0.42)';
+        : isCourt
+          ? 'rgba(42, 32, 20, 0.36)'
+          : isBridge
+            ? 'rgba(20, 22, 14, 0.48)'
+            : 'rgba(18, 32, 12, 0.42)';
       ctx.beginPath();
       ctx.ellipse(0, 7, 37, 20, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -4994,23 +6685,31 @@ export class GameRenderer {
           ? `rgba(250, 204, 21, ${0.7 + pulse * 0.3})`
           : isFurnace
             ? 'rgba(103, 232, 249, 0.85)'
-            : 'rgba(254, 240, 138, 0.65)';
+            : 'rgba(254, 240, 138, 0.75)';
         ctx.lineWidth = isSelected ? 3.5 : 2.5;
         ctx.beginPath();
         ctx.ellipse(0, 0, 39, 21, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // Beveled stone / obsidian pad rim
-      ctx.fillStyle = isFurnace ? '#1e293b' : isBridge ? '#576071' : '#64748b';
-      ctx.strokeStyle = isFurnace ? '#070b14' : '#1e293b';
+      // Beveled stone / obsidian / studio / marble pad rim
+      ctx.fillStyle = isFurnace
+        ? '#1e293b'
+        : isStudio
+          ? '#2c223c'
+          : isCourt
+            ? '#7c5d36'
+            : isBridge
+              ? '#576071'
+              : '#64748b';
+      ctx.strokeStyle = isFurnace || isStudio ? '#070b14' : isCourt ? '#3b2e20' : '#1e293b';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.ellipse(0, 3, 35, 18.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Sunlit / midnight-steel top surface
+      // Sunlit / midnight-steel / soundstage / courthouse marble top surface
       const grad = ctx.createLinearGradient(0, -18, 0, 18);
       if (isSelected) {
         grad.addColorStop(0, '#fef9c3');
@@ -5019,13 +6718,22 @@ export class GameRenderer {
         if (isFurnace) {
           grad.addColorStop(0, '#7dd3fc');
           grad.addColorStop(1, '#3b82f6');
+        } else if (isStudio) {
+          grad.addColorStop(0, '#fef08a');
+          grad.addColorStop(1, '#d97706');
         } else {
-          grad.addColorStop(0, '#f8fafc');
-          grad.addColorStop(1, '#cbd5e1');
+          grad.addColorStop(0, '#fffdf7');
+          grad.addColorStop(1, '#e2d7be');
         }
       } else if (isFurnace) {
         grad.addColorStop(0, '#4b6182');
         grad.addColorStop(1, '#2a3954');
+      } else if (isStudio) {
+        grad.addColorStop(0, '#4c4364');
+        grad.addColorStop(1, '#2b253d');
+      } else if (isCourt) {
+        grad.addColorStop(0, '#f8f2e4');
+        grad.addColorStop(1, '#d6c5a3');
       } else if (isBridge) {
         grad.addColorStop(0, '#ddd6c5');
         grad.addColorStop(1, '#9ca3af');
@@ -5040,7 +6748,13 @@ export class GameRenderer {
           ? isHover
             ? '#e0f2fe'
             : 'rgba(56, 189, 248, 0.65)'
-          : '#334155';
+          : isStudio
+            ? isHover
+              ? '#fef9c3'
+              : 'rgba(250, 204, 21, 0.68)'
+            : isCourt
+              ? '#6b4e2b'
+              : '#334155';
       ctx.lineWidth = isSelected ? 2.8 : 2.2;
       ctx.beginPath();
       ctx.ellipse(0, 0, 34, 17.5, 0, 0, Math.PI * 2);
@@ -5048,7 +6762,13 @@ export class GameRenderer {
       ctx.stroke();
 
       // Carved stone segment notches around edge
-      ctx.strokeStyle = isFurnace ? 'rgba(125, 211, 252, 0.34)' : 'rgba(51, 65, 85, 0.35)';
+      ctx.strokeStyle = isFurnace
+        ? 'rgba(125, 211, 252, 0.34)'
+        : isStudio
+          ? 'rgba(253, 224, 71, 0.34)'
+          : isCourt
+            ? 'rgba(120, 88, 46, 0.34)'
+            : 'rgba(51, 65, 85, 0.35)';
       ctx.lineWidth = 1.4;
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
@@ -5063,7 +6783,11 @@ export class GameRenderer {
         ? 'rgba(133, 77, 14, 0.55)'
         : isFurnace
           ? 'rgba(192, 132, 252, 0.48)'
-          : 'rgba(71, 85, 105, 0.48)';
+          : isStudio
+            ? 'rgba(251, 113, 133, 0.50)'
+            : isCourt
+              ? 'rgba(161, 98, 7, 0.48)'
+              : 'rgba(71, 85, 105, 0.48)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.ellipse(0, 0, 23, 11.5, 0, 0, Math.PI * 2);
@@ -5076,9 +6800,17 @@ export class GameRenderer {
           ? isHover
             ? '#ffffff'
             : '#67e8f9'
-          : isHover
-            ? '#0f172a'
-            : '#475569';
+          : isStudio
+            ? isHover
+              ? '#451a03'
+              : '#fde047'
+            : isCourt
+              ? isHover
+                ? '#451a03'
+                : '#6b4e2b'
+              : isHover
+                ? '#0f172a'
+                : '#475569';
       ctx.font = '900 18px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -5271,6 +7003,8 @@ export class GameRenderer {
     const theme = getRoadTheme(stage);
     const isBridge = theme === 'bridge';
     const isFurnace = theme === 'furnace';
+    const isStudio = theme === 'studio';
+    const isCourt = theme === 'court';
     const animT = engine.time > 0 ? engine.time : this.uiAnimTime;
     const img = assets.get('castle-t3');
     const maxLives = Math.max(1, engine.maxLives);
@@ -5280,6 +7014,19 @@ export class GameRenderer {
 
     ctx.save();
     ctx.translate(stage.castlePos.x, stage.castlePos.y);
+
+    // Stage 4 (Studio Backlot): Warm theatrical golden-rose stage rim glow under the castle
+    if (isStudio) {
+      const pulse = 0.8 + 0.2 * Math.sin(animT * 2.2);
+      const stageHalo = ctx.createRadialGradient(2, 54, 18, 2, 54, 136);
+      stageHalo.addColorStop(0, `rgba(254, 240, 138, ${0.30 * pulse})`);
+      stageHalo.addColorStop(0.5, `rgba(244, 63, 94, ${0.18 * pulse})`);
+      stageHalo.addColorStop(1, 'rgba(25, 23, 41, 0)');
+      ctx.fillStyle = stageHalo;
+      ctx.beginPath();
+      ctx.ellipse(2, 54, 136, 52, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Stage 3 (4 AM Server Furnace): Extra cool cyan/violet server-glow reflection halo on the ground beneath the castle!
     if (isFurnace) {
@@ -5319,11 +7066,13 @@ export class GameRenderer {
     }
 
     // Ground shadow
-    ctx.fillStyle = isFurnace
+    ctx.fillStyle = isFurnace || isStudio
       ? 'rgba(4, 8, 20, 0.62)'
-      : isBridge
-        ? 'rgba(12, 16, 28, 0.48)'
-        : 'rgba(15, 23, 42, 0.38)';
+      : isCourt
+        ? 'rgba(42, 32, 18, 0.34)'
+        : isBridge
+          ? 'rgba(12, 16, 28, 0.48)'
+          : 'rgba(15, 23, 42, 0.38)';
     ctx.beginPath();
     ctx.ellipse(6, 56, 102, 37, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -5340,8 +7089,8 @@ export class GameRenderer {
       ctx.strokeRect(-70, -90, 140, 145);
     }
 
-    // Stage 2 (EU Audit Canyon): Warm amber twilight glow emanating from Silicon Valley Fortress server windows!
-    if (isBridge) {
+    // Stage 2 (EU Audit Canyon) & Stage 4 (Studio): Warm amber/stage window glow!
+    if (isBridge || isStudio) {
       this.drawCastleTwilightWindowGlow(engine, isCritical);
     } else if (isFurnace) {
       // Stage 3 (4 AM Server Furnace): Electric cyan & neon-violet midnight server-rack glow!
@@ -7594,6 +9343,11 @@ export class GameRenderer {
         if (ratio > 0.6) {
           this.drawHitFlashOverlay(d.key, img, -d.spriteW / 2, 7 - h, d.spriteW, h, 0.9, 0.2);
         }
+      } else {
+        ctx.fillStyle = d.isBoss ? '#f59e0b' : '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(0, -18, d.isBoss ? 26 : 14, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }
@@ -7838,10 +9592,11 @@ export class GameRenderer {
     const isMoving = engagedTarget
       ? Math.hypot(engagedTarget.x + 16 - g.x, engagedTarget.y - g.y) > 10
       : Math.hypot(g.homeX - g.x, g.homeY - g.y) > 3;
-    const inMelee = g.engagedEnemyId !== null && !g.salutingVip && !isMoving;
+    const isStunned = (g.stunTimer ?? 0) > 0;
+    const inMelee = g.engagedEnemyId !== null && !g.salutingVip && !isMoving && !isStunned;
     const guardLungeTimer = getLungeTimer(g);
     const lunge = this.computeMeleeLunge(guardLungeTimer, inMelee, g.attackTimer, g.attackCooldown);
-    const guardMoving = isMoving && !g.salutingVip && lunge < 0.25;
+    const guardMoving = isMoving && !g.salutingVip && !isStunned && lunge < 0.25;
     if (guardMoving && !engine.paused) {
       this.emitFootDust(`g-${g.id}`, g.x, g.y, g.walkPhase, g.facing, getRoadTheme(engine.getStage()), false);
     }
@@ -7922,6 +9677,17 @@ export class GameRenderer {
       this.drawHealthBar(0, -41, 26, g.hp / g.maxHp, g.variant === 'vouched' ? '#f87171' : '#38bdf8');
     }
 
+    // Orbiting dizzy golden stars when stunned by Day 5 Boss Judge's gavel wave!
+    if ((g.stunTimer ?? 0) > 0) {
+      const syBase = -48;
+      for (let i = 0; i < 3; i++) {
+        const a = engine.time * 6.4 + (i * Math.PI * 2) / 3;
+        const sx = Math.cos(a) * 11;
+        const sy = syBase + Math.sin(a) * 3.8;
+        this.drawFivePointStar(sx, sy, 3.6, '#fde047', '#713f12');
+      }
+    }
+
     ctx.restore();
   }
 
@@ -7933,7 +9699,8 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(v.x, v.y);
 
-    const isFurnace = getRoadTheme(engine.getStage()) === 'furnace';
+    const vipRoadTheme = getRoadTheme(engine.getStage());
+    const isFurnace = vipRoadTheme === 'furnace' || vipRoadTheme === 'studio';
 
     // Stage 3: Warm golden midnight rim bounce so Golden VIP & red carpet pop vividly on dark obsidian
     if (isFurnace && !v.fleeing) {
@@ -8163,13 +9930,14 @@ export class GameRenderer {
       this.drawSelectionHalo(e.radius, t, false);
     }
 
-    // Stage 3: Subtle dark-blue rim light behind every chibi enemy so outlines pop crisply on obsidian road
-    if (getRoadTheme(engine.getStage()) === 'furnace') {
+    // Stage 3/4: Subtle rim light behind every chibi enemy so outlines pop crisply on dark roads
+    const curRoadTheme = getRoadTheme(engine.getStage());
+    if (curRoadTheme === 'furnace' || curRoadTheme === 'studio') {
       this.drawFurnaceUnitRim(
         e.radius * (e.isBoss ? 1.15 : 1.05),
         e.radius * (e.isBoss ? 1.35 : 1.18),
         e.isBoss ? -34 : -18,
-        'blue'
+        curRoadTheme === 'studio' ? 'gold' : 'blue'
       );
     }
 
@@ -8179,7 +9947,7 @@ export class GameRenderer {
     ctx.ellipse(0, 4, e.radius * 0.98, e.radius * 0.49, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Distinct Boss ground auras (Blogger: fiery viral ring, Sniffer: teal oscilloscope scan ring, GDPR: gold-crimson judicial ring)
+    // Distinct Boss ground auras (Blogger, Sniffer, GDPR, Streamer, Judge)
     if (e.isBoss) {
       if (e.kind === 'blogger') {
         // Fiery golden-orange viral ring + orbiting receipt sparks
@@ -8266,6 +10034,105 @@ export class GameRenderer {
           ctx.fill();
           ctx.stroke();
         }
+      } else if (e.kind === 'streamer') {
+        // Day 4 Boss (Live Fact-Checker): Vibrant magenta-red pulsing "LIVE" broadcast ring!
+        const pulse = 0.82 + 0.18 * Math.sin(t * 7.8 + e.id);
+        ctx.fillStyle = `rgba(219, 39, 119, ${0.26 * pulse})`;
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.96)';
+        ctx.lineWidth = 2.9;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, e.radius * 1.3, e.radius * 0.65, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Expanding "LIVE" broadcast signal wave ripple
+        const waveP = (t * 1.15 + e.id * 0.23) % 1;
+        ctx.strokeStyle = `rgba(244, 114, 182, ${(1 - waveP) * 0.82})`;
+        ctx.lineWidth = 2.2 - waveP * 1.1;
+        ctx.beginPath();
+        ctx.ellipse(
+          0,
+          4,
+          e.radius * (1.1 + waveP * 0.65),
+          e.radius * (0.55 + waveP * 0.32),
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+
+        // Inner dashed magenta-gold livestream ticker ring
+        ctx.save();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.88)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([7, 5]);
+        ctx.lineDashOffset = -t * 36;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, e.radius * 1.12, e.radius * 0.56, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Orbiting glowing crimson REC dots & pink-gold broadcast stars
+        for (let i = 0; i < 6; i++) {
+          const a = t * 1.75 + (i * Math.PI * 2) / 6;
+          const sx = Math.cos(a) * e.radius * 1.3;
+          const sy = 4 + Math.sin(a) * e.radius * 0.65;
+          if (i % 2 === 0) {
+            ctx.fillStyle = '#ef4444';
+            ctx.strokeStyle = '#ffe4e6';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            this.drawFourPointStar(sx, sy, 4.8, '#f472b6');
+          }
+        }
+      } else if (e.kind === 'judge') {
+        // Day 5 Boss (Grand Judge): Majestic golden courtroom aura!
+        const pulse = 0.86 + 0.14 * Math.sin(t * 5.2 + e.id);
+        const auraGlow = this.getGlowSprite(
+          'judge-court-aura',
+          128,
+          [
+            [0, 'rgba(254, 240, 138, 0.38)'],
+            [0.52, 'rgba(234, 179, 8, 0.20)'],
+            [1, 'rgba(180, 83, 9, 0)'],
+          ],
+          0.1
+        );
+        if (auraGlow) {
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.drawImage(auraGlow, -e.radius * 1.8, 4 - e.radius * 0.92, e.radius * 3.6, e.radius * 1.84);
+          ctx.restore();
+        }
+
+        ctx.fillStyle = `rgba(180, 83, 9, ${0.24 * pulse})`;
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3.1;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, e.radius * 1.32, e.radius * 0.66, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(254, 249, 195, 0.85)';
+        ctx.lineWidth = 1.7;
+        ctx.setLineDash([10, 6]);
+        ctx.lineDashOffset = t * 20;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, e.radius * 1.15, e.radius * 0.58, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        for (let i = 0; i < 8; i++) {
+          const a = t * 0.95 + (i * Math.PI * 2) / 8;
+          const sx = Math.cos(a) * e.radius * 1.32;
+          const sy = 4 + Math.sin(a) * e.radius * 0.66;
+          this.drawFivePointStar(sx, sy, i % 2 === 0 ? 4.8 : 3.5, '#fef08a', '#78350f');
+        }
       } else {
         // Gold-crimson judicial ring for GDPR Enforcer
         ctx.fillStyle = 'rgba(153, 27, 27, 0.28)';
@@ -8289,6 +10156,22 @@ export class GameRenderer {
           this.drawFivePointStar(sx, sy, 4.4, '#fde047', '#7f1d1d');
         }
       }
+    }
+
+    // Ring-Light Spotlight vulnerability halo at feet (+30% incoming damage!)
+    if ((e.spotlightDebuffTimer ?? 0) > 0) {
+      const spotFade = Math.min(1, (e.spotlightDebuffTimer ?? 0) * 2.5);
+      const glPulse = 0.85 + 0.15 * Math.sin(t * 11 + e.id);
+      ctx.save();
+      ctx.globalAlpha = spotFade;
+      ctx.fillStyle = `rgba(255, 253, 232, ${0.28 * glPulse})`;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.95 * glPulse})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 4, e.radius * 1.22, e.radius * 0.61, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Golden-amber receipt haste chevrons & speed sparks around feet when buffed by Viral Blogger!
@@ -8398,10 +10281,21 @@ export class GameRenderer {
     const walkFrame = isMoving ? this.getWalkStripFrame(walkKey, e.walkPhase) : null;
     const stridePulse = isMoving ? Math.abs(Math.sin(e.walkPhase)) : 0;
     const idleBreath = isMoving ? 0 : Math.sin(t * 3.4 + e.id) * 0.018;
-    const baseForwardLean = isMoving ? unitFacing * (e.kind === 'fork' ? 0.07 : e.isBoss ? 0.025 : 0.04) : 0;
+    const baseForwardLean = isMoving
+      ? unitFacing * (e.kind === 'fork' || e.kind === 'troll' ? 0.07 : e.isBoss ? 0.025 : 0.04)
+      : 0;
     const walkLean = baseForwardLean + (isMoving ? Math.sin(e.walkPhase) * (e.isBoss ? 0.025 : 0.035) : 0);
     const hop = isMoving
-      ? stridePulse * (walkFrame ? (e.isBoss ? 2.2 : e.kind === 'fork' ? 4.2 : 2.8) : e.isBoss ? 3 : 5)
+      ? stridePulse *
+        (walkFrame
+          ? e.isBoss
+            ? 2.2
+            : e.kind === 'fork' || e.kind === 'troll'
+              ? 4.0
+              : 2.8
+          : e.isBoss
+            ? 3
+            : 5)
       : 0;
     const hitSquash = e.hitFlash > 0.3 ? 1 + (e.hitFlash - 0.3) * 0.14 : 1;
     const runSquashX = isMoving ? (e.isBoss ? 1.035 : 1.03) - stridePulse * 0.055 : 1 - idleBreath * 0.5;
@@ -8416,7 +10310,13 @@ export class GameRenderer {
     );
     if (unitFacing < 0) ctx.scale(-1, 1);
 
-    const spriteW = e.isBoss ? 92 : e.kind === 'auditor' || e.kind === 'veteran' ? 54 : 46;
+    const spriteW = e.isBoss
+      ? e.kind === 'judge'
+        ? 96
+        : 92
+      : e.kind === 'auditor' || e.kind === 'veteran' || e.kind === 'lawyer'
+        ? 54
+        : 46;
     if (walkFrame) {
       const refHt = img && img.width > 0 ? (img.height / img.width) * spriteW : spriteW * 1.15;
       const cellDraw = Math.round(refHt * (256 / 212));
@@ -8449,32 +10349,249 @@ export class GameRenderer {
         this.drawHitFlashOverlay(key, img, -spriteW / 2, 7 - h, spriteW, h, e.hitFlash, 0.25);
       }
     } else {
-      const bossFallback =
-        e.kind === 'blogger' ? '#ea580c' : e.kind === 'sniffer' ? '#0891b2' : '#b91c1c';
-      ctx.fillStyle = e.hitFlash > 0.25 ? '#ffffff' : e.isBoss ? bossFallback : '#0f766e';
-      ctx.beginPath();
-      ctx.arc(0, -18, e.radius, 0, Math.PI * 2);
-      ctx.fill();
+      // Graceful distinct chibi fallback silhouettes while sprites finish loading
+      const flash = e.hitFlash > 0.25;
+      if (e.kind === 'troll') {
+        ctx.fillStyle = flash ? '#ffffff' : '#0891b2';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -18, e.radius * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Mini selfie smartphone rectangle in front
+        ctx.fillStyle = '#67e8f9';
+        ctx.fillRect(10, -28, 7, 11);
+        ctx.strokeRect(10, -28, 7, 11);
+      } else if (e.kind === 'lawyer') {
+        ctx.fillStyle = flash ? '#ffffff' : '#1e3a8a';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-13, -34, 26, 36, 9);
+        ctx.fill();
+        ctx.stroke();
+        // Red tie & golden briefcase
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-2, -24, 4, 11);
+        ctx.fillStyle = '#d97706';
+        ctx.strokeStyle = '#fef08a';
+        ctx.fillRect(9, -15, 12, 9);
+        ctx.strokeRect(9, -15, 12, 9);
+      } else if (e.kind === 'streamer') {
+        ctx.fillStyle = flash ? '#ffffff' : '#be185d';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, -34, e.radius * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Headphones arc
+        ctx.strokeStyle = '#f472b6';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, -40, e.radius * 0.72, Math.PI, 0);
+        ctx.stroke();
+      } else if (e.kind === 'judge') {
+        ctx.fillStyle = flash ? '#ffffff' : '#1e1b4b';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(0, -36, e.radius * 0.94, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // White powdered wig cap & golden gavel head
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(0, -54, 15, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(14, -46, 15, 9);
+      } else {
+        const bossFallback =
+          e.kind === 'blogger' ? '#ea580c' : e.kind === 'sniffer' ? '#0891b2' : '#b91c1c';
+        ctx.fillStyle = flash ? '#ffffff' : e.isBoss ? bossFallback : '#0f766e';
+        ctx.beginPath();
+        ctx.arc(0, -18, e.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
+
+    // Signature enemy accents: Troll cyan phone-screen glow & Lawyer warm golden briefcase glint
+    if (e.kind === 'troll') {
+      const phoneGlow = this.getGlowSprite('troll-phone-cyan', 48, [
+        [0, 'rgba(207, 250, 254, 0.72)'],
+        [0.45, 'rgba(34, 211, 238, 0.34)'],
+        [1, 'rgba(6, 182, 212, 0)'],
+      ]);
+      const flicker = 0.72 + 0.28 * Math.sin(t * 14 + e.id * 2.1);
+      const px = unitFacing * 15;
+      const py = -22 - hop;
+      if (phoneGlow) {
+        ctx.save();
+        ctx.globalAlpha = flicker;
+        ctx.drawImage(phoneGlow, px - 18, py - 18, 36, 36);
+        ctx.restore();
+      }
+      ctx.fillStyle = `rgba(165, 243, 252, ${0.82 * flicker})`;
+      ctx.beginPath();
+      ctx.arc(px, py, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (e.kind === 'lawyer') {
+      const briefGlow = this.getGlowSprite('lawyer-briefcase-gold', 48, [
+        [0, 'rgba(254, 249, 195, 0.70)'],
+        [0.45, 'rgba(250, 204, 21, 0.32)'],
+        [1, 'rgba(217, 119, 6, 0)'],
+      ]);
+      const glint = 0.55 + 0.45 * Math.sin(t * 5.2 + e.id * 1.7);
+      const bx = unitFacing * 12;
+      const by = -11 - hop * 0.6;
+      if (briefGlow) {
+        ctx.save();
+        ctx.globalAlpha = glint * 0.85;
+        ctx.drawImage(briefGlow, bx - 16, by - 16, 32, 32);
+        ctx.restore();
+      }
+      if (glint > 0.72) {
+        this.drawFourPointStar(bx, by, 4.4 * glint, '#fef08a');
+      }
+    }
+
+    // Day 5 Boss Judge: Translucent rotating golden scales barrier shield when bossShieldTimer > 0!
+    if (e.kind === 'judge' && (e.bossShieldTimer ?? 0) > 0) {
+      const shieldFade = Math.min(1, (e.bossShieldTimer ?? 0) * 2.2);
+      const shieldPulse = 0.86 + 0.14 * Math.sin(t * 8.5);
+      const scy = -38;
+      const sr = e.radius * 1.48;
+      ctx.save();
+      ctx.globalAlpha = shieldFade;
+      ctx.translate(0, scy);
+
+      // Translucent golden barrier dome wash
+      const domeGrad = ctx.createRadialGradient(0, -8, 8, 0, 0, sr);
+      domeGrad.addColorStop(0, `rgba(254, 249, 195, ${0.14 * shieldPulse})`);
+      domeGrad.addColorStop(0.68, `rgba(250, 204, 21, ${0.24 * shieldPulse})`);
+      domeGrad.addColorStop(1, 'rgba(217, 119, 6, 0.04)');
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, sr, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating outer & inner golden scales barrier arcs
+      ctx.save();
+      ctx.rotate(t * 1.35);
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.95 * shieldPulse})`;
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([18, 10]);
+      ctx.beginPath();
+      ctx.arc(0, 0, sr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 3 orbiting golden scales-of-justice shield nodes
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2;
+        const nx = Math.cos(a) * sr;
+        const ny = Math.sin(a) * sr;
+        ctx.fillStyle = '#78350f';
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(nx, ny, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        drawCanvasIcon(ctx, 'scale', nx, ny, 9.5, '#fef9c3', 2.2);
+      }
+      ctx.restore();
+
+      // Counter-rotating inner golden shimmer ring
+      ctx.save();
+      ctx.rotate(-t * 1.9);
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.78)';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([10, 12]);
+      ctx.beginPath();
+      ctx.arc(0, 0, sr * 0.84, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.restore();
+    }
 
     if (lunge > 0.45) {
       this.drawMeleeSlashArc(meleeDir, e.isBoss ? 26 : 16, e.isBoss ? -34 : -18, lunge, e.isBoss ? '#fde047' : '#fb923c');
     }
 
-    // Clean HP bar + crisp vector Armor / MR / Rage status readability
-    const barY = e.isBoss ? -98 : -58;
+    // Clean HP bar + crisp vector Armor / MR / Rage / LIVE / Spotlight status readability
+    const barY = e.isBoss ? (e.kind === 'judge' ? -102 : -98) : -58;
     const barW = e.isBoss ? 74 : 36;
     const hpColor = e.isBoss
       ? e.kind === 'blogger'
         ? '#f97316'
         : e.kind === 'sniffer'
           ? '#06b6d4'
-          : '#dc2626'
+          : e.kind === 'streamer'
+            ? '#ec4899'
+            : e.kind === 'judge'
+              ? '#eab308'
+              : '#dc2626'
       : e.enraged
         ? '#f97316'
         : '#ef4444';
     this.drawHealthBar(0, barY, barW, Math.max(0, e.hp / e.maxHp), hpColor);
+
+    // Day 4 Boss Streamer: Vibrant pulsing "LIVE" broadcast crown accent above Boss HP bar!
+    if (e.kind === 'streamer') {
+      const livePulse = 0.65 + 0.35 * Math.sin(t * 9.5);
+      const ly = barY - 12;
+      ctx.save();
+      ctx.fillStyle = '#9d174d';
+      ctx.strokeStyle = '#fbcfe8';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-24, ly - 6.5, 48, 13, 6.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Blinking crimson LIVE recording dot
+      ctx.fillStyle = `rgba(239, 68, 68, ${livePulse})`;
+      ctx.beginPath();
+      ctx.arc(-14, ly, 3.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 8.5px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('LIVE', 4.5, ly + 0.4);
+      ctx.restore();
+    } else if (e.kind === 'judge') {
+      // Day 5 Boss Judge: gleaming miniature golden crown / gavel crest accent above Boss HP bar
+      drawCanvasIcon(ctx, 'crown', 0, barY - 12, 13, '#fde047', 2.2, 'rgba(234, 179, 8, 0.35)');
+    }
+
+    // Ring-Light Spotlight vulnerability glare icon above/beside HP bar (+30% DMG taken!)
+    if ((e.spotlightDebuffTimer ?? 0) > 0) {
+      const spPulse = 0.8 + 0.2 * Math.sin(t * 12 + e.id);
+      const ix = barW / 2 + (e.magicResist >= 0.25 ? 21 : 10);
+      const iy = barY + 2;
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 253, 232, ${0.35 * spPulse})`;
+      ctx.beginPath();
+      ctx.arc(ix, iy, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#fef9c3';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.arc(ix, iy, 5.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      this.drawFourPointStar(ix, iy, 4.4 * spPulse, '#ffffff');
+      ctx.restore();
+    }
 
     // Physical Armor shield badge (left of HP bar)
     if (e.armor >= 0.3) {
@@ -9528,6 +11645,247 @@ export class GameRenderer {
         ctx.arc(-halfW + 10, -halfH + 10, 3.1, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
+      } else if (fx.kind === 'spotlightBeam') {
+        // Blazing studio Ring-Light activation burst + crisp bokeh shimmer wave across radius
+        const targetR = fx.radius ?? 220;
+        const elapsed = Math.max(0, fx.maxLife - fx.life);
+        const burstP = Math.min(1, elapsed / 0.65);
+        const burstFade = Math.max(0, 1 - burstP);
+        const tailFade = Math.min(1, ratio * 2.2);
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        // Initial dazzling golden-white flash shockwave ring on activation
+        if (burstFade > 0.02) {
+          const curR = 24 + (1 - Math.pow(1 - burstP, 2.4)) * (targetR - 24);
+          const flashGrad = ctx.createRadialGradient(0, 0, curR * 0.55, 0, 0, curR);
+          flashGrad.addColorStop(0, 'rgba(255, 255, 240, 0)');
+          flashGrad.addColorStop(0.8, `rgba(254, 249, 195, ${0.34 * burstFade})`);
+          flashGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+          ctx.fillStyle = flashGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, curR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = `rgba(255, 254, 240, ${0.96 * burstFade})`;
+          ctx.lineWidth = 4.6 * burstFade + 1.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, curR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = `rgba(250, 204, 21, ${0.82 * burstFade})`;
+          ctx.lineWidth = 2.0 * burstFade + 0.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, curR * 0.88, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Subtle shimmering golden star glints orbiting the beam rim over the active duration
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2 + t * 0.85;
+          const dist = targetR * (0.55 + (i % 2) * 0.32);
+          const tw = 0.35 + 0.65 * Math.sin(t * 7.2 + i * 1.9);
+          this.drawFourPointStar(
+            Math.cos(ang) * dist,
+            Math.sin(ang) * dist,
+            (3.8 + tw * 3.2) * tailFade,
+            `rgba(255, 253, 224, ${0.75 * tw * tailFade})`
+          );
+        }
+        ctx.restore();
+      } else if (fx.kind === 'paperStorm') {
+        // Dramatic 10,000-page Legal Filibuster paper-cyclone burst + crimson wax-seal shockwave
+        const targetR = fx.radius ?? 195;
+        const elapsed = Math.max(0, fx.maxLife - fx.life);
+        const burstP = Math.min(1, elapsed / 0.72);
+        const burstFade = Math.max(0, 1 - burstP);
+        const stormFade = Math.min(1, ratio * 2.4);
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        // Initial red-wax-seal & parchment slam shockwave
+        if (burstFade > 0.02) {
+          const curR = 20 + (1 - Math.pow(1 - burstP, 2.2)) * (targetR - 20);
+          ctx.strokeStyle = `rgba(220, 38, 38, ${0.92 * burstFade})`;
+          ctx.lineWidth = 4.4 * burstFade + 1.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, curR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = `rgba(254, 243, 199, ${0.88 * burstFade})`;
+          ctx.lineWidth = 2.0 * burstFade + 0.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, curR * 0.9, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Elevated swirling legal paper sheets tumbling mid-air above the filibuster zone
+        for (let i = 0; i < 10; i++) {
+          const ang = (i / 10) * Math.PI * 2 - t * (1.25 + (i % 3) * 0.25);
+          const dist = targetR * (0.24 + ((i * 0.19 + elapsed * 0.22) % 0.72));
+          const px = Math.cos(ang) * dist;
+          const py = Math.sin(ang) * dist * 0.85 - 12 - Math.sin(t * 4.5 + i) * 10;
+          const flipX = 0.45 + 0.55 * Math.abs(Math.cos(t * 5.2 + i * 1.4));
+          ctx.save();
+          ctx.globalAlpha = stormFade * 0.86;
+          ctx.translate(px, py);
+          ctx.rotate(ang + t * 3.1 + i);
+          ctx.scale(flipX, 1);
+          ctx.fillStyle = '#fffdf5';
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 1.05;
+          ctx.fillRect(-5.5, -7.2, 11, 14.4);
+          ctx.strokeRect(-5.5, -7.2, 11, 14.4);
+          ctx.fillStyle = '#b91c1c';
+          ctx.fillRect(-3.6, -5.2, 6, 1.5);
+          ctx.fillStyle = '#64748b';
+          ctx.fillRect(-3.6, -2.2, 7.2, 1);
+          ctx.fillRect(-3.6, 0.5, 6.2, 1);
+          ctx.fillRect(-3.6, 3.2, 7, 1);
+          ctx.restore();
+        }
+        ctx.restore();
+      } else if (fx.kind === 'gavelWave') {
+        // Authoritative Day 5 Boss Judge gavel shockwave: double gold-crimson rings + slamming gavel emblem + verdict stars!
+        const targetR = fx.radius ?? 175;
+        const ease = 1 - Math.pow(1 - prog, 2.3);
+        const curR = 16 + ease * (targetR - 16);
+        const fade = Math.max(0, 1 - prog);
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        // Warm golden courtroom impact wash
+        const waveGrad = ctx.createRadialGradient(0, 0, Math.max(1, curR * 0.6), 0, 0, curR);
+        waveGrad.addColorStop(0, 'rgba(234, 179, 8, 0)');
+        waveGrad.addColorStop(0.75, `rgba(250, 204, 21, ${0.28 * fade})`);
+        waveGrad.addColorStop(0.94, `rgba(220, 38, 38, ${0.22 * fade})`);
+        waveGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+        ctx.fillStyle = waveGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer imperial gold shockwave ring
+        ctx.strokeStyle = `rgba(250, 204, 21, ${0.96 * fade})`;
+        ctx.lineWidth = 5.0 * fade + 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Secondary courtroom crimson verdict ring
+        ctx.strokeStyle = `rgba(220, 38, 38, ${0.85 * fade})`;
+        ctx.lineWidth = 2.4 * fade + 0.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR * 0.88, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 8 radial impact crack/verdict rays + orbiting golden stars
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.7 * fade})`;
+        ctx.lineWidth = 2 * fade + 0.6;
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2 + prog * 0.3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * curR * 0.72, Math.sin(ang) * curR * 0.72);
+          ctx.lineTo(Math.cos(ang) * curR * 0.98, Math.sin(ang) * curR * 0.98);
+          ctx.stroke();
+          if (i % 2 === 0) {
+            this.drawFivePointStar(
+              Math.cos(ang) * curR,
+              Math.sin(ang) * curR,
+              5.4 * fade + 1.5,
+              `rgba(254, 240, 138, ${fade})`,
+              `rgba(120, 53, 15, ${fade})`
+            );
+          }
+        }
+
+        // Dramatic slamming golden gavel strike visual at center during first 55% of wave
+        if (prog < 0.55) {
+          const gAlpha = Math.min(1, (0.55 - prog) * 3.2);
+          const slamRot = -0.95 + Math.min(1, prog / 0.18) * 1.15;
+          ctx.save();
+          ctx.globalAlpha = gAlpha;
+          ctx.translate(0, -14);
+          ctx.rotate(slamRot);
+          // Hardwood & gold gavel handle
+          ctx.fillStyle = '#78350f';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(-22, -3, 24, 6, 2);
+          ctx.fill();
+          ctx.stroke();
+          // Oversized gleaming golden gavel mallet head
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#451a03';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.roundRect(-2, -13, 13, 26, 3.5);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fef9c3';
+          ctx.fillRect(1, -10, 3, 20);
+          ctx.restore();
+        }
+        ctx.restore();
+      } else if (fx.kind === 'legalHeal') {
+        // Soothing emerald-gold Class-Action Lawyer / Streamer healing aura wave
+        const targetR = fx.radius ?? 110;
+        const ease = 1 - Math.pow(1 - prog, 2.1);
+        const curR = 14 + ease * (targetR - 14);
+        const fade = Math.max(0, 1 - prog);
+
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+
+        // Soft emerald-gold healing wash
+        const healGrad = ctx.createRadialGradient(0, 0, Math.max(1, curR * 0.45), 0, 0, curR);
+        healGrad.addColorStop(0, 'rgba(52, 211, 153, 0)');
+        healGrad.addColorStop(0.74, `rgba(52, 211, 153, ${0.24 * fade})`);
+        healGrad.addColorStop(0.94, `rgba(250, 204, 21, ${0.22 * fade})`);
+        healGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        ctx.fillStyle = healGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Double emerald + gold healing rings
+        ctx.strokeStyle = `rgba(52, 211, 153, ${0.94 * fade})`;
+        ctx.lineWidth = 3.4 * fade + 1.1;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.84 * fade})`;
+        ctx.lineWidth = 1.8 * fade + 0.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR * 0.86, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Rising crisp emerald-gold '+' healing crosses orbiting the aura
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2 + prog * 0.9;
+          const dist = curR * (0.62 + (i % 2) * 0.28);
+          const cx = Math.cos(ang) * dist;
+          const cy = Math.sin(ang) * dist - prog * 18;
+          const s = 4.5 * (0.6 + 0.4 * fade);
+          ctx.save();
+          ctx.globalAlpha = fade;
+          ctx.translate(cx, cy);
+          ctx.fillStyle = i % 2 === 0 ? '#6ee7b7' : '#fef08a';
+          ctx.strokeStyle = '#064e3b';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.roundRect(-s * 0.35, -s, s * 0.7, s * 2, 1);
+          ctx.roundRect(-s, -s * 0.35, s * 2, s * 0.7, 1);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
       }
     }
   }
@@ -9989,12 +12347,28 @@ export class GameRenderer {
     // Draw Boss bubbles first so they never yield space to lesser minions
     for (const e of engine.enemies) {
       if (!e.isBoss || !e.bubbleText) continue;
-      const barY = -98;
-      const bubbleOffset = e.enraged || e.stunTimer > 0 ? 28 : 16;
+      const barY = e.kind === 'judge' ? -102 : -98;
+      const bubbleOffset = e.enraged || e.stunTimer > 0 ? 28 : 18;
       const bBg =
-        e.kind === 'blogger' ? '#ffedd5' : e.kind === 'sniffer' ? '#cffafe' : '#dbeafe';
+        e.kind === 'blogger'
+          ? '#ffedd5'
+          : e.kind === 'sniffer'
+            ? '#cffafe'
+            : e.kind === 'streamer'
+              ? '#fce7f3'
+              : e.kind === 'judge'
+                ? '#fef3c7'
+                : '#dbeafe';
       const bBorder =
-        e.kind === 'blogger' ? '#9a3412' : e.kind === 'sniffer' ? '#155e75' : '#1e3a8a';
+        e.kind === 'blogger'
+          ? '#9a3412'
+          : e.kind === 'sniffer'
+            ? '#155e75'
+            : e.kind === 'streamer'
+              ? '#be185d'
+              : e.kind === 'judge'
+                ? '#92400e'
+                : '#1e3a8a';
       this.drawSpeechBubble(e.x, e.y + barY - bubbleOffset, e.bubbleText, bBg, placedBoxes, bBorder);
     }
     for (const e of engine.enemies) {
@@ -10023,7 +12397,20 @@ export class GameRenderer {
     const trailRatio = Math.max(hpRatio, this.bossHpTrails.get(boss.id) ?? hpRatio);
     const phase2 = hpRatio <= 0.5;
 
-    const baseName = translate(engine.lang, `enemy.${boss.kind}.name`);
+    const shortKey = `boss.${boss.kind}.short`;
+    const shortName = translate(engine.lang, shortKey);
+    const fullKey = `enemy.${boss.kind}.name`;
+    const fullName = translate(engine.lang, fullKey);
+    const altKey = `enemy.${boss.kind}`;
+    const altName = translate(engine.lang, altKey);
+    const baseName =
+      shortName !== shortKey
+        ? shortName
+        : fullName !== fullKey
+          ? fullName
+          : altName !== altKey
+            ? altName
+            : boss.kind.toUpperCase();
     const bossTitle = bosses.length > 1 ? `${baseName} ×${bosses.length}` : baseName;
     const hpText = `${Math.ceil(hp).toLocaleString()} / ${Math.ceil(maxHp).toLocaleString()} ${translate(engine.lang, 'stat.hp')}`;
     const tagText = phase2 ? translate(engine.lang, 'canvas.phase2') : '';
@@ -10051,6 +12438,9 @@ export class GameRenderer {
 
     const isBloggerBoss = boss.kind === 'blogger';
     const isSnifferBoss = boss.kind === 'sniffer';
+    const isStreamerBoss = boss.kind === 'streamer';
+    const isJudgeBoss = boss.kind === 'judge';
+    const isJudgeShielded = isJudgeBoss && (boss.bossShieldTimer ?? 0) > 0;
 
     // Soft ambient glow behind banner (themed per Boss!)
     const glow = ctx.createRadialGradient(
@@ -10063,13 +12453,19 @@ export class GameRenderer {
     );
     glow.addColorStop(
       0,
-      phase2
-        ? 'rgba(239, 68, 68, 0.34)'
-        : isBloggerBoss
-          ? 'rgba(249, 115, 22, 0.36)'
-          : isSnifferBoss
-            ? 'rgba(6, 182, 212, 0.36)'
-            : 'rgba(220, 38, 38, 0.34)'
+      isJudgeShielded
+        ? 'rgba(250, 204, 21, 0.45)'
+        : phase2
+          ? 'rgba(239, 68, 68, 0.34)'
+          : isBloggerBoss
+            ? 'rgba(249, 115, 22, 0.36)'
+            : isSnifferBoss
+              ? 'rgba(6, 182, 212, 0.36)'
+              : isStreamerBoss
+                ? 'rgba(236, 72, 153, 0.40)'
+                : isJudgeBoss
+                  ? 'rgba(234, 179, 8, 0.38)'
+                  : 'rgba(220, 38, 38, 0.34)'
     );
     glow.addColorStop(1, 'rgba(15, 23, 42, 0)');
     ctx.fillStyle = glow;
@@ -10091,6 +12487,14 @@ export class GameRenderer {
       bgGrad.addColorStop(0, phase2 ? '#164e63' : '#155e75');
       bgGrad.addColorStop(0.55, '#083344');
       bgGrad.addColorStop(1, '#04141d');
+    } else if (isStreamerBoss) {
+      bgGrad.addColorStop(0, phase2 ? '#831843' : '#9d174d');
+      bgGrad.addColorStop(0.55, '#500724');
+      bgGrad.addColorStop(1, '#1f0411');
+    } else if (isJudgeBoss) {
+      bgGrad.addColorStop(0, phase2 ? '#451a03' : '#1e1b4b');
+      bgGrad.addColorStop(0.55, '#1e1b38');
+      bgGrad.addColorStop(1, '#0c0a1d');
     } else {
       bgGrad.addColorStop(0, phase2 ? '#450a0a' : '#7f1d1d');
       bgGrad.addColorStop(0.55, '#3b0712');
@@ -10111,6 +12515,11 @@ export class GameRenderer {
       goldGrad.addColorStop(0.35, '#06b6d4');
       goldGrad.addColorStop(0.65, '#cffafe');
       goldGrad.addColorStop(1, '#0e7490');
+    } else if (isStreamerBoss) {
+      goldGrad.addColorStop(0, '#fbcfe8');
+      goldGrad.addColorStop(0.35, '#ec4899');
+      goldGrad.addColorStop(0.65, '#fde047');
+      goldGrad.addColorStop(1, '#be185d');
     } else {
       goldGrad.addColorStop(0, '#fef08a');
       goldGrad.addColorStop(0.35, '#eab308');
@@ -10118,12 +12527,12 @@ export class GameRenderer {
       goldGrad.addColorStop(1, '#ca8a04');
     }
     ctx.strokeStyle = goldGrad;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = isJudgeShielded ? 3.1 : 2.2;
     ctx.beginPath();
     ctx.roundRect(left + 0.8, top + 0.8, bannerW - 1.6, bannerH - 1.6, 11.5);
     ctx.stroke();
 
-    // Left Boss Medallion (Blogger: megaphone + sparks, Sniffer: radio + scan ring, GDPR: scale + EU stars)
+    // Left Boss Medallion (Blogger, Sniffer, GDPR, Streamer, Judge)
     const medX = left + 25;
     const medY = top + bannerH / 2;
     const medGrad = ctx.createRadialGradient(medX - 4, medY - 4, 2, medX, medY, 17);
@@ -10133,12 +12542,18 @@ export class GameRenderer {
     } else if (isSnifferBoss) {
       medGrad.addColorStop(0, '#06b6d4');
       medGrad.addColorStop(1, '#164e63');
+    } else if (isStreamerBoss) {
+      medGrad.addColorStop(0, '#ec4899');
+      medGrad.addColorStop(1, '#831843');
+    } else if (isJudgeBoss) {
+      medGrad.addColorStop(0, '#eab308');
+      medGrad.addColorStop(1, '#78350f');
     } else {
       medGrad.addColorStop(0, '#dc2626');
       medGrad.addColorStop(1, '#7f1d1d');
     }
     ctx.fillStyle = medGrad;
-    ctx.strokeStyle = isSnifferBoss ? '#67e8f9' : '#fde047';
+    ctx.strokeStyle = isSnifferBoss ? '#67e8f9' : isStreamerBoss ? '#fbcfe8' : '#fde047';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.arc(medX, medY, 16.5, 0, Math.PI * 2);
@@ -10162,6 +12577,24 @@ export class GameRenderer {
         this.drawFourPointStar(medX + Math.cos(a) * 12.2, medY + Math.sin(a) * 12.2, 2.6, '#fef08a');
       }
       drawCanvasIcon(ctx, 'megaphone', medX, medY, 15, '#fef9c3', 2.2);
+    } else if (isStreamerBoss) {
+      const recPulse = 0.6 + 0.4 * Math.sin(t * 9);
+      ctx.strokeStyle = `rgba(251, 207, 232, ${0.45 + 0.4 * recPulse})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(medX, medY, 12.4, 0, Math.PI * 2);
+      ctx.stroke();
+      drawCanvasIcon(ctx, 'radio', medX, medY, 15, '#fff1f2', 2.2);
+      ctx.fillStyle = `rgba(239, 68, 68, ${recPulse})`;
+      ctx.beginPath();
+      ctx.arc(medX + 10.5, medY - 10.5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (isJudgeBoss) {
+      for (let i = 0; i < 8; i++) {
+        const a = t * 0.8 + (i * Math.PI * 2) / 8;
+        this.drawFivePointStar(medX + Math.cos(a) * 12.4, medY + Math.sin(a) * 12.4, 2.3, '#fef9c3', '#78350f');
+      }
+      drawCanvasIcon(ctx, isJudgeShielded ? 'scale' : 'hammer', medX, medY, 15, '#fef9c3', 2.2);
     } else {
       for (let i = 0; i < 8; i++) {
         const a = t * 0.65 + (i * Math.PI * 2) / 8;
@@ -10250,6 +12683,14 @@ export class GameRenderer {
         fillGrad.addColorStop(0, '#0e7490');
         fillGrad.addColorStop(0.55, '#06b6d4');
         fillGrad.addColorStop(1, '#67e8f9');
+      } else if (isStreamerBoss) {
+        fillGrad.addColorStop(0, '#9d174d');
+        fillGrad.addColorStop(0.55, '#ec4899');
+        fillGrad.addColorStop(1, '#fda4af');
+      } else if (isJudgeBoss) {
+        fillGrad.addColorStop(0, '#b45309');
+        fillGrad.addColorStop(0.55, '#eab308');
+        fillGrad.addColorStop(1, '#fef08a');
       } else {
         fillGrad.addColorStop(0, '#991b1b');
         fillGrad.addColorStop(0.55, '#dc2626');

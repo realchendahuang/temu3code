@@ -4,6 +4,7 @@ import type {
   EnemyKind,
   PolicyChoice,
   StageId,
+  StarUpgradeDef,
   TowerBaseType,
   TowerBranch,
   TowerPad,
@@ -11,6 +12,17 @@ import type {
   Vec2,
   WaveDef,
 } from './types';
+
+export const STAR_UPGRADE_STORAGE_KEY = 'temu3_kingdom_upgrades_v1';
+
+export const STAR_UPGRADES: StarUpgradeDef[] = [
+  { id: 'seed_cash', icon: 'coins', maxLevel: 2, costs: [1, 2] },
+  { id: 'fan_gym', icon: 'dumbbell', maxLevel: 2, costs: [1, 2] },
+  { id: 'algo_boost', icon: 'zap', maxLevel: 2, costs: [1, 2] },
+  { id: 'vip_carpet', icon: 'briefcase', maxLevel: 2, costs: [1, 2] },
+  { id: 'thick_rug', icon: 'eraser', maxLevel: 2, costs: [1, 2] },
+  { id: 'media_school', icon: 'shieldCheck', maxLevel: 2, costs: [1, 2] },
+];
 
 export const LOGICAL_W = 1280;
 export const LOGICAL_H = 720;
@@ -125,6 +137,38 @@ export const POLICY_POOL: PolicyChoice[] = [
     descZh: '城堡口碑第一次归零时不翻车，推出背锅实习生顶包并恢复 5 点口碑。',
     descEn: 'First time Reputation hits 0, an intern takes the blame and restores 5 Rep.',
   },
+  {
+    id: 'ring_light_filter',
+    icon: 'sun',
+    titleZh: '美颜补光滤镜',
+    titleEn: 'Ring-Light Filter',
+    descZh: '补光灯与流量魔塔减速持续 +40%，被减速的敌人受伤害 +15%。',
+    descEn: 'Spotlight and Hype Tower slows last +40% longer; slowed foes take +15% damage.',
+  },
+  {
+    id: 'nda_blanket',
+    icon: 'shieldBan',
+    titleZh: '全员保密协议',
+    titleEn: 'Blanket NDA',
+    descZh: '所有防御塔射程 +12%，吃瓜剪辑师与博主引发的警报减半。',
+    descEn: 'All towers gain +12% range; Clip Chasers and Bloggers raise 50% less Leak Alarm.',
+  },
+  {
+    id: 'shell_company',
+    icon: 'landmark',
+    titleZh: '离岸空壳公司',
+    titleEn: 'Offshore Shell Co.',
+    descZh: '每熬过一波额外进账 +$18，并将穿帮警报降低 -4%。',
+    descEn: 'Each cleared wave pays +$18 bonus cash and lowers Leak Alarm by -4%.',
+  },
+  {
+    id: 'pro_bono_stunt',
+    icon: 'megaphone',
+    titleZh: '公益作秀公关',
+    titleEn: 'Charity PR Stunt',
+    descZh: '每有 2 位大厂金主进门，城堡回 +1 口碑且老板回满血。',
+    descEn: 'Every 2nd VIP reaching the gate restores +1 Reputation and heals Theo to full.',
+  },
 ];
 
 // Fallback title/desc fields are kept for backward compatibility; runtime UI
@@ -209,6 +253,38 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     titleEn: '72-Hour Legend',
     descZh: '扛过整整三天三夜，屋顶招牌居然还亮着。',
     descEn: 'Survive all 3 days with the roof sign still blinking.',
+  },
+  {
+    id: 'studio_star',
+    icon: 'radio',
+    titleZh: '黄金档顶流',
+    titleEn: 'Prime-Time Survivor',
+    descZh: '挺过第四天：直播洗白，扛住顶流打假主播的连麦围攻。',
+    descEn: 'Survive Day 4: Comeback Live and defeat the Live Fact-Checker.',
+  },
+  {
+    id: 'court_acquitted',
+    icon: 'scale',
+    titleZh: '当庭全身而退',
+    titleEn: 'Case Dismissed',
+    descZh: '挺过第五天：终极听证，在铁面大法官锤下毫发无伤。',
+    descEn: 'Survive Day 5: The Hearing and beat the Grand Judge.',
+  },
+  {
+    id: 'series_grandmaster',
+    icon: 'trophy',
+    titleZh: '五日公关教父',
+    titleEn: '5-Day Spin Legend',
+    descZh: '打通全部五天系列关卡，把整场翻车写成商业奇迹。',
+    descEn: 'Clear all 5 days of the PR Survival Series.',
+  },
+  {
+    id: 'star_collector',
+    icon: 'star',
+    titleZh: '满星公关秘籍',
+    titleEn: 'Star Collector',
+    descZh: '累计获得 10 颗以上系列星星，并点亮至少 3 级公关秘籍升级。',
+    descEn: 'Earn 10+ total series stars and unlock 3+ PR Upgrade levels.',
   },
 ];
 
@@ -515,6 +591,34 @@ export const ENEMY_ARCHETYPES: Record<EnemyKind, EnemyArchetype> = {
     nameZh: '硬核开源老兵',
     nameEn: 'OS Veteran',
   },
+  troll: {
+    kind: 'troll',
+    hp: 78,
+    speed: 72,
+    armor: 0.05,
+    magicResist: 0.1,
+    reward: 18,
+    lifeCost: 1,
+    radius: 17,
+    attackDamage: 8,
+    isBoss: false,
+    nameZh: '吃瓜剪辑师',
+    nameEn: 'Clip Chaser',
+  },
+  lawyer: {
+    kind: 'lawyer',
+    hp: 230,
+    speed: 40,
+    armor: 0.4,
+    magicResist: 0.4,
+    reward: 32,
+    lifeCost: 2,
+    radius: 21,
+    attackDamage: 16,
+    isBoss: false,
+    nameZh: '集体诉讼律师',
+    nameEn: 'Class-Action Lawyer',
+  },
   blogger: {
     kind: 'blogger',
     hp: 1650,
@@ -556,6 +660,34 @@ export const ENEMY_ARCHETYPES: Record<EnemyKind, EnemyArchetype> = {
     isBoss: true,
     nameZh: 'EU GDPR 监管巨装',
     nameEn: 'EU GDPR Enforcer',
+  },
+  streamer: {
+    kind: 'streamer',
+    hp: 2750,
+    speed: 26,
+    armor: 0.3,
+    magicResist: 0.35,
+    reward: 250,
+    lifeCost: 6,
+    radius: 34,
+    attackDamage: 34,
+    isBoss: true,
+    nameZh: '顶流打假主播',
+    nameEn: 'Live Fact-Checker',
+  },
+  judge: {
+    kind: 'judge',
+    hp: 3300,
+    speed: 24,
+    armor: 0.42,
+    magicResist: 0.38,
+    reward: 300,
+    lifeCost: 8,
+    radius: 36,
+    attackDamage: 42,
+    isBoss: true,
+    nameZh: '铁面大法官',
+    nameEn: 'Grand Judge',
   },
 };
 
@@ -720,7 +852,7 @@ export const CAMPAIGN_WAVES: WaveDef[] = [
   },
 ];
 
-const ENDLESS_BOSS_CYCLE: readonly EnemyKind[] = ['blogger', 'sniffer', 'gdpr'];
+const ENDLESS_BOSS_CYCLE: readonly EnemyKind[] = ['blogger', 'sniffer', 'gdpr', 'streamer', 'judge'];
 
 export function generateEndlessWave(waveNumber: number): WaveDef {
   const tier = Math.max(1, waveNumber - 10);
@@ -739,10 +871,19 @@ export function generateEndlessWave(waveNumber: number): WaveDef {
     [8.0, 1, 'fork', forkCount, forkSpacing],
     [13.6, secondaryLane, 'vip', 1, 1],
   ];
+  if (tier >= 2) {
+    const trollCount = 4 + Math.min(8, tier);
+    const lawyerCount = 1 + Math.min(5, Math.floor(tier / 2));
+    items.push([3.6, primaryLane, 'troll', trollCount, Math.max(0.48, 0.85 - tier * 0.028)]);
+    items.push([10.4, secondaryLane, 'lawyer', lawyerCount, Math.max(1.05, 1.8 - tier * 0.05)]);
+  }
   if (tier >= 3) {
     // Late mixed push to keep Endless tactically demanding
     items.push([15.2, secondaryLane, 'auditor', Math.min(6, 2 + Math.floor(tier / 2)), 0.95]);
     items.push([15.8, primaryLane, 'veteran', Math.min(6, 2 + Math.floor(tier / 2)), 0.95]);
+  }
+  if (tier >= 4) {
+    items.push([11.8, secondaryLane, 'troll', Math.min(7, 3 + Math.floor(tier / 2)), 0.62]);
   }
   if (waveNumber % 3 === 0) {
     const cycleIdx = Math.max(0, Math.floor((waveNumber - 12) / 3));
@@ -763,7 +904,7 @@ export function generateEndlessWave(waveNumber: number): WaveDef {
 }
 
 // =========================================================================
-// Multi-Stage Campaign Configuration (Stage 1: Meadow, Stage 2: Canyon, Stage 3: Furnace)
+// Multi-Stage Campaign Configuration (5-Day PR Survival Series)
 // =========================================================================
 
 export interface StageEntryMarker {
@@ -776,7 +917,7 @@ export interface StageEntryMarker {
 
 export interface StageConfig {
   id: StageId;
-  bgAsset: 'map-meadow' | 'map-bridge' | 'map-furnace';
+  bgAsset: 'map-meadow' | 'map-bridge' | 'map-furnace' | 'map-studio' | 'map-court';
   nameZh: string;
   nameEn: string;
   descZh: string;
@@ -789,7 +930,7 @@ export interface StageConfig {
   sampledPaths: [SampledPath, SampledPath];
   pads: TowerPad[];
   waves: WaveDef[];
-  roadTheme: 'meadow' | 'bridge' | 'furnace';
+  roadTheme: 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court';
   startingGold: number;
 }
 
@@ -1187,6 +1328,412 @@ const FURNACE_CAMPAIGN_WAVES: WaveDef[] = [
   },
 ];
 
+// Stage 4: Comeback Livestream Studio — Wide twin-arc studio loop wrapping central Spotlight oval (620, 355)!
+const STUDIO_RAW_PATHS: [Vec2[], Vec2[]] = [
+  // Lane 0: Main Stage Road (active from Wave 1)
+  [
+    { x: -30, y: 175 },
+    { x: 155, y: 175 },
+    { x: 320, y: 255 },
+    { x: 475, y: 225 },
+    { x: 620, y: 185 },
+    { x: 770, y: 225 },
+    { x: 880, y: 348 },
+    { x: 1010, y: 348 },
+    { x: 1118, y: 348 },
+  ],
+  // Lane 1: Backstage Corridor (unlocks Wave 2!)
+  [
+    { x: -30, y: 540 },
+    { x: 165, y: 540 },
+    { x: 320, y: 455 },
+    { x: 475, y: 495 },
+    { x: 620, y: 525 },
+    { x: 775, y: 485 },
+    { x: 880, y: 348 },
+    { x: 1010, y: 348 },
+    { x: 1118, y: 348 },
+  ],
+];
+
+const STUDIO_SAMPLED_PATHS: [SampledPath, SampledPath] = [
+  buildSmoothPath(STUDIO_RAW_PATHS[0]),
+  buildSmoothPath(STUDIO_RAW_PATHS[1]),
+];
+
+const STUDIO_TOWER_PADS: TowerPad[] = [
+  { id: 's1', x: 185, y: 290, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 195, 190) },
+  { id: 's2', x: 195, y: 430, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 195, 525) },
+  { id: 's3', x: 365, y: 148, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 355, 248) },
+  { id: 's4', x: 365, y: 566, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 355, 468) },
+  { id: 's5', x: 510, y: 355, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 480, 225) },
+  { id: 's6', x: 730, y: 355, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 765, 225) },
+  { id: 's7', x: 620, y: 108, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 620, 185) },
+  { id: 's8', x: 620, y: 608, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 620, 525) },
+  { id: 's9', x: 918, y: 232, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 918, 348) },
+  { id: 's10', x: 925, y: 472, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 925, 348) },
+];
+
+const STUDIO_CAMPAIGN_WAVES: WaveDef[] = [
+  {
+    waveNumber: 1,
+    titleZh: '黄金档开播：吃瓜剪辑师举着手机涌入主舞台',
+    titleEn: 'Going Live: Clip Chasers Storm the Set',
+    events: makeSeq([
+      [0.3, 0, 'dev', 4, 1.3],
+      [4.5, 0, 'troll', 4, 1.1],
+      [6.2, 0, 'vip', 1, 1],
+      [9.2, 0, 'dev', 4, 1.05],
+      [11.8, 0, 'troll', 3, 0.95],
+    ]),
+  },
+  {
+    waveNumber: 2,
+    titleZh: '后台通道失守：两路机位同步开拍',
+    titleEn: 'Backstage Breach: Dual-Camera Chaos',
+    events: makeSeq([
+      [0.3, 0, 'troll', 5, 0.95],
+      [1.0, 1, 'dev', 5, 1.0],
+      [5.4, 1, 'vip', 1, 1],
+      [6.8, 1, 'troll', 4, 0.95],
+      [8.4, 0, 'fork', 5, 0.85],
+      [12.2, 0, 'vip', 1, 1],
+      [13.4, 1, 'dev', 4, 0.9],
+    ]),
+  },
+  {
+    waveNumber: 3,
+    titleZh: '热搜弹幕井喷：打开补光灯赚翻打赏！',
+    titleEn: 'Spotlight Rush: Blind Critics & Tip VIPs!',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 3, 1.9],
+      [0.9, 1, 'troll', 6, 0.85],
+      [4.8, 0, 'vip', 1, 1],
+      [6.4, 1, 'vip', 1, 1],
+      [8.0, 1, 'auditor', 2, 1.8],
+      [10.2, 0, 'troll', 5, 0.78],
+      [13.0, 0, 'fork', 6, 0.72],
+    ]),
+  },
+  {
+    waveNumber: 4,
+    titleZh: '带货中场秀：双抗踢馆团 + 直播间剪辑潮',
+    titleEn: 'Merch Intermission: Dual-Resist Hecklers',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 3, 1.7],
+      [0.8, 1, 'veteran', 4, 1.6],
+      [5.6, 0, 'vip', 1, 1],
+      [6.8, 0, 'troll', 6, 0.75],
+      [8.4, 1, 'troll', 5, 0.78],
+      [11.8, 1, 'vip', 1, 1],
+      [13.4, 0, 'veteran', 3, 1.5],
+      [14.2, 1, 'auditor', 3, 1.55],
+    ]),
+  },
+  {
+    waveNumber: 5,
+    titleZh: '赞助商高峰：三条红毯金主轮番入镜！',
+    titleEn: 'Prime-Time Sponsors: Triple VIP Parade!',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [0.8, 0, 'fork', 7, 0.65],
+      [1.2, 1, 'troll', 7, 0.68],
+      [5.6, 1, 'vip', 1, 1],
+      [7.4, 0, 'auditor', 4, 1.45],
+      [8.0, 1, 'veteran', 4, 1.45],
+      [12.2, 0, 'vip', 1, 1],
+      [13.8, 1, 'fork', 7, 0.62],
+      [14.8, 0, 'troll', 6, 0.65],
+    ]),
+  },
+  {
+    waveNumber: 6,
+    titleZh: '律师函空降演播室：集体诉讼律师首秀！',
+    titleEn: 'Subpoena On Air: Class-Action Lawyers!',
+    events: makeSeq([
+      [0.3, 0, 'lawyer', 3, 2.3],
+      [0.9, 1, 'auditor', 4, 1.55],
+      [5.8, 1, 'vip', 1, 1],
+      [7.4, 0, 'troll', 7, 0.68],
+      [9.0, 1, 'lawyer', 2, 2.2],
+      [13.0, 0, 'vip', 1, 1],
+      [14.4, 0, 'veteran', 4, 1.35],
+      [15.2, 1, 'troll', 6, 0.68],
+    ]),
+  },
+  {
+    waveNumber: 7,
+    titleZh: '弹幕失控：偷拍快攻 × 律师团奶妈推进',
+    titleEn: 'Chat Meltdown: Clip Blitz & Legal Healers',
+    events: makeSeq([
+      [0.2, 0, 'troll', 8, 0.58],
+      [0.6, 1, 'fork', 8, 0.58],
+      [5.4, 0, 'vip', 1, 1],
+      [6.8, 0, 'lawyer', 3, 1.9],
+      [7.2, 1, 'lawyer', 3, 1.9],
+      [8.0, 0, 'auditor', 4, 1.4],
+      [12.6, 1, 'vip', 1, 1],
+      [14.2, 1, 'veteran', 5, 1.25],
+    ]),
+  },
+  {
+    waveNumber: 8,
+    titleZh: '剪辑师与律师连环合流，守住中控台！',
+    titleEn: 'Clip & Lawsuit Combo: Hold the Stage!',
+    events: makeSeq([
+      [0.3, 0, 'lawyer', 4, 1.75],
+      [0.6, 1, 'auditor', 5, 1.35],
+      [1.8, 1, 'troll', 8, 0.6],
+      [5.8, 0, 'vip', 1, 1],
+      [7.4, 0, 'veteran', 5, 1.25],
+      [8.2, 1, 'lawyer', 3, 1.7],
+      [12.8, 1, 'vip', 1, 1],
+      [14.4, 0, 'troll', 9, 0.55],
+      [15.2, 1, 'auditor', 4, 1.25],
+    ]),
+  },
+  {
+    waveNumber: 9,
+    titleZh: '压轴连麦前夜：三路金主打榜 + 全员踢馆',
+    titleEn: 'Pre-Finale Surge: Triple VIPs & Full Set Siege',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [1.0, 0, 'lawyer', 4, 1.6],
+      [1.2, 1, 'lawyer', 4, 1.6],
+      [2.2, 0, 'auditor', 5, 1.25],
+      [2.4, 1, 'veteran', 5, 1.25],
+      [6.8, 1, 'vip', 1, 1],
+      [8.2, 0, 'troll', 10, 0.52],
+      [8.8, 1, 'troll', 10, 0.52],
+      [13.6, 0, 'vip', 1, 1],
+      [15.0, 0, 'veteran', 5, 1.15],
+      [15.4, 1, 'auditor', 5, 1.15],
+    ]),
+  },
+  {
+    waveNumber: 10,
+    titleZh: '第四天决战：顶流打假主播带着百万直播间冲上主台！',
+    titleEn: 'DAY 4 BOSS: Live Fact-Checker Crashes the Show!',
+    events: makeSeq([
+      [0.4, 0, 'streamer', 1, 1],
+      [1.8, 0, 'troll', 8, 0.65],
+      [2.2, 1, 'lawyer', 4, 1.7],
+      [6.8, 1, 'vip', 1, 1],
+      [8.4, 1, 'auditor', 5, 1.3],
+      [10.2, 0, 'lawyer', 3, 1.65],
+      [12.4, 0, 'veteran', 5, 1.25],
+      [15.4, 0, 'vip', 1, 1],
+      [17.2, 1, 'troll', 9, 0.54],
+      [18.4, 1, 'veteran', 5, 1.2],
+    ]),
+  },
+];
+
+// Stage 5: Grand Courthouse Hearing — Dramatic twin funnel converging at central Filibuster podium (490, 355), splitting around Scales Fountain (752, 355), rejoining at gate!
+const COURT_RAW_PATHS: [Vec2[], Vec2[]] = [
+  // Lane 0: Press Ramp (active from Wave 1!)
+  [
+    { x: -30, y: 165 },
+    { x: 150, y: 165 },
+    { x: 315, y: 245 },
+    { x: 490, y: 355 },
+    { x: 645, y: 215 },
+    { x: 845, y: 215 },
+    { x: 995, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+  // Lane 1: Subpoena Walk (active from Wave 1!)
+  [
+    { x: -30, y: 550 },
+    { x: 150, y: 550 },
+    { x: 315, y: 465 },
+    { x: 490, y: 355 },
+    { x: 645, y: 500 },
+    { x: 845, y: 500 },
+    { x: 995, y: 350 },
+    { x: 1118, y: 350 },
+  ],
+];
+
+const COURT_SAMPLED_PATHS: [SampledPath, SampledPath] = [
+  buildSmoothPath(COURT_RAW_PATHS[0]),
+  buildSmoothPath(COURT_RAW_PATHS[1]),
+];
+
+const COURT_TOWER_PADS: TowerPad[] = [
+  { id: 'c1', x: 190, y: 285, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 190, 180) },
+  { id: 'c2', x: 190, y: 435, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 190, 535) },
+  { id: 'c3', x: 355, y: 140, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 330, 255) },
+  { id: 'c4', x: 355, y: 574, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 330, 455) },
+  { id: 'c5', x: 490, y: 224, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 490, 355) },
+  { id: 'c6', x: 490, y: 488, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 490, 355) },
+  { id: 'c7', x: 865, y: 352, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 915, 280) },
+  { id: 'c8', x: 760, y: 122, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 760, 215) },
+  { id: 'c9', x: 760, y: 594, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 760, 500) },
+  { id: 'c10', x: 1012, y: 232, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 1012, 350) },
+];
+
+const COURT_CAMPAIGN_WAVES: WaveDef[] = [
+  {
+    waveNumber: 1,
+    titleZh: '听证会开庭：南北双廊记者与剪辑师齐发！',
+    titleEn: 'Court in Session: Dual-Corridor Opening!',
+    events: makeSeq([
+      [0.3, 0, 'dev', 4, 1.2],
+      [0.8, 1, 'troll', 4, 1.1],
+      [5.4, 0, 'vip', 1, 1],
+      [7.4, 0, 'troll', 4, 1.0],
+      [8.2, 1, 'dev', 5, 1.0],
+    ]),
+  },
+  {
+    waveNumber: 2,
+    titleZh: '传票步廊加压：律师带着文件箱踏上广场',
+    titleEn: 'Subpoena March: Lawyers Hit the Plaza',
+    events: makeSeq([
+      [0.3, 0, 'fork', 5, 0.88],
+      [0.7, 1, 'lawyer', 2, 2.3],
+      [4.8, 1, 'vip', 1, 1],
+      [6.4, 0, 'troll', 6, 0.82],
+      [8.6, 1, 'fork', 5, 0.85],
+      [11.8, 0, 'vip', 1, 1],
+      [13.0, 0, 'lawyer', 2, 2.2],
+    ]),
+  },
+  {
+    waveNumber: 3,
+    titleZh: '中庭大合流：砸下法务拖延术卡住全场！',
+    titleEn: 'Center Choke: Unleash the Fine Print Pile!',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 4, 1.7],
+      [0.8, 1, 'lawyer', 3, 2.0],
+      [5.2, 0, 'vip', 1, 1],
+      [6.6, 1, 'troll', 7, 0.72],
+      [8.4, 0, 'veteran', 3, 1.6],
+      [11.6, 1, 'vip', 1, 1],
+      [13.2, 1, 'auditor', 3, 1.6],
+    ]),
+  },
+  {
+    waveNumber: 4,
+    titleZh: '证据质询轮：重甲审计 × 诉讼律师双路互保',
+    titleEn: 'Cross-Examination: Auditors & Legal Healers',
+    events: makeSeq([
+      [0.3, 0, 'auditor', 4, 1.55],
+      [0.6, 1, 'veteran', 4, 1.55],
+      [1.8, 0, 'lawyer', 3, 1.9],
+      [6.0, 1, 'vip', 1, 1],
+      [7.6, 1, 'lawyer', 3, 1.9],
+      [8.8, 0, 'troll', 7, 0.68],
+      [12.4, 0, 'vip', 1, 1],
+      [14.0, 1, 'fork', 8, 0.62],
+    ]),
+  },
+  {
+    waveNumber: 5,
+    titleZh: '金主豪车入庭：三条红毯通道同时告急！',
+    titleEn: 'Courthouse Limos: Triple VIP Escort!',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [0.8, 0, 'troll', 8, 0.62],
+      [1.0, 1, 'fork', 8, 0.62],
+      [5.4, 1, 'vip', 1, 1],
+      [6.8, 0, 'lawyer', 3, 1.75],
+      [7.2, 1, 'auditor', 5, 1.4],
+      [11.8, 0, 'vip', 1, 1],
+      [13.2, 0, 'veteran', 5, 1.3],
+      [14.2, 1, 'lawyer', 3, 1.75],
+    ]),
+  },
+  {
+    waveNumber: 6,
+    titleZh: '媒体围堵升级：双路高速冲锋 + 铁壁合围',
+    titleEn: 'Press Stampede: Speed Blitz & Heavy Escort',
+    events: makeSeq([
+      [0.2, 0, 'fork', 9, 0.56],
+      [0.6, 1, 'troll', 9, 0.56],
+      [5.6, 0, 'vip', 1, 1],
+      [6.8, 0, 'auditor', 5, 1.35],
+      [7.2, 1, 'veteran', 5, 1.35],
+      [8.4, 0, 'lawyer', 3, 1.7],
+      [12.8, 1, 'vip', 1, 1],
+      [14.2, 1, 'lawyer', 4, 1.65],
+    ]),
+  },
+  {
+    waveNumber: 7,
+    titleZh: '全庭合议攻势：物魔双抗 × 集体诉讼满编队',
+    titleEn: 'Full Panel Assault: Dual-Armor & Lawyers',
+    events: makeSeq([
+      [0.3, 0, 'lawyer', 4, 1.65],
+      [0.5, 1, 'lawyer', 4, 1.65],
+      [1.4, 0, 'auditor', 5, 1.3],
+      [1.6, 1, 'veteran', 5, 1.3],
+      [6.6, 0, 'vip', 1, 1],
+      [8.2, 0, 'troll', 9, 0.54],
+      [8.8, 1, 'fork', 9, 0.54],
+      [13.4, 1, 'vip', 1, 1],
+      [14.8, 0, 'veteran', 5, 1.2],
+      [15.2, 1, 'auditor', 5, 1.2],
+    ]),
+  },
+  {
+    waveNumber: 8,
+    titleZh: '终审前夜：全员冲上中庭，守住最后防线！',
+    titleEn: 'Before the Verdict: All-Out Center Siege!',
+    events: makeSeq([
+      [0.2, 0, 'troll', 10, 0.52],
+      [0.6, 1, 'troll', 10, 0.52],
+      [5.2, 0, 'vip', 1, 1],
+      [6.4, 0, 'lawyer', 4, 1.55],
+      [6.8, 1, 'lawyer', 4, 1.55],
+      [7.6, 0, 'auditor', 6, 1.2],
+      [8.0, 1, 'veteran', 6, 1.2],
+      [13.2, 1, 'vip', 1, 1],
+      [14.6, 0, 'veteran', 5, 1.15],
+      [15.0, 1, 'auditor', 5, 1.15],
+    ]),
+  },
+  {
+    waveNumber: 9,
+    titleZh: '最后陈述：三路豪赌金主 + 满编诉讼大军',
+    titleEn: 'Closing Arguments: Triple VIPs & Full Docket',
+    events: makeSeq([
+      [0.2, 0, 'vip', 1, 1],
+      [1.0, 0, 'auditor', 6, 1.15],
+      [1.2, 1, 'veteran', 6, 1.15],
+      [2.2, 0, 'lawyer', 4, 1.5],
+      [2.6, 1, 'lawyer', 4, 1.5],
+      [6.8, 1, 'vip', 1, 1],
+      [8.2, 0, 'fork', 10, 0.48],
+      [8.6, 1, 'troll', 10, 0.5],
+      [13.6, 0, 'vip', 1, 1],
+      [15.0, 0, 'lawyer', 4, 1.45],
+      [15.4, 1, 'auditor', 6, 1.1],
+      [15.8, 0, 'veteran', 6, 1.1],
+    ]),
+  },
+  {
+    waveNumber: 10,
+    titleZh: '大结局决战：铁面大法官高举法槌降临中庭！',
+    titleEn: 'GRAND FINALE BOSS: The Iron Judge Enters Court!',
+    events: makeSeq([
+      [0.4, 0, 'judge', 1, 1],
+      [1.8, 0, 'lawyer', 4, 1.6],
+      [2.2, 1, 'lawyer', 4, 1.6],
+      [3.2, 0, 'auditor', 5, 1.3],
+      [3.6, 1, 'veteran', 5, 1.3],
+      [7.4, 1, 'vip', 1, 1],
+      [9.4, 0, 'troll', 10, 0.52],
+      [10.2, 1, 'fork', 10, 0.5],
+      [14.2, 0, 'auditor', 5, 1.2],
+      [15.4, 0, 'vip', 1, 1],
+      [17.0, 1, 'lawyer', 4, 1.5],
+      [17.8, 1, 'veteran', 6, 1.15],
+    ]),
+  },
+];
+
 export const STAGES: Record<StageId, StageConfig> = {
   meadow: {
     id: 'meadow',
@@ -1260,9 +1807,57 @@ export const STAGES: Record<StageId, StageConfig> = {
     roadTheme: 'furnace',
     startingGold: 340,
   },
+  studio: {
+    id: 'studio',
+    bgAsset: 'map-studio',
+    nameZh: '第四天：直播洗白',
+    nameEn: 'Day 4: Comeback Live',
+    descZh: '环岛舞台 · 补光灯控场',
+    descEn: 'Studio loop · Spotlight',
+    castlePos: { x: 1165, y: 348 },
+    castleSignPos: { x: 1165, y: 214 },
+    heroStart: { x: 845, y: 348 },
+    entryBadges: [
+      { x: 56, y: 175 },
+      { x: 56, y: 540 },
+    ],
+    entryMarkers: [
+      { x: 62, y: 116, labelZh: '主舞台大路', labelEn: 'Main Stage', unlockWave: 1 },
+      { x: 66, y: 480, labelZh: '后台通道', labelEn: 'Backstage', unlockWave: 2 },
+    ],
+    sampledPaths: STUDIO_SAMPLED_PATHS,
+    pads: STUDIO_TOWER_PADS,
+    waves: STUDIO_CAMPAIGN_WAVES,
+    roadTheme: 'studio',
+    startingGold: 360,
+  },
+  court: {
+    id: 'court',
+    bgAsset: 'map-court',
+    nameZh: '第五天：终极听证',
+    nameEn: 'Day 5: The Hearing',
+    descZh: '双路合围 · 法务拖延术',
+    descEn: 'Grand choke · Fine print',
+    castlePos: { x: 1165, y: 350 },
+    castleSignPos: { x: 1165, y: 216 },
+    heroStart: { x: 605, y: 355 },
+    entryBadges: [
+      { x: 56, y: 165 },
+      { x: 56, y: 550 },
+    ],
+    entryMarkers: [
+      { x: 62, y: 106, labelZh: '北侧媒体通道', labelEn: 'Press Ramp', unlockWave: 1 },
+      { x: 66, y: 490, labelZh: '南侧传票步廊', labelEn: 'Subpoena Walk', unlockWave: 1 },
+    ],
+    sampledPaths: COURT_SAMPLED_PATHS,
+    pads: COURT_TOWER_PADS,
+    waves: COURT_CAMPAIGN_WAVES,
+    roadTheme: 'court',
+    startingGold: 390,
+  },
 };
 
-export const STAGE_ORDER: StageId[] = ['meadow', 'bridge', 'furnace'];
+export const STAGE_ORDER: StageId[] = ['meadow', 'bridge', 'furnace', 'studio', 'court'];
 
 export function getStageConfig(id: StageId): StageConfig {
   return STAGES[id] ?? STAGES.meadow;

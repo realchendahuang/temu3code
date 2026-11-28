@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Temu3 Kingdom | 3-Day Satirical Tower Defense</title>
-  <meta name="description" content="You hung a 'Zero Tracking' sign, hid a data pipe, and blocked one fork author. Survive 3 days (Day 1: The Beef, Day 2: Going Viral, Day 3: 4 AM Panic) in this 2D hand-painted satirical tower defense game. CC0 Parody. Zero tracking." />
+  <title>Temu3 Kingdom | 5-Day Series Satirical Tower Defense</title>
+  <meta name="description" content="You hung a 'Zero Tracking' sign, hid a data pipe, and blocked one helpful user. Survive the 5-Day Series (Day 1: The Beef, Day 2: Going Viral, Day 3: 4 AM Panic, Day 4: Comeback Live, Day 5: The Hearing) in this 2D hand-painted satirical tower defense game. CC0 Parody. Zero tracking." />
   <meta name="theme-color" content="#14181f" />
   <link rel="canonical" href="https://temu3code.com/game/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Temu3 Code" />
   <meta property="og:url" content="https://temu3code.com/game/" />
-  <meta property="og:title" content="Temu3 Kingdom | 3-Day Satirical Tower Defense" />
-  <meta property="og:description" content="You hung a 'Zero Tracking' sign, hid a data pipe, and blocked one fork author. Survive 3 days while charming Big-Tech investors and keeping code checkers out. CC0 Parody. Zero tracking." />
+  <meta property="og:title" content="Temu3 Kingdom | 5-Day Series Satirical Tower Defense" />
+  <meta property="og:description" content="You hung a 'Zero Tracking' sign, hid a data pipe, and blocked one helpful user. Survive the 5-Day Series while charming Big-Tech investors and keeping critics out. CC0 Parody. Zero tracking." />
   <meta property="og:image" content="https://temu3code.com/og-card.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Temu3 Kingdom | 3-Day Satirical Tower Defense" />
-  <meta name="twitter:description" content="Survive 3 days after one bad block: keep code checkers out, sweep leaks under the rug, and charm visiting Big-Tech investors. CC0 Parody. Zero tracking." />
+  <meta name="twitter:title" content="Temu3 Kingdom | 5-Day Series Satirical Tower Defense" />
+  <meta name="twitter:description" content="Survive the 5-Day Series after one bad block: keep critics out, sweep leaks under the rug, spend stars on PR upgrades, and charm visiting Big-Tech investors. CC0 Parody. Zero tracking." />
   <meta name="twitter:image" content="https://temu3code.com/og-card.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Crect x='3' y='3' width='58' height='58' rx='12' fill='none' stroke='%23facc15' stroke-opacity='0.45' stroke-width='2'/%3E%3Cpath d='M16 50V22h6v6h6v-6h8v6h6v-6h6v28H16z' fill='%231e293b' stroke='%23facc15' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M26 50V39a6 6 0 0 1 12 0v11' fill='%230f172a' stroke='%23fde047' stroke-width='3'/%3E%3Ccircle cx='32' cy='15' r='3.5' fill='%23c084fc'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./src/style.css" />
@@ -204,7 +204,7 @@
             <span class="title-main" data-i18n="title.name">Temu3 Kingdom</span>
           </h1>
           <p class="title-desc" data-i18n="title.desc">
-            You hung a "Zero Tracking" sign, hid a data pipe, and blocked one fork author. Survive 3 days.
+            You hung a "Zero Tracking" sign, hid a data pipe, and blocked one helpful user. Survive 5 days.
           </p>
           <div class="stage-picker" id="stage-picker" role="radiogroup" aria-label="Campaign Stage"></div>
           <div class="stage-teaser" id="stage-teaser"></div>
@@ -237,12 +237,17 @@
               <span class="title-lang-chev" data-icon="chevronDown" data-icon-size="13"></span>
             </button>
             <button class="title-icon-btn" id="btn-title-help" type="button" aria-label="Rules" title="Rules" data-icon="helpCircle" data-icon-size="17"></button>
+            <button class="trophy-pill upgrades-pill" id="btn-title-upgrades" type="button" title="Upgrades">
+              <span class="trophy-pill-ico ico-gold" data-icon="star" data-icon-size="13"></span>
+              <span id="title-star-count" dir="ltr">0 / 15</span>
+              <span class="upgrades-pill-lbl" data-i18n="upgrades.titleBtn">Upgrades</span>
+            </button>
             <button class="trophy-pill" id="btn-title-achievements" type="button" title="Medals">
               <span class="trophy-pill-ico ico-gold" data-icon="trophy" data-icon-size="13"></span>
-              <span id="title-ach-count" dir="ltr">0 / 10</span>
+              <span id="title-ach-count" dir="ltr">0 / 14</span>
             </button>
           </div>
-          <div class="title-micro-note" data-i18n="title.footerWink">CC0 · Zero Telemetry</div>
+          <div class="title-micro-note" data-i18n="title.footerWink">CC0 · Zero Tracking</div>
         </div>
       </div>
 
@@ -274,7 +279,7 @@
                 <img class="prologue-sprite is-left" src="./assets/enemy-auditor.webp" alt="" draggable="false" />
                 <img class="prologue-sprite is-right" src="./assets/vip-exec.webp" alt="" draggable="false" />
               </div>
-              <h3 class="prologue-panel-title" data-i18n="prologue.p3t">3. Three Days of Chaos</h3>
+              <h3 class="prologue-panel-title" data-i18n="prologue.p3t">3. Five Days of Chaos</h3>
               <p class="prologue-panel-body" data-i18n="prologue.p3b"></p>
             </article>
           </div>
@@ -284,7 +289,7 @@
         </div>
       </div>
 
-      <!-- Chapter Intro Briefing Card (Day 1 / Day 2 / Day 3) -->
+      <!-- Chapter Intro Briefing Card (Days 1-5) -->
       <div id="overlay-chapter" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="chapter-title">
         <div class="modal-card chapter-card" id="chapter-card" data-stage="meadow">
           <div class="chapter-time-pill" id="chapter-time-pill"></div>
@@ -315,7 +320,7 @@
         </div>
       </div>
 
-      <!-- Guide / Field Codex / Achievements Overlay -->
+      <!-- Guide / Field Codex / Achievements / Star Upgrades Overlay -->
       <div id="overlay-help" class="overlay hidden">
         <div class="modal-card help-card">
           <div class="modal-head">
@@ -332,7 +337,12 @@
                 </button>
                 <button class="help-tab" id="tab-help-achievements" data-tab="achievements" type="button" role="tab" aria-selected="false">
                   <span class="tab-ico" data-icon="trophy" data-icon-size="14"></span>
-                  <span id="tab-ach-label">Medals (0/10)</span>
+                  <span id="tab-ach-label">Medals (0/14)</span>
+                </button>
+                <button class="help-tab" id="tab-help-upgrades" data-tab="upgrades" type="button" role="tab" aria-selected="false">
+                  <span class="tab-ico" data-icon="star" data-icon-size="14"></span>
+                  <span data-i18n="help.tabUpgrades">Upgrades</span>
+                  <span class="tab-star-badge hidden" id="tab-upgrades-badge" dir="ltr"></span>
                 </button>
               </div>
             </div>
@@ -359,6 +369,9 @@
           </div>
           <div class="help-panel hidden" id="help-panel-achievements">
             <div class="ach-wrap" id="achievements-content"></div>
+          </div>
+          <div id="tab-upgrades" class="help-panel hidden">
+            <div class="upgrades-wrap" id="upgrades-content"></div>
           </div>
         </div>
       </div>

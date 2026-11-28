@@ -5,6 +5,7 @@ export interface SharePosterData {
   stageName: string;
   difficultyLabel: string;
   waveText: string;
+  seriesStarsText?: string; // optional e.g. '★ 12/15' or '12 / 15'
   stars: number; // 0..3
   badgeText: string; // e.g. ending badge or defeat rank
   titleText: string; // big headline
@@ -834,11 +835,31 @@ function drawTopPillRow(
   const waveFit = fitSingleLine(ctx, data.waveText, 240, 800, FONT_DISPLAY, 13.5, 10.5);
   const waveW = Math.ceil(14 + 16 + 7 + waveFit.width + 15);
 
+  // 2b. Optional 5-Day Series Stars Pill (e.g. "★ 12/15" or "12 / 15")
+  const rawSeriesStars = (data.seriesStarsText ?? '').trim();
+  const cleanSeriesStars = rawSeriesStars.replace(/^[★☆⭐]\s*/, '').trim();
+  let seriesW = 0;
+  let seriesFit: { text: string; fontSize: number; width: number } | null = null;
+  if (cleanSeriesStars) {
+    ctx.direction = 'ltr';
+    seriesFit = fitSingleLine(
+      ctx,
+      isolateLtr(cleanSeriesStars),
+      138,
+      800,
+      FONT_DISPLAY,
+      13.5,
+      10.5
+    );
+    seriesW = Math.ceil(13 + 15 + 6 + seriesFit.width + 14);
+  }
+
   // 3. Stage & Difficulty Pill occupies remaining space (gracefully fit)
   const stageDiffRaw = [data.stageName.trim(), data.difficultyLabel.trim()]
     .filter(Boolean)
     .join(' · ');
-  const maxStageW = Math.max(140, totalW - brandW - waveW - gap * 2);
+  const seriesBudget = seriesW > 0 ? seriesW + gap : 0;
+  const maxStageW = Math.max(140, totalW - brandW - waveW - seriesBudget - gap * 2);
   const stageFit = fitSingleLine(
     ctx,
     stageDiffRaw,
@@ -853,6 +874,13 @@ function drawTopPillRow(
   // Positions mirrored cleanly for RTL
   const brandX = isRtl ? safeRight - brandW : safeLeft;
   const stageX = isRtl ? brandX - gap - stageW : brandX + brandW + gap;
+  const seriesX = stageFit.text
+    ? isRtl
+      ? stageX - gap - seriesW
+      : stageX + stageW + gap
+    : isRtl
+      ? brandX - gap - seriesW
+      : brandX + brandW + gap;
   const waveX = isRtl ? safeLeft : safeRight - waveW;
 
   // Draw Brand Pill
@@ -890,6 +918,30 @@ function drawTopPillRow(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(stageFit.text, stageX + stageW / 2, rowY + pillH / 2 + 0.5);
+  }
+
+  // Draw Optional Series Stars Progress Pill right next to Stage + Difficulty
+  if (seriesFit && seriesW > 0) {
+    roundRectPath(ctx, seriesX, rowY, seriesW, pillH, pillH / 2);
+    const starPillGrad = ctx.createLinearGradient(seriesX, rowY, seriesX, rowY + pillH);
+    starPillGrad.addColorStop(0, 'rgba(120, 53, 15, 0.56)');
+    starPillGrad.addColorStop(1, 'rgba(30, 20, 12, 0.86)');
+    ctx.fillStyle = starPillGrad;
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.62)';
+    ctx.stroke();
+
+    const starCx = isRtl ? seriesX + seriesW - 20 : seriesX + 20;
+    drawVectorStar(ctx, starCx, rowY + pillH / 2, 7.6, true);
+
+    ctx.direction = 'ltr';
+    ctx.font = `800 ${seriesFit.fontSize}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = '#fef08a';
+    ctx.textAlign = isRtl ? 'right' : 'left';
+    ctx.textBaseline = 'middle';
+    const starTextX = isRtl ? seriesX + seriesW - 33 : seriesX + 33;
+    ctx.fillText(seriesFit.text, starTextX, rowY + pillH / 2 + 0.5);
   }
 
   // Draw Wave Pill

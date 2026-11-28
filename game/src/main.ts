@@ -11,15 +11,22 @@ import {
   LOGICAL_W,
   POLICY_POOL,
   STAGE_ORDER,
+  STAR_UPGRADES,
   TOWER_STATS,
   VIP_ESCORT_PAYOUT,
   VIP_PAYOUT,
 } from './config';
 import {
+  buyStarUpgrade,
   GameEngine,
+  getAvailableStars,
+  getSpentStars,
+  getTotalEarnedStars,
   loadCareerStats,
   loadStageBestRecord,
+  loadStarUpgrades,
   resetAllLocalProgress,
+  resetStarUpgrades,
 } from './engine';
 import {
   getHeroBubbles,
@@ -46,6 +53,8 @@ import type {
   PolicyChoice,
   PolicyId,
   StageId,
+  StarUpgradeId,
+  StarUpgradeState,
   TargetPriority,
   Tower,
   TowerBaseType,
@@ -72,6 +81,10 @@ interface ExtendedSfx {
   inspect?: () => void;
   error?: () => void;
   bossSpawn?: () => void;
+  starUpgrade?: () => void;
+  spotlightFlash?: () => void;
+  filibusterDump?: () => void;
+  gavelSlam?: () => void;
 }
 const audioExt = sfx as unknown as ExtendedSfx;
 
@@ -186,15 +199,21 @@ const btnPauseTutorial = document.getElementById('btn-pause-tutorial') as HTMLBu
 const tabHelpGuide = document.getElementById('tab-help-guide') as HTMLButtonElement;
 const tabHelpCodex = document.getElementById('tab-help-codex') as HTMLButtonElement;
 const tabHelpAchievements = document.getElementById('tab-help-achievements') as HTMLButtonElement;
+const tabHelpUpgrades = document.getElementById('tab-help-upgrades') as HTMLButtonElement;
 const tabAchLabel = document.getElementById('tab-ach-label') as HTMLSpanElement;
+const tabUpgradesBadge = document.getElementById('tab-upgrades-badge') as HTMLSpanElement;
 const helpPanelGuide = document.getElementById('help-panel-guide') as HTMLDivElement;
 const helpPanelCodex = document.getElementById('help-panel-codex') as HTMLDivElement;
 const helpPanelAchievements = document.getElementById('help-panel-achievements') as HTMLDivElement;
+const helpPanelUpgrades = document.getElementById('tab-upgrades') as HTMLDivElement;
 const helpContent = document.getElementById('help-content') as HTMLDivElement;
 const helpHotkeys = document.getElementById('help-hotkeys') as HTMLDivElement;
 const codexContent = document.getElementById('codex-content') as HTMLDivElement;
 const achievementsContent = document.getElementById('achievements-content') as HTMLDivElement;
+const upgradesContent = document.getElementById('upgrades-content') as HTMLDivElement;
 const policyChoicesEl = document.getElementById('policy-choices') as HTMLDivElement;
+const btnTitleUpgrades = document.getElementById('btn-title-upgrades') as HTMLButtonElement;
+const titleStarCount = document.getElementById('title-star-count') as HTMLSpanElement;
 const btnTitleAchievements = document.getElementById('btn-title-achievements') as HTMLButtonElement;
 const titleAchCount = document.getElementById('title-ach-count') as HTMLSpanElement;
 const btnLangTitle = document.getElementById('btn-lang-title') as HTMLButtonElement;
@@ -246,11 +265,23 @@ const STAGE_ICONS: Record<StageId, IconName> = {
   meadow: 'sun',
   bridge: 'flame',
   furnace: 'clock',
+  studio: 'radio',
+  court: 'scale',
 };
 const STAGE_ICON_COLORS: Record<StageId, string> = {
   meadow: 'ico-emerald',
   bridge: 'ico-amber',
   furnace: 'ico-cyan',
+  studio: 'ico-purple',
+  court: 'ico-gold',
+};
+const UPGRADE_ACCENTS: Record<StarUpgradeId, string> = {
+  seed_cash: 'ico-gold',
+  fan_gym: 'ico-emerald',
+  algo_boost: 'ico-cyan',
+  vip_carpet: 'ico-amber',
+  thick_rug: 'ico-purple',
+  media_school: 'ico-crimson',
 };
 const BRANCH_ICONS: Record<TowerBaseType, { a: { ico: IconName; cls: string }; b: { ico: IconName; cls: string } }> = {
   barracks: {
@@ -516,12 +547,28 @@ const WAVE_STORY_CUTINS: Record<StageId, Partial<Record<number, WaveCutInDef>>> 
     8: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
     10: { avatar: './assets/enemy-gdpr.webp', speakerKey: 'story.speaker.gdpr', tone: 'warn' },
   },
+  studio: {
+    1: { avatar: './assets/hero-vip.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
+    3: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'purple' },
+    5: { avatar: './assets/vip-exec.webp', speakerKey: 'story.speaker.vip', tone: 'gold' },
+    8: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
+    10: { avatar: './assets/enemy-streamer.webp', speakerKey: 'story.speaker.streamer', tone: 'purple' },
+  },
+  court: {
+    1: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
+    3: { avatar: './assets/hero-vip.webp', speakerKey: 'story.speaker.theo', tone: 'gold' },
+    5: { avatar: './assets/vip-exec.webp', speakerKey: 'story.speaker.vip', tone: 'gold' },
+    8: { avatar: './assets/hero-rage.webp', speakerKey: 'story.speaker.theo', tone: 'warn' },
+    10: { avatar: './assets/enemy-judge.webp', speakerKey: 'story.speaker.judge', tone: 'gold' },
+  },
 };
 
 const CHAPTER_CAST_AVATARS: Record<StageId, string[]> = {
   meadow: ['./assets/hero-rage.webp', './assets/enemy-fork.webp', './assets/vip-exec.webp'],
   bridge: ['./assets/enemy-auditor.webp', './assets/enemy-veteran.webp', './assets/vip-exec.webp'],
   furnace: ['./assets/hero-rage.webp', './assets/enemy-gdpr.webp', './assets/castle-t3.webp'],
+  studio: ['./assets/hero-vip.webp', './assets/enemy-streamer.webp', './assets/enemy-troll.webp'],
+  court: ['./assets/hero-rage.webp', './assets/enemy-judge.webp', './assets/enemy-lawyer.webp'],
 };
 
 let prologueReturnTarget: 'launch' | 'title' | 'resume' | 'chapter' = 'title';
@@ -653,7 +700,7 @@ function handleWaveStoryDialogue(stageId: StageId, waveNumber: number): void {
   renderActiveStoryDialogue();
   const voiceSpeaker =
     def.speakerKey === 'story.speaker.theo'
-      ? stageId === 'meadow' && waveNumber === 5
+      ? def.avatar.includes('hero-vip')
         ? 'theo_vip'
         : 'theo_rage'
       : def.speakerKey === 'story.speaker.dev' || def.speakerKey === 'story.speaker.auditor'
@@ -666,7 +713,11 @@ function handleWaveStoryDialogue(stageId: StageId, waveNumber: number): void {
               ? 'sniffer'
               : def.speakerKey === 'story.speaker.gdpr'
                 ? 'gdpr'
-                : 'dev';
+                : def.speakerKey === 'story.speaker.streamer'
+                  ? 'streamer'
+                  : def.speakerKey === 'story.speaker.judge'
+                    ? 'judge'
+                    : 'dev';
   audioExt.playVoice?.(voiceSpeaker);
   if (storyDialogueTimer !== null) window.clearTimeout(storyDialogueTimer);
   storyDialogueTimer = window.setTimeout(() => {
@@ -789,6 +840,22 @@ function escapeHtml(str: string): string {
     .replaceAll('"', '&quot;');
 }
 
+function tAny(lang: Lang, keys: string[], vars?: Record<string, string | number>): string {
+  for (const key of keys) {
+    const val = t(lang, key, vars);
+    if (val !== key) return val;
+  }
+  return t(lang, keys[0], vars);
+}
+
+function formatShortStageCardTitle(fullName: string): string {
+  const m = fullName.match(/^([^:：]{1,20})[:：]\s*(.+)$/);
+  if (m && m[1] && m[2] && !/^\d{1,2}$/.test(m[1].trim())) {
+    return m[2].trim();
+  }
+  return fullName;
+}
+
 function safeIconSvg(
   name: IconName | string,
   opts?: { size?: number; className?: string; strokeWidth?: number; fill?: string },
@@ -891,15 +958,34 @@ function showGadgetInspector(g: NonNullable<GameEngine['stageGadget']>): void {
   const lang = engine.lang;
   const dock: 'left' | 'right' = g.x > LOGICAL_W * 0.52 ? 'left' : 'right';
   const cdSecs = g.cd > 0 ? Math.ceil(g.cd) : 0;
-  const key = `${g.kind}:${g.cost}:${cdSecs}:${dock}:${lang}`;
+  const activeSecs = g.activeTimer > 0 ? Math.ceil(g.activeTimer) : 0;
+  const key = `${g.kind}:${g.cost}:${cdSecs}:${activeSecs}:${dock}:${lang}`;
   if (gadgetInspectorActive && gadgetInspectorKey === key && !inspectorCard.classList.contains('hidden')) {
     inspectorCard.classList.toggle('dock-right-high', dock === 'right' && !waveCallWrap.classList.contains('hidden'));
     return;
   }
-  const chips: Array<{ text: string; cls?: string }> =
-    cdSecs > 0
-      ? [{ text: `${iconSvg('clock', { size: 12, className: 'ico-amber' })} <bdi dir="ltr">${cdSecs}s</bdi>`, cls: 'chip-status' }]
-      : [];
+  const chips: Array<{ text: string; cls?: string }> = [];
+  if (activeSecs > 0) {
+    const activeLabel = t(lang, `gadget.${g.kind}.active`);
+    const activeText = activeLabel !== `gadget.${g.kind}.active` ? `${escapeHtml(activeLabel)} ` : '';
+    chips.push({
+      text: `${iconSvg('sparkles', { size: 12, className: 'ico-gold' })} ${activeText}<bdi dir="ltr">${activeSecs}s</bdi>`,
+      cls: 'chip-special',
+    });
+  } else if (cdSecs > 0) {
+    chips.push({
+      text: `${iconSvg('clock', { size: 12, className: 'ico-amber' })} <bdi dir="ltr">${cdSecs}s</bdi>`,
+      cls: 'chip-status',
+    });
+  } else {
+    const readyLabel = t(lang, `gadget.${g.kind}.ready`);
+    if (readyLabel !== `gadget.${g.kind}.ready`) {
+      chips.push({
+        text: `${iconSvg('zap', { size: 12, className: 'ico-emerald' })} ${escapeHtml(readyLabel)}`,
+        cls: 'chip-vip-safe',
+      });
+    }
+  }
   showInspector(
     escapeHtml(t(lang, `gadget.${g.kind}.name`)),
     escapeHtml(t(lang, `gadget.${g.kind}.desc`)),
@@ -1025,7 +1111,9 @@ const renderer = new GameRenderer(canvas);
 function getStageStartGold(stageId: StageId, diff: Difficulty): number {
   const stage = getStageConfig(stageId);
   const delta = DIFFICULTY_CONFIG[diff].startGold - DIFFICULTY_CONFIG.normal.startGold;
-  return Math.max(150, stage.startingGold + delta);
+  const upgrades = loadStarUpgrades();
+  const seedBonus = upgrades.seed_cash === 2 ? 65 : upgrades.seed_cash === 1 ? 30 : 0;
+  return Math.max(150, stage.startingGold + delta) + seedBonus;
 }
 
 function updateDifficultyTip(diff: Difficulty = selectedDifficulty): void {
@@ -1043,8 +1131,10 @@ function renderStageTeaser(stageId: StageId = selectedStageId): void {
   const lang = engine.lang;
   const icoName = STAGE_ICONS[stageId] ?? 'sun';
   const icoCls = STAGE_ICON_COLORS[stageId] ?? 'ico-gold';
+  const tagText = t(lang, `stage.${stageId}.tag`);
+  const teaserText = t(lang, `stage.${stageId}.teaser`);
   stageTeaser.dataset.stage = stageId;
-  stageTeaser.innerHTML = `${iconSvg(icoName, { size: 13, className: icoCls })}<span>${escapeHtml(t(lang, `stage.${stageId}.teaser`))}</span>`;
+  stageTeaser.innerHTML = `<span class="stage-teaser-tag">${iconSvg(icoName, { size: 12, className: icoCls })}<span>${escapeHtml(tagText)}</span></span><span class="stage-teaser-hook">${escapeHtml(teaserText)}</span>`;
 }
 
 function isStageCleared(id: StageId): boolean {
@@ -1067,12 +1157,14 @@ function updateTitleBestRecord(): void {
 
 function renderStagePicker(): void {
   const lang = engine.lang;
-  const cardsHtml = STAGE_ORDER.map((id) => {
+  const cardsHtml = STAGE_ORDER.map((id, idx) => {
     const cfg = getStageConfig(id);
     const isActive = id === selectedStageId;
     const icoName = STAGE_ICONS[id] ?? 'map';
     const icoCls = STAGE_ICON_COLORS[id] ?? 'ico-gold';
     const name = t(lang, `stage.${id}.name`);
+    const shortName = formatShortStageCardTitle(name);
+    const dayLabel = t(lang, 'stage.num', { n: idx + 1 });
     const tag = t(lang, `stage.${id}.tag`);
     const best = loadStageBestRecord(id);
     const totalWaves = cfg.waves.length;
@@ -1080,15 +1172,18 @@ function renderStagePicker(): void {
     let recordHtml = '';
     let recordCls = 'is-empty';
     if (best && best.wave >= totalWaves && best.stars > 0) {
-      const starsHtml = renderStarsSvg(best.stars, 3, 11);
+      const starsHtml = renderStarsSvg(best.stars, 3, 10);
       recordHtml =
         best.wave > totalWaves
-          ? `${starsHtml} · ${iconSvg('infinity', { size: 11, className: 'ico-cyan' })}${escapeHtml(t(lang, 'canvas.waveFmt', { n: best.wave }))}`
+          ? `${starsHtml}<span class="stage-endless-pip" dir="ltr">${iconSvg('infinity', { size: 10, className: 'ico-cyan' })}${best.wave}</span>`
           : starsHtml;
       recordCls = 'is-cleared';
     } else if (best && best.wave > 0) {
-      recordHtml = escapeHtml(t(lang, 'stage.bestWave', { w: best.wave }));
+      recordHtml = `<span dir="ltr">${escapeHtml(t(lang, 'canvas.waveFmt', { n: best.wave }))}</span>`;
       recordCls = 'is-progress';
+    } else {
+      recordHtml = renderStarsSvg(0, 3, 9);
+      recordCls = 'is-empty';
     }
 
     const goldVal = getStageStartGold(id, selectedDifficulty);
@@ -1099,14 +1194,18 @@ function renderStagePicker(): void {
         type="button"
         role="radio"
         aria-checked="${isActive ? 'true' : 'false'}"
+        aria-label="${escapeHtml(name)}"
         data-stage="${id}"
         title="${escapeHtml(name)} (${escapeHtml(tag)}, $${goldVal})"
       >
-        <div class="stage-card-title">
-          <span class="stage-card-ico ${icoCls}">${iconSvg(icoName, { size: 16 })}</span>
-          <span class="stage-card-title-name">${escapeHtml(name)}</span>
+        <div class="stage-card-top">
+          <span class="stage-num-pill">${escapeHtml(dayLabel)}</span>
+          <span class="stage-card-ico ${icoCls}">${iconSvg(icoName, { size: 14 })}</span>
         </div>
-        ${recordHtml ? `<span class="stage-record ${recordCls}">${recordHtml}</span>` : ''}
+        <div class="stage-card-title">
+          <span class="stage-card-title-name">${escapeHtml(shortName)}</span>
+        </div>
+        <span class="stage-record ${recordCls}">${recordHtml}</span>
       </button>`;
   }).join('');
 
@@ -1363,6 +1462,8 @@ function applyLanguage(): void {
   renderFieldCodex();
   updateAchievementIndicators();
   renderAchievementsWall();
+  updateStarUpgradeIndicators();
+  renderStarUpgradesPanel();
   refreshActiveAchievementToastLang();
   updateDifficultyTip(selectedDifficulty);
 
@@ -1391,30 +1492,40 @@ function applyLanguage(): void {
   refreshActiveHudTooltip();
 }
 
-// ---- Visual Field Codex & Satirical Achievements Wall inside Help Modal ----
+// ---- Visual Field Codex, Satirical Achievements Wall & Star Upgrades inside Help Modal ----
 
-function setHelpTab(tab: 'guide' | 'codex' | 'achievements'): void {
+type HelpModalTab = 'guide' | 'codex' | 'achievements' | 'upgrades';
+
+function setHelpTab(tab: HelpModalTab): void {
   const isGuide = tab === 'guide';
   const isCodex = tab === 'codex';
   const isAch = tab === 'achievements';
+  const isUpg = tab === 'upgrades';
   tabHelpGuide.classList.toggle('active', isGuide);
   tabHelpGuide.setAttribute('aria-selected', isGuide ? 'true' : 'false');
   tabHelpCodex.classList.toggle('active', isCodex);
   tabHelpCodex.setAttribute('aria-selected', isCodex ? 'true' : 'false');
   tabHelpAchievements.classList.toggle('active', isAch);
   tabHelpAchievements.setAttribute('aria-selected', isAch ? 'true' : 'false');
+  tabHelpUpgrades.classList.toggle('active', isUpg);
+  tabHelpUpgrades.setAttribute('aria-selected', isUpg ? 'true' : 'false');
   helpPanelGuide.classList.toggle('hidden', !isGuide);
   helpPanelCodex.classList.toggle('hidden', !isCodex);
   helpPanelAchievements.classList.toggle('hidden', !isAch);
+  helpPanelUpgrades.classList.toggle('hidden', !isUpg);
   if (isAch) {
     updateAchievementIndicators();
     renderAchievementsWall();
   } else {
     disarmResetSave();
   }
+  if (isUpg) {
+    updateStarUpgradeIndicators();
+    renderStarUpgradesPanel();
+  }
 }
 
-function openHelpModal(tab?: 'guide' | 'codex' | 'achievements'): void {
+function openHelpModal(tab?: HelpModalTab): void {
   disarmRestart();
   hideHudTooltip();
   if (overlayHelp.classList.contains('hidden')) {
@@ -1428,9 +1539,114 @@ function openHelpModal(tab?: 'guide' | 'codex' | 'achievements'): void {
   } else {
     updateAchievementIndicators();
     renderAchievementsWall();
+    updateStarUpgradeIndicators();
+    renderStarUpgradesPanel();
   }
   overlayHelp.classList.remove('hidden');
   refreshHud();
+}
+
+function updateStarUpgradeIndicators(): void {
+  const lang = engine.lang;
+  const state: StarUpgradeState = loadStarUpgrades();
+  const earned = getTotalEarnedStars();
+  const maxStars = STAGE_ORDER.length * 3;
+  const avail = getAvailableStars(state);
+
+  titleStarCount.textContent = `${earned} / ${maxStars}`;
+  btnTitleUpgrades.title = t(lang, 'upgrades.starsAvail', { avail, total: earned });
+  btnTitleUpgrades.classList.toggle('has-unspent', avail > 0);
+  btnTitleUpgrades.classList.toggle('is-complete', maxStars > 0 && earned >= maxStars);
+
+  tabUpgradesBadge.textContent = avail > 0 ? `+${avail}` : '';
+  tabUpgradesBadge.classList.toggle('hidden', avail <= 0);
+}
+
+function renderStarUpgradesPanel(): void {
+  const lang = engine.lang;
+  const state: StarUpgradeState = loadStarUpgrades();
+  const earned = getTotalEarnedStars();
+  const spent = getSpentStars(state);
+  const avail = getAvailableStars(state);
+  const maxStars = STAGE_ORDER.length * 3;
+
+  const cardsHtml = STAR_UPGRADES.map((def) => {
+    const lv = state[def.id] ?? 0;
+    const maxed = lv >= def.maxLevel;
+    const nextCost: number = lv === 0 ? def.costs[0] : lv === 1 ? def.costs[1] : 0;
+    const canBuy = !maxed && avail >= nextCost;
+    const accentCls = UPGRADE_ACCENTS[def.id] ?? 'ico-gold';
+    const title = t(lang, `upgrade.${def.id}.title`);
+    const desc = t(lang, `upgrade.${def.id}.desc`);
+    const lvText = t(lang, 'upgrades.lv', { cur: lv, max: def.maxLevel });
+
+    const pipsHtml = Array.from({ length: def.maxLevel }, (_, idx) => {
+      const filled = idx < lv;
+      return `<span class="upgrade-pip${filled ? ' is-filled' : ''}" aria-hidden="true">${iconSvg('star', {
+        size: 11,
+        fill: filled ? 'currentColor' : 'none',
+        strokeWidth: 2.2,
+      })}</span>`;
+    }).join('');
+
+    let btnHtml = '';
+    if (maxed) {
+      btnHtml = `<button type="button" class="upgrade-buy-btn is-maxed" disabled>${iconSvg('check', {
+        size: 13,
+        strokeWidth: 2.6,
+      })}<span>${escapeHtml(t(lang, 'upgrades.maxed'))}</span></button>`;
+    } else if (canBuy) {
+      btnHtml = `<button type="button" class="upgrade-buy-btn is-buyable" data-upgrade-id="${def.id}">${iconSvg('star', {
+        size: 13,
+        fill: 'currentColor',
+        strokeWidth: 2,
+      })}<span>${escapeHtml(t(lang, 'upgrades.buy', { cost: nextCost }))}</span></button>`;
+    } else {
+      const need = Math.max(1, nextCost - avail);
+      btnHtml = `<button type="button" class="upgrade-buy-btn is-locked" data-upgrade-id="${def.id}" disabled>${iconSvg('lock', {
+        size: 12,
+        strokeWidth: 2.3,
+      })}<span>${escapeHtml(t(lang, 'upgrades.needStars', { n: need }))}</span></button>`;
+    }
+
+    const cardStateCls = maxed ? 'is-maxed' : lv > 0 ? 'is-lv1' : '';
+    return `
+      <article class="upgrade-card ${cardStateCls}${canBuy ? ' is-affordable' : ''}" data-upgrade-id="${def.id}">
+        <div class="upgrade-card-top">
+          <div class="upgrade-icon-badge ${accentCls}">${safeIconSvg(def.icon, { size: 21, strokeWidth: 2.1 })}</div>
+          <div class="upgrade-head">
+            <div class="upgrade-title-row">
+              <span class="upgrade-title">${escapeHtml(title)}</span>
+              <span class="upgrade-lv-badge" dir="ltr">${escapeHtml(lvText)}</span>
+            </div>
+            <div class="upgrade-pips">${pipsHtml}</div>
+          </div>
+        </div>
+        <p class="upgrade-desc">${escapeHtml(desc)}</p>
+        <div class="upgrade-foot">${btnHtml}</div>
+      </article>`;
+  }).join('');
+
+  upgradesContent.innerHTML = `
+    <div class="upgrades-header">
+      <div class="upgrades-header-top">
+        <div class="upgrades-title-group">
+          <span class="upgrades-header-title">${iconSvg('star', { size: 16, className: 'ico-star-filled', fill: 'currentColor' })}<span>${escapeHtml(t(lang, 'upgrades.title'))}</span></span>
+          <span class="upgrades-star-pill" dir="ltr">
+            ${iconSvg('star', { size: 13, className: 'ico-star-filled', fill: 'currentColor' })}
+            <span>${escapeHtml(t(lang, 'upgrades.starsAvail', { avail, total: earned }))}</span>
+            <span class="upgrades-series-cap">(${earned}/${maxStars})</span>
+          </span>
+        </div>
+        <button type="button" class="upgrades-reset-btn" id="btn-reset-stars"${spent === 0 ? ' disabled' : ''}>
+          ${iconSvg('rotateCcw', { size: 13 })}
+          <span>${escapeHtml(t(lang, 'upgrades.reset'))}</span>
+        </button>
+      </div>
+      <p class="upgrades-hint">${escapeHtml(t(lang, 'upgrades.hint'))}</p>
+    </div>
+    <div class="upgrades-grid">${cardsHtml}</div>
+  `;
 }
 
 function closeHelpModal(): void {
@@ -1711,15 +1927,15 @@ function renderFieldCodex(): void {
     })
     .join('')}</div>`;
 
-  const enemyOrder: EnemyKind[] = ['dev', 'fork', 'auditor', 'veteran'];
+  const enemyOrder: EnemyKind[] = ['dev', 'fork', 'auditor', 'veteran', 'troll', 'lawyer'];
   const enemyReceiptHref: Partial<Record<EnemyKind, string>> = {
     fork: `../story/?lang=${qLang}`,
   };
   const enemiesHtml = `<div class="codex-grid">${enemyOrder
     .map((kind) => {
       const arch = ENEMY_ARCHETYPES[kind];
-      const name = t(lang, `enemy.${kind}.name`);
-      const desc = t(lang, `enemy.${kind}.counter`);
+      const name = tAny(lang, [`enemy.${kind}.name`, `enemy.${kind}`]);
+      const desc = tAny(lang, [`codex.${kind}.desc`, `enemy.${kind}.counter`]);
       const armPct = Math.round(arch.armor * 100);
       const mrPct = Math.round(arch.magicResist * 100);
 
@@ -1762,21 +1978,23 @@ function renderFieldCodex(): void {
     .join('')}</div>`;
 
   const bossSpecs: Array<{
-    kind: 'blogger' | 'sniffer' | 'gdpr';
-    day: 1 | 2 | 3;
+    kind: 'blogger' | 'sniffer' | 'gdpr' | 'streamer' | 'judge';
+    day: 1 | 2 | 3 | 4 | 5;
     toneCls: string;
     receiptHref: string;
   }> = [
     { kind: 'blogger', day: 1, toneCls: 'is-boss-blogger', receiptHref: `../story/?lang=${qLang}` },
     { kind: 'sniffer', day: 2, toneCls: 'is-boss-sniffer', receiptHref: `../?lang=${qLang}#facts` },
     { kind: 'gdpr', day: 3, toneCls: 'is-boss-gdpr', receiptHref: `../mail/?lang=${qLang}` },
+    { kind: 'streamer', day: 4, toneCls: 'is-boss-streamer', receiptHref: `../story/?lang=${qLang}` },
+    { kind: 'judge', day: 5, toneCls: 'is-boss-judge', receiptHref: `../?lang=${qLang}#facts` },
   ];
 
   const bossesHtml = `<div class="codex-grid codex-boss-grid">${bossSpecs
     .map((b) => {
       const arch = ENEMY_ARCHETYPES[b.kind];
-      const name = t(lang, `enemy.${b.kind}.name`);
-      const desc = t(lang, `enemy.${b.kind}.counter`);
+      const name = tAny(lang, [`enemy.${b.kind}.name`, `enemy.${b.kind}`]);
+      const desc = tAny(lang, [`codex.${b.kind}.desc`, `enemy.${b.kind}.counter`]);
       const dayLabel = t(lang, 'stage.num', { n: b.day });
       const armPct = Math.round(arch.armor * 100);
       const mrPct = Math.round(arch.magicResist * 100);
@@ -1972,11 +2190,15 @@ const ENTITY_META: Record<EnemyKind | 'vip', { ico: IconName; icoCls: string; or
   blogger: { ico: 'megaphone', icoCls: 'ico-amber', order: 0 },
   sniffer: { ico: 'radio', icoCls: 'ico-cyan', order: 0 },
   gdpr: { ico: 'scale', icoCls: 'ico-crimson', order: 0 },
+  streamer: { ico: 'radio', icoCls: 'ico-purple', order: 0 },
+  judge: { ico: 'hammer', icoCls: 'ico-gold', order: 0 },
   vip: { ico: 'briefcase', icoCls: 'ico-gold', order: 1 },
-  auditor: { ico: 'search', icoCls: 'ico-slate', order: 2 },
-  veteran: { ico: 'terminal', icoCls: 'ico-emerald', order: 3 },
-  fork: { ico: 'gitFork', icoCls: 'ico-cyan', order: 4 },
-  dev: { ico: 'bug', icoCls: 'ico-amber', order: 5 },
+  lawyer: { ico: 'scrollText', icoCls: 'ico-gold', order: 2 },
+  auditor: { ico: 'search', icoCls: 'ico-slate', order: 3 },
+  veteran: { ico: 'terminal', icoCls: 'ico-emerald', order: 4 },
+  troll: { ico: 'smartphone', icoCls: 'ico-cyan', order: 5 },
+  fork: { ico: 'gitFork', icoCls: 'ico-cyan', order: 6 },
+  dev: { ico: 'bug', icoCls: 'ico-amber', order: 7 },
 };
 
 function summarizeWave(def: WaveDef): {
@@ -2031,8 +2253,8 @@ function refreshWavePreview(): void {
     .map(({ kind, count }) => {
       const meta = ENTITY_META[kind];
       const ico = iconSvg(meta.ico, { size: 13, className: meta.icoCls });
-      const name = t(lang, `enemy.${kind}.name`);
-      const hint = t(lang, `enemy.hint.${kind}`);
+      const name = tAny(lang, [`enemy.${kind}.name`, `enemy.${kind}`]);
+      const hint = tAny(lang, [`enemy.hint.${kind}`, `codex.${kind}.desc`, `enemy.${kind}.counter`]);
       const isBossKind = kind !== 'vip' && ENEMY_ARCHETYPES[kind].isBoss;
       const rowCls =
         kind === 'vip' ? 'wpt-row wpt-row-vip' : isBossKind ? 'wpt-row wpt-row-boss' : 'wpt-row';
@@ -2682,7 +2904,7 @@ function renderEntityInspectorCard(
 
 function renderEnemyInspector(enemy: Enemy): void {
   const lang = engine.lang;
-  const name = t(lang, `enemy.${enemy.kind}.name`);
+  const name = tAny(lang, [`enemy.${enemy.kind}.name`, `enemy.${enemy.kind}`]);
   const hpCur = Math.max(0, Math.ceil(enemy.hp));
   const hpMax = Math.max(1, Math.ceil(enemy.maxHp));
   const hpPct = (hpCur / hpMax) * 100;
@@ -2719,7 +2941,7 @@ function renderEnemyInspector(enemy: Enemy): void {
     hpPct,
     `HP ${hpCur} / ${hpMax}`,
     chips,
-    t(lang, `enemy.${enemy.kind}.counter`),
+    tAny(lang, [`codex.${enemy.kind}.desc`, `enemy.${enemy.kind}.counter`]),
     dock
   );
 }
@@ -3551,6 +3773,8 @@ function showResultModal(kind: 'victory' | 'defeat' | 'endless_over'): void {
   updateTitleBestRecord();
   updateAchievementIndicators();
   renderAchievementsWall();
+  updateStarUpgradeIndicators();
+  renderStarUpgradesPanel();
   renderResultModalContent(kind);
   overlayResult.classList.remove('hidden');
   // Note: engine.ts already triggers playEndingJingle on victory/defeat; avoid double-firing here.
@@ -3696,12 +3920,15 @@ canvas.addEventListener('pointerdown', (ev) => {
       showToast(t(engine.lang, 'hud.notEnoughGold', { g: gadget.cost - engine.gold }), 'warn');
       return;
     }
+    const gadgetKind = gadget.kind;
     if (engine.triggerStageGadget()) {
       closeRadialMenu();
       clearSelectedEntity();
       gadgetInspectorKey = '';
-      if (audioExt.policyPick) audioExt.policyPick();
-      else sfx.megaphone();
+      if (gadgetKind === 'roadblock' || gadgetKind === 'reboot') {
+        if (audioExt.policyPick) audioExt.policyPick();
+        else sfx.megaphone();
+      }
       refreshHud();
     }
     return;
@@ -3919,18 +4146,65 @@ for (const btn of diffPillBtns) {
 }
 difficultyPicker.addEventListener('pointerleave', () => updateDifficultyTip(selectedDifficulty));
 
-// ---- Help Modal 3-Tab Switcher + Title Achievements Trophy Pill ----
+// ---- Help Modal 4-Tab Switcher + Title Upgrades & Achievements Pills ----
 tabHelpGuide.addEventListener('click', () => setHelpTab('guide'));
 tabHelpCodex.addEventListener('click', () => setHelpTab('codex'));
 tabHelpAchievements.addEventListener('click', () => setHelpTab('achievements'));
+tabHelpUpgrades.addEventListener('click', () => setHelpTab('upgrades'));
+btnTitleUpgrades.addEventListener('click', () => {
+  closeLangPopover(false);
+  audioExt.inspect?.();
+  openHelpModal('upgrades');
+});
 btnTitleAchievements.addEventListener('click', () => {
+  closeLangPopover(false);
   audioExt.inspect?.();
   openHelpModal('achievements');
 });
 
 btnTitleHelp.addEventListener('click', () => {
+  closeLangPopover(false);
   audioExt.inspect?.();
   openHelpModal('guide');
+});
+
+upgradesContent.addEventListener('click', (ev) => {
+  if (!(ev.target instanceof Element)) return;
+  const resetBtn = ev.target.closest<HTMLButtonElement>('#btn-reset-stars');
+  if (resetBtn) {
+    ev.stopPropagation();
+    if (resetBtn.disabled) return;
+    resetStarUpgrades();
+    engine.reloadStarUpgrades();
+    audioExt.inspect?.();
+    updateStarUpgradeIndicators();
+    renderStarUpgradesPanel();
+    renderStagePicker();
+    updateDifficultyTip(selectedDifficulty);
+    refreshHud();
+    showToast(t(engine.lang, 'upgrades.resetToast'), 'info', 'rotateCcw');
+    return;
+  }
+  const buyBtn = ev.target.closest<HTMLButtonElement>('.upgrade-buy-btn[data-upgrade-id]');
+  if (!buyBtn || buyBtn.disabled) return;
+  ev.stopPropagation();
+  const id = buyBtn.dataset.upgradeId as StarUpgradeId | undefined;
+  if (!id) return;
+  const res = buyStarUpgrade(id);
+  if (res.ok) {
+    if (audioExt.starUpgrade) audioExt.starUpgrade();
+    else audioExt.policyPick?.();
+    engine.reloadStarUpgrades();
+    updateStarUpgradeIndicators();
+    renderStarUpgradesPanel();
+    updateAchievementIndicators();
+    renderAchievementsWall();
+    renderStagePicker();
+    updateDifficultyTip(selectedDifficulty);
+    refreshHud();
+  } else {
+    audioExt.error?.();
+  }
 });
 
 achievementsContent.addEventListener('click', (ev) => {
@@ -3952,10 +4226,14 @@ achievementsContent.addEventListener('click', (ev) => {
   disarmResetSave();
   resetAllLocalProgress();
   engine.reloadLocalState();
+  engine.reloadStarUpgrades();
   renderStagePicker();
   updateTitleBestRecord();
   updateAchievementIndicators();
   renderAchievementsWall();
+  updateStarUpgradeIndicators();
+  renderStarUpgradesPanel();
+  updateDifficultyTip(selectedDifficulty);
   audioExt.inspect?.();
   showToast(t(engine.lang, 'career.resetDone'), 'info', 'trash2');
 });
@@ -4187,7 +4465,11 @@ function launchSelectedStage(): void {
   lastAudioIntensity = -1;
   applyLanguage();
   const welcomeTone =
-    selectedStageId === 'furnace' ? 'purple' : selectedStageId === 'bridge' ? 'good' : 'info';
+    selectedStageId === 'furnace' || selectedStageId === 'studio'
+      ? 'purple'
+      : selectedStageId === 'bridge' || selectedStageId === 'court'
+        ? 'good'
+        : 'info';
   const welcomeIco: IconName = STAGE_ICONS[selectedStageId] ?? 'sun';
   if (isTutorialCompleted()) {
     showToast(t(engine.lang, `stage.${selectedStageId}.welcome`), welcomeTone, welcomeIco);
@@ -4494,6 +4776,7 @@ btnSavePoster.addEventListener('click', async () => {
       stageName,
       difficultyLabel,
       waveText: t(lang, 'hud.callWave', { n: engine.waveIndex }),
+      seriesStarsText: `${getTotalEarnedStars()} / ${STAGE_ORDER.length * 3}`,
       stars: kind === 'victory' ? engine.getStars() : 0,
       badgeText,
       titleText,
@@ -4576,6 +4859,8 @@ btnStageSelect.addEventListener('click', () => {
   renderStagePicker();
   updateTitleBestRecord();
   updateAchievementIndicators();
+  updateStarUpgradeIndicators();
+  updateDifficultyTip(selectedDifficulty);
   overlayTitle.classList.remove('hidden');
   refreshHud();
 });

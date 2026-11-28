@@ -1,10 +1,19 @@
-// Pure procedural Web Audio API comedy sound effects, character voices & 3-day adaptive BGM
+// Pure procedural Web Audio API comedy sound effects, character voices & 5-day adaptive BGM
 // Zero external audio files, 100% CC0; master DynamicsCompressor bus prevents clipping under heavy combat.
 
 export type BgmIntensity = 0 | 1 | 2;
-export type StageBgmTheme = 'meadow' | 'bridge' | 'furnace';
+export type StageBgmTheme = 'meadow' | 'bridge' | 'furnace' | 'studio' | 'court';
 export type EndingJingleKind = 'saint' | 'spin' | 'unhinged' | 'defeat';
-export type VoiceSpeaker = 'theo_rage' | 'theo_vip' | 'dev' | 'blogger' | 'sniffer' | 'gdpr' | 'vip';
+export type VoiceSpeaker =
+  | 'theo_rage'
+  | 'theo_vip'
+  | 'dev'
+  | 'blogger'
+  | 'sniffer'
+  | 'gdpr'
+  | 'vip'
+  | 'streamer'
+  | 'judge';
 
 interface ToneOptions {
   freq: number;
@@ -214,9 +223,150 @@ const FURNACE_CHORDS: readonly (readonly [number, number, number])[] = [
   [48, 51, 55], [43, 47, 50], // Bar 8: Cm -> G7
 ];
 
+// ============================================================================
+// DAY 4 — STUDIO ("Livestream Comeback Show"): Funky Talk-Show / Breaking-News Panic (Gm / Bb)
+// ============================================================================
+
+const STUDIO_MELODY_GROOVE: readonly number[] = [
+  // Bar 1 (Gm7 funky talk-show hook)
+  67, 0, 70, 72, 74, 0, 70, 67,
+  // Bar 2 (Bb -> F upbeat broadcast lift)
+  74, 0, 77, 74, 72, 0, 69, 0,
+  // Bar 3 (Cm7 cheeky podcast groove)
+  72, 0, 75, 74, 72, 70, 67, 0,
+  // Bar 4 (Eb -> D7 snappy turnaround)
+  70, 0, 67, 70, 66, 0, 62, 0,
+  // Bar 5 (Gm7 -> Bb)
+  67, 70, 74, 0, 77, 0, 74, 72,
+  // Bar 6 (Eb -> F)
+  75, 0, 74, 72, 77, 0, 72, 69,
+  // Bar 7 (Cm7 -> Gm/D)
+  72, 0, 75, 79, 74, 0, 70, 67,
+  // Bar 8 (Eb -> D7 punchy brass pick-up)
+  75, 0, 74, 72, 74, 0, 66, 0,
+];
+
+const STUDIO_MELODY_PANIC: readonly number[] = [
+  // Bar 1 (Gm breaking-news headline panic)
+  74, 74, 0, 79, 77, 74, 70, 74,
+  // Bar 2 (Bb -> F urgent live-feed surge)
+  77, 77, 0, 82, 81, 77, 72, 77,
+  // Bar 3 (Cm7)
+  79, 0, 75, 79, 82, 79, 75, 72,
+  // Bar 4 (Eb -> D7 rising newsroom alarm)
+  75, 74, 75, 79, 78, 74, 78, 81,
+  // Bar 5 (Gm -> Bb)
+  79, 79, 0, 77, 74, 77, 79, 82,
+  // Bar 6 (Eb -> F)
+  82, 79, 75, 79, 81, 77, 72, 77,
+  // Bar 7 (Cm7 -> Gm/D)
+  84, 82, 79, 75, 79, 77, 74, 70,
+  // Bar 8 (Eb -> D7 frantic broadcast whip-back)
+  75, 75, 79, 75, 78, 78, 81, 74,
+];
+
+// Notes >= 51 trigger bright slap-bass octave pops; lower notes play punchy thumb-slap bass
+const STUDIO_SLAP_BASS: readonly number[] = [
+  // Bar 1 (Gm7)
+  43, 0, 55, 43, 0, 46, 48, 50,
+  // Bar 2 (Bb -> F)
+  46, 0, 58, 46, 41, 0, 53, 45,
+  // Bar 3 (Cm7)
+  48, 0, 60, 48, 0, 46, 43, 46,
+  // Bar 4 (Eb -> D7)
+  39, 0, 51, 39, 38, 0, 42, 45,
+  // Bar 5 (Gm7 -> Bb)
+  43, 0, 55, 43, 46, 0, 58, 48,
+  // Bar 6 (Eb -> F)
+  39, 0, 51, 39, 41, 0, 53, 45,
+  // Bar 7 (Cm7 -> Gm/D)
+  48, 0, 55, 48, 50, 0, 46, 43,
+  // Bar 8 (Eb -> D7)
+  39, 39, 51, 0, 38, 42, 45, 50,
+];
+
+const STUDIO_CHORDS: readonly (readonly [number, number, number])[] = [
+  [55, 58, 62], [55, 58, 62], // Bar 1: Gm
+  [58, 62, 65], [53, 57, 60], // Bar 2: Bb -> F
+  [48, 51, 55], [48, 51, 55], // Bar 3: Cm
+  [51, 55, 58], [50, 54, 60], // Bar 4: Eb -> D7
+  [55, 58, 62], [58, 62, 65], // Bar 5: Gm -> Bb
+  [51, 55, 58], [53, 57, 60], // Bar 6: Eb -> F
+  [48, 51, 55], [50, 55, 58], // Bar 7: Cm -> Gm/D
+  [51, 55, 58], [50, 54, 60], // Bar 8: Eb -> D7
+];
+
+// ============================================================================
+// DAY 5 — COURT ("Grand Courthouse Hearing"): Harpsichord Inquiry / Verdict Showdown (A-Minor)
+// ============================================================================
+
+const COURT_MELODY_INQUIRY: readonly number[] = [
+  // Bar 1 (Am regal cross-examination motif)
+  69, 0, 72, 76, 72, 71, 69, 0,
+  // Bar 2 (F -> E7 courtroom harmonic-minor sting)
+  69, 0, 72, 69, 68, 0, 64, 0,
+  // Bar 3 (Dm -> Am/C)
+  74, 0, 72, 69, 72, 0, 76, 72,
+  // Bar 4 (Bdim -> E7 dramatic baroque suspense)
+  71, 74, 72, 71, 68, 0, 71, 0,
+  // Bar 5 (Am -> G rising testimony tension)
+  76, 0, 72, 76, 79, 0, 74, 71,
+  // Bar 6 (F -> C)
+  77, 0, 76, 72, 76, 0, 72, 0,
+  // Bar 7 (Dm -> F baroque harpsichord cascade)
+  74, 72, 74, 77, 76, 74, 72, 69,
+  // Bar 8 (E -> E7 unresolved gavel tension)
+  71, 0, 68, 71, 76, 0, 74, 71,
+];
+
+const COURT_MELODY_VERDICT: readonly number[] = [
+  // Bar 1 (Am soaring heroic-satire objection brass)
+  69, 0, 76, 76, 79, 77, 76, 72,
+  // Bar 2 (F -> E7 fierce courtroom showdown)
+  77, 77, 0, 76, 74, 76, 71, 68,
+  // Bar 3 (Dm -> Am/C)
+  74, 0, 77, 81, 79, 76, 72, 76,
+  // Bar 4 (Bdim -> E7 grand cliffhanger)
+  74, 72, 71, 74, 76, 0, 80, 0,
+  // Bar 5 (Am -> G climax fanfare)
+  81, 81, 0, 79, 76, 79, 74, 79,
+  // Bar 6 (F -> C turnabout brass flourish)
+  77, 76, 77, 81, 79, 0, 76, 72,
+  // Bar 7 (Dm -> F final charge)
+  74, 76, 77, 81, 81, 79, 77, 76,
+  // Bar 8 (E -> E7 thunderous verdict cadence)
+  76, 0, 80, 83, 80, 76, 74, 71,
+];
+
+const COURT_CHORDS: readonly (readonly [number, number, number])[] = [
+  [57, 60, 64], [57, 60, 64], // Bar 1: Am
+  [53, 57, 60], [52, 56, 62], // Bar 2: F -> E7
+  [50, 53, 57], [48, 52, 57], // Bar 3: Dm -> Am/C
+  [50, 53, 59], [52, 56, 59], // Bar 4: Bdim -> E
+  [57, 60, 64], [55, 59, 62], // Bar 5: Am -> G
+  [53, 57, 60], [52, 55, 60], // Bar 6: F -> C
+  [50, 53, 57], [53, 57, 60], // Bar 7: Dm -> F
+  [52, 56, 59], [52, 56, 62], // Bar 8: E -> E7
+];
+
+// Smooth baroque courtroom bass line (A2 -> F2 -> E2 -> D2 -> C2 -> B1 -> E2 ...)
+const COURT_BASS_ROOTS: readonly number[] = [
+  45, 45, // Bar 1: A2
+  41, 40, // Bar 2: F2 -> E2
+  38, 36, // Bar 3: D2 -> C2
+  35, 40, // Bar 4: B1 -> E2
+  45, 43, // Bar 5: A2 -> G2
+  41, 36, // Bar 6: F2 -> C2
+  38, 41, // Bar 7: D2 -> F2
+  40, 40, // Bar 8: E2 -> E2
+];
+
 // Counter-arpeggio index pattern across 4 eighth-notes of a half-bar
 const ARP_PATTERN: readonly number[] = [0, 1, 2, 1];
 const FURNACE_ARP_PATTERN: readonly number[] = [0, 2, 1, 2];
+const STUDIO_TICKER_ARP_A: readonly number[] = [0, 1, 2, 1];
+const STUDIO_TICKER_ARP_B: readonly number[] = [2, 1, 0, 2];
+const COURT_ARP_PATTERN: readonly number[] = [0, 2, 1, 2];
 
 const MASTER_LEVEL = 0.88;
 const SFX_LEVEL = 0.94;
@@ -334,7 +484,15 @@ class SoundEngine {
 
   public setStageTheme(theme: StageBgmTheme): void {
     const normalized: StageBgmTheme =
-      theme === 'bridge' ? 'bridge' : theme === 'furnace' ? 'furnace' : 'meadow';
+      theme === 'bridge'
+        ? 'bridge'
+        : theme === 'furnace'
+          ? 'furnace'
+          : theme === 'studio'
+            ? 'studio'
+            : theme === 'court'
+              ? 'court'
+              : 'meadow';
     if (this._stageTheme === normalized) return;
     this._stageTheme = normalized;
     // Start the new day's musical theme cleanly on Bar 1 Beat 1
@@ -882,7 +1040,7 @@ class SoundEngine {
   }
 
   // =========================================================================
-  // Adaptive 3-Day Procedural BGM Scheduler (lookahead Web Audio clock)
+  // Adaptive 5-Day Procedural BGM Scheduler (lookahead Web Audio clock)
   // =========================================================================
 
   private startBgmScheduler(ctx: AudioContext): void {
@@ -910,6 +1068,16 @@ class SoundEngine {
     if (this._stageTheme === 'furnace') {
       // Day 3: 4:00 AM smoking server-room synthwave / lo-fi -> panic alert synth
       const bpm = i === 2 ? 136 : i === 1 ? 118 : 104;
+      return 60 / bpm / 2;
+    }
+    if (this._stageTheme === 'studio') {
+      // Day 4: Cheeky funky talk-show groove -> Breaking-News Broadcast Panic!
+      const bpm = i === 2 ? 152 : i === 1 ? 126 : 112;
+      return 60 / bpm / 2;
+    }
+    if (this._stageTheme === 'court') {
+      // Day 5: Suspenseful courtroom harpsichord inquiry -> Grand Verdict Showdown!
+      const bpm = i === 2 ? 144 : i === 1 ? 124 : 106;
       return 60 / bpm / 2;
     }
     // Day 1 (meadow): Sunny cheeky medieval-comedy march -> urgent D-Minor battle
@@ -946,6 +1114,12 @@ class SoundEngine {
         break;
       case 'furnace':
         this.scheduleFurnaceStep(ctx, step, time, stepDur);
+        break;
+      case 'studio':
+        this.scheduleStudioStep(ctx, step, time, stepDur);
+        break;
+      case 'court':
+        this.scheduleCourtStep(ctx, step, time, stepDur);
         break;
       case 'meadow':
       default:
@@ -1988,6 +2162,1054 @@ class SoundEngine {
     }
   }
 
+  // --- DAY 4: STUDIO (Funky Podcast/Talk-Show Groove -> Breaking-News Broadcast Panic in Gm / Bb) ---
+  private scheduleStudioStep(ctx: AudioContext, step: number, time: number, stepDur: number): void {
+    const intensity = this.bgmIntensity;
+    const halfBar = Math.floor(step / 4) % 16;
+    const inHalfBar = step % 4;
+    const inBar = step % 8;
+    const chord = STUDIO_CHORDS[halfBar];
+    const melodySeq = intensity === 2 ? STUDIO_MELODY_PANIC : STUDIO_MELODY_GROOVE;
+
+    // Subtle funky talk-show swing pocket in prep & mid groove; razor-straight urgency in Panic mode
+    const swingOffset = intensity < 2 && inBar % 2 === 1 ? stepDur * 0.13 : 0;
+    const swungTime = time + swingOffset;
+
+    // 1. Bouncy Slap-Bass Synth (funky thumb thump + bright resonant octave pops!)
+    const bassMidi = STUDIO_SLAP_BASS[step];
+    if (bassMidi > 0) {
+      const bassHz = midiToHz(bassMidi);
+      const isPop = bassMidi >= 51;
+      this.playTone(
+        {
+          freq: bassHz,
+          duration: stepDur * (isPop ? 0.58 : intensity === 2 ? 0.72 : 0.88),
+          type: 'sawtooth',
+          gain: isPop ? 0.125 : intensity === 2 ? 0.14 : 0.13,
+          attack: 0.003,
+          filterFreq: isPop ? 2350 : intensity === 2 ? 1250 : 980,
+          endFilterFreq: isPop ? 540 : 250,
+          q: isPop ? 3.4 : 2.2,
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+      this.playTone(
+        {
+          freq: bassHz,
+          duration: stepDur * (isPop ? 0.42 : 0.75),
+          type: 'triangle',
+          gain: isPop ? 0.095 : 0.14,
+          attack: 0.003,
+          filterFreq: isPop ? 1500 : 620,
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+      // Crisp metallic slap-pop string snap on octave pops
+      if (isPop) {
+        this.playNoise(
+          {
+            duration: 0.015,
+            gain: 0.036,
+            attack: 0.002,
+            filterFreq: 3900,
+            filterType: 'bandpass',
+            q: 2.2,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      }
+    } else if (intensity === 2 && inBar % 2 === 1) {
+      // Frantic straight broadcast offbeat bass pulse during rests at Intensity 2
+      const rootHz = midiToHz(chord[0] - 12);
+      this.playTone(
+        {
+          freq: rootHz,
+          duration: stepDur * 0.52,
+          type: 'sawtooth',
+          gain: 0.095,
+          attack: 0.004,
+          filterFreq: 950,
+          endFilterFreq: 280,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+    }
+
+    // 2. Brassy Talk-Show Stabs (0/1) -> Urgent Newsroom Ticker Arpeggios + Frantic Broadcast Chords (2)
+    if (intensity < 2) {
+      const stabHit = inBar === 2 || inBar === 5 || (intensity === 1 && inBar === 0);
+      if (stabHit) {
+        for (let idx = 0; idx < chord.length; idx++) {
+          const noteHz = midiToHz(chord[idx] + 12);
+          this.playTone(
+            {
+              freq: noteHz,
+              duration: stepDur * (inBar === 5 ? 0.72 : 0.52),
+              type: 'sawtooth',
+              gain: intensity === 1 ? 0.044 : 0.036,
+              attack: 0.006,
+              detune: idx % 2 === 0 ? 4 : -4,
+              filterFreq: 680,
+              peakFilterFreq: intensity === 1 ? 2850 : 2300,
+              endFilterFreq: 920,
+              q: 1.6,
+              dest: 'bgm',
+            },
+            ctx,
+            swungTime
+          );
+        }
+      } else if (inBar === 1 || inBar === 3 || inBar === 7) {
+        // Cheeky muted funk rhythm clavinet/guitar chuck on offbeats
+        const chuckHz = midiToHz(chord[1] + 12);
+        this.playTone(
+          {
+            freq: chuckHz,
+            duration: stepDur * 0.34,
+            type: 'triangle',
+            gain: 0.045,
+            attack: 0.003,
+            filterFreq: 2200,
+            endFilterFreq: 900,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      }
+    } else {
+      // Intensity 2: Urgent 16th-note Newsroom Ticker Arpeggio (2 crisp sub-steps per 8th!)
+      const arpA = midiToHz(chord[STUDIO_TICKER_ARP_A[inHalfBar]] + 12);
+      const arpB = midiToHz(chord[STUDIO_TICKER_ARP_B[inHalfBar]] + 12);
+      this.playTone(
+        {
+          freq: arpA,
+          duration: stepDur * 0.44,
+          type: 'triangle',
+          gain: 0.068,
+          attack: 0.002,
+          filterFreq: 3400,
+          endFilterFreq: 1400,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      this.playTone(
+        {
+          freq: arpB,
+          duration: stepDur * 0.42,
+          type: 'square',
+          gain: 0.036,
+          attack: 0.002,
+          filterFreq: 2500,
+          endFilterFreq: 1100,
+          dest: 'bgm',
+        },
+        ctx,
+        time + stepDur * 0.5
+      );
+
+      // Frantic syncopated broadcast brass chords on 0, 3, 6
+      if (inBar === 0 || inBar === 3 || inBar === 6) {
+        for (let idx = 0; idx < chord.length; idx++) {
+          this.playTone(
+            {
+              freq: midiToHz(chord[idx] + 12),
+              duration: stepDur * 0.62,
+              type: 'sawtooth',
+              gain: 0.045,
+              attack: 0.005,
+              detune: idx % 2 === 0 ? 5 : -5,
+              filterFreq: 850,
+              peakFilterFreq: 3100,
+              endFilterFreq: 1100,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+      }
+
+      // Breaking-News live broadcast 3-pip alert every 2 bars
+      if (step % 16 === 0) {
+        this.playTone(
+          { freq: 1760.0, duration: 0.035, type: 'sine', gain: 0.034, attack: 0.002, dest: 'bgm' },
+          ctx,
+          time
+        );
+        this.playTone(
+          { freq: 1760.0, duration: 0.035, type: 'sine', gain: 0.034, attack: 0.002, dest: 'bgm' },
+          ctx,
+          time + stepDur * 0.5
+        );
+        this.playTone(
+          { freq: 2349.32, duration: 0.055, type: 'sine', gain: 0.04, attack: 0.002, dest: 'bgm' },
+          ctx,
+          time + stepDur
+        );
+      }
+    }
+
+    // 3. Lead Voice (funky clavinet/keys -> live talk-show brass -> Breaking-News Panic headline synth!)
+    const melMidi = melodySeq[step];
+    if (melMidi > 0) {
+      const hz = midiToHz(melMidi);
+      const nextStep = melodySeq[(step + 1) % 64];
+      const noteLen = nextStep === 0 ? stepDur * 1.45 : stepDur * 0.84;
+
+      if (intensity === 0) {
+        // Cheeky funky talk-show clavinet / electric organ lead
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen,
+            type: 'triangle',
+            gain: 0.12,
+            attack: 0.005,
+            filterFreq: 2600,
+            endFilterFreq: 1050,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen * 0.65,
+            type: 'square',
+            gain: 0.046,
+            attack: 0.004,
+            filterFreq: 2100,
+            endFilterFreq: 900,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      } else if (intensity === 1) {
+        // Punchy late-night studio brass section lead
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen,
+            type: 'sawtooth',
+            gain: 0.088,
+            attack: 0.008,
+            detune: 5,
+            filterFreq: 780,
+            peakFilterFreq: 2700,
+            endFilterFreq: 1150,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen * 0.96,
+            type: 'triangle',
+            gain: 0.095,
+            attack: 0.007,
+            detune: -4,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      } else {
+        // Intensity 2: Frantic Breaking-News headline synth-brass lead
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen * 0.88,
+            type: 'sawtooth',
+            gain: 0.095,
+            attack: 0.004,
+            detune: 6,
+            filterFreq: 1100,
+            peakFilterFreq: 3400,
+            endFilterFreq: 1300,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        this.playTone(
+          {
+            freq: hz * 0.5,
+            duration: noteLen * 0.82,
+            type: 'square',
+            gain: 0.056,
+            attack: 0.005,
+            filterFreq: 1250,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    }
+
+    // 4. Percussion (crisp rimshot & swung hi-hat groove -> frantic broadcast kit)
+    if (intensity === 0) {
+      if (inBar === 0 || inBar === 5) {
+        this.playTone(
+          {
+            freq: 114,
+            endFreq: 46,
+            duration: 0.1,
+            type: 'sine',
+            gain: 0.155,
+            attack: 0.003,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      }
+      // Crisp talk-show wooden rimshot on 2 & 6
+      if (inBar === 2 || inBar === 6) {
+        this.playTone(
+          {
+            freq: 1180,
+            endFreq: 620,
+            duration: 0.026,
+            type: 'triangle',
+            gain: 0.078,
+            attack: 0.002,
+            filterFreq: 1600,
+            filterType: 'bandpass',
+            q: 2.8,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+        this.playNoise(
+          {
+            duration: 0.032,
+            gain: 0.058,
+            attack: 0.002,
+            filterFreq: 3400,
+            endFilterFreq: 1600,
+            filterType: 'bandpass',
+            q: 2.0,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      }
+      // Swung crisp hi-hat pocket (open shimmer on step 7)
+      this.playNoise(
+        {
+          duration: inBar === 7 ? 0.075 : 0.024,
+          gain: inBar === 7 ? 0.036 : inBar % 2 === 0 ? 0.032 : 0.024,
+          attack: 0.002,
+          filterFreq: 7400,
+          filterType: 'highpass',
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+    } else if (intensity === 1) {
+      if (inBar === 0 || inBar === 3 || inBar === 5) {
+        this.playTone(
+          {
+            freq: inBar === 0 ? 128 : 112,
+            endFreq: 44,
+            duration: 0.11,
+            type: 'sine',
+            gain: inBar === 0 ? 0.19 : 0.145,
+            attack: 0.003,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      }
+      if (inBar === 2 || inBar === 6) {
+        // Punchy studio snare + rimshot crack
+        this.playNoise(
+          {
+            duration: 0.082,
+            gain: 0.092,
+            attack: 0.002,
+            filterFreq: 2600,
+            endFilterFreq: 1050,
+            filterType: 'bandpass',
+            q: 1.3,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+        this.playTone(
+          {
+            freq: 1120,
+            endFreq: 540,
+            duration: 0.024,
+            type: 'triangle',
+            gain: 0.068,
+            attack: 0.002,
+            dest: 'bgm',
+          },
+          ctx,
+          swungTime
+        );
+      }
+      this.playNoise(
+        {
+          duration: inBar === 7 ? 0.08 : 0.024,
+          gain: inBar === 7 ? 0.044 : inBar % 2 === 0 ? 0.04 : 0.028,
+          attack: 0.002,
+          filterFreq: 7600,
+          filterType: 'highpass',
+          dest: 'bgm',
+        },
+        ctx,
+        swungTime
+      );
+    } else {
+      // Intensity 2: Driving Breaking-News Broadcast Panic drums!
+      if (inBar === 0 || inBar === 3 || inBar === 4 || inBar === 6) {
+        this.playTone(
+          {
+            freq: inBar === 0 ? 136 : 118,
+            endFreq: 42,
+            duration: 0.115,
+            type: 'sine',
+            gain: inBar === 0 || inBar === 4 ? 0.21 : 0.155,
+            attack: 0.003,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      if (inBar === 2 || inBar === 6) {
+        this.playNoise(
+          {
+            duration: 0.09,
+            gain: 0.105,
+            attack: 0.002,
+            filterFreq: 2500,
+            endFilterFreq: 960,
+            filterType: 'bandpass',
+            q: 1.2,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      // Razor-crisp 16th-note broadcast hi-hats
+      this.playNoise(
+        {
+          duration: 0.02,
+          gain: 0.042,
+          attack: 0.002,
+          filterFreq: 7800,
+          filterType: 'highpass',
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      this.playNoise(
+        {
+          duration: 0.018,
+          gain: 0.026,
+          attack: 0.002,
+          filterFreq: 8200,
+          filterType: 'highpass',
+          dest: 'bgm',
+        },
+        ctx,
+        time + stepDur * 0.5
+      );
+      // Frantic newsroom turnaround snare fills at bars 4 & 8
+      if (step === 30 || step === 31 || step === 62 || step === 63) {
+        this.playNoise(
+          {
+            duration: 0.042,
+            gain: 0.088,
+            attack: 0.002,
+            filterFreq: 2800,
+            filterType: 'bandpass',
+            q: 1.3,
+            dest: 'bgm',
+          },
+          ctx,
+          time + stepDur * 0.5
+        );
+      }
+    }
+  }
+
+  // --- DAY 5: COURT (Courtroom Harpsichord & Pizzicato Strings -> Grand Verdict Showdown in A-Minor) ---
+  private scheduleCourtStep(ctx: AudioContext, step: number, time: number, stepDur: number): void {
+    const intensity = this.bgmIntensity;
+    const halfBar = Math.floor(step / 4) % 16;
+    const inHalfBar = step % 4;
+    const inBar = step % 8;
+    const chord = COURT_CHORDS[halfBar];
+    const bassRoot = COURT_BASS_ROOTS[halfBar];
+    const bassHz = midiToHz(bassRoot);
+    const melodySeq = intensity === 2 ? COURT_MELODY_VERDICT : COURT_MELODY_INQUIRY;
+
+    // 1. Baroque Courtroom Harpsichord Accompaniment (tense plucks -> 8th arps -> 16th baroque flurry!)
+    const arpIdx = COURT_ARP_PATTERN[inHalfBar];
+    const arpHz = midiToHz(chord[arpIdx] + 12);
+    const shouldPluckHarpsi =
+      intensity === 0 ? inHalfBar === 0 || inHalfBar === 2 || inHalfBar === 3 : true;
+    if (shouldPluckHarpsi) {
+      // Crisp quill-plucked harpsichord timbre (bright decaying sawtooth + 2x metallic glint)
+      this.playTone(
+        {
+          freq: arpHz,
+          duration: stepDur * (intensity === 2 ? 0.52 : intensity === 0 ? 1.1 : 0.78),
+          type: 'sawtooth',
+          gain: intensity === 0 ? 0.068 : intensity === 1 ? 0.06 : 0.052,
+          attack: 0.002,
+          filterFreq: 4200,
+          endFilterFreq: 1350,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      this.playTone(
+        {
+          freq: arpHz * 2,
+          duration: stepDur * 0.36,
+          type: 'triangle',
+          gain: intensity === 2 ? 0.024 : 0.028,
+          attack: 0.002,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      // Intensity 2: Double-time 16th-note baroque harpsichord flurry!
+      if (intensity === 2) {
+        const subHz = midiToHz(chord[(arpIdx + 1) % 3] + 12);
+        this.playTone(
+          {
+            freq: subHz,
+            duration: stepDur * 0.45,
+            type: 'sawtooth',
+            gain: 0.044,
+            attack: 0.002,
+            filterFreq: 3900,
+            endFilterFreq: 1300,
+            dest: 'bgm',
+          },
+          ctx,
+          time + stepDur * 0.5
+        );
+      }
+    }
+
+    // 2. Pizzicato Strings (0/1) -> Thunderous Courtroom Pipe-Organ Bass (2)
+    if (intensity === 0) {
+      // Suspenseful courtroom pizzicato cello & double-bass
+      if (inBar === 0 || inBar === 2 || inBar === 4 || inBar === 6 || inBar === 7) {
+        const pizzMidi =
+          inBar === 2 || inBar === 6 ? bassRoot + 7 : inBar === 7 ? bassRoot + 12 : bassRoot;
+        const pizzHz = midiToHz(pizzMidi);
+        this.playTone(
+          {
+            freq: pizzHz,
+            duration: stepDur * (inBar === 7 ? 0.55 : 0.74),
+            type: 'triangle',
+            gain: inBar === 0 || inBar === 4 ? 0.175 : 0.125,
+            attack: 0.003,
+            filterFreq: 860,
+            endFilterFreq: 250,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        this.playTone(
+          {
+            freq: pizzHz,
+            duration: stepDur * 0.58,
+            type: 'sine',
+            gain: 0.11,
+            attack: 0.004,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    } else if (intensity === 1) {
+      // Cross-Examination Allegro: driving 8th-note pizzicato cello & viola bounce
+      const pizzMidi = inBar % 2 === 0 ? bassRoot : inBar === 7 ? bassRoot + 7 : bassRoot + 12;
+      const pizzHz = midiToHz(pizzMidi);
+      this.playTone(
+        {
+          freq: pizzHz,
+          duration: stepDur * 0.65,
+          type: 'triangle',
+          gain: inBar % 2 === 0 ? 0.18 : 0.12,
+          attack: 0.003,
+          filterFreq: 980,
+          endFilterFreq: 280,
+          dest: 'bgm',
+        },
+        ctx,
+        time
+      );
+      if (inBar % 2 === 0) {
+        this.playTone(
+          {
+            freq: pizzHz,
+            duration: stepDur * 0.75,
+            type: 'sawtooth',
+            gain: 0.075,
+            attack: 0.005,
+            filterFreq: 680,
+            endFilterFreq: 240,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    } else {
+      // Intensity 2: THUNDEROUS COURTROOM PIPE-ORGAN BASS!
+      if (inHalfBar === 0) {
+        const organDur = stepDur * 3.85;
+        const organHold = stepDur * 2.55;
+        // 8' Principal pedal pipe
+        this.playTone(
+          {
+            freq: bassHz,
+            duration: organDur,
+            type: 'sawtooth',
+            gain: 0.115,
+            attack: 0.018,
+            hold: organHold,
+            filterFreq: 680,
+            endFilterFreq: 520,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        // Deep cathedral sub-pedal foundation
+        this.playTone(
+          {
+            freq: bassHz,
+            duration: organDur,
+            type: 'sine',
+            gain: 0.145,
+            attack: 0.02,
+            hold: organHold,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        // 4' Octave organ rank
+        this.playTone(
+          {
+            freq: bassHz * 2,
+            duration: organDur * 0.95,
+            type: 'sawtooth',
+            gain: 0.056,
+            attack: 0.022,
+            hold: organHold * 0.9,
+            detune: 4,
+            filterFreq: 1350,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        // 2-2/3' Nazard fifth pipe-organ mixture harmonic
+        this.playTone(
+          {
+            freq: bassHz * 3,
+            duration: organDur * 0.85,
+            type: 'triangle',
+            gain: 0.032,
+            attack: 0.025,
+            hold: organHold * 0.8,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      // Driving low-string 8th-note chug on odd beats to propel the final boss chase
+      if (inBar % 2 === 1) {
+        this.playTone(
+          {
+            freq: bassHz * 2,
+            duration: stepDur * 0.56,
+            type: 'sawtooth',
+            gain: 0.072,
+            attack: 0.005,
+            filterFreq: 780,
+            endFilterFreq: 320,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    }
+
+    // 3. Lead Voice (Regal Harpsichord -> Strings + Harpsichord -> Soaring Heroic-Satire Brass Fanfare!)
+    const melMidi = melodySeq[step];
+    if (melMidi > 0) {
+      const hz = midiToHz(melMidi);
+      const nextStep = melodySeq[(step + 1) % 64];
+      const noteLen = nextStep === 0 ? stepDur * 1.65 : stepDur * 0.88;
+
+      if (intensity === 0) {
+        // Regal solo courtroom harpsichord lead
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen,
+            type: 'sawtooth',
+            gain: 0.088,
+            attack: 0.002,
+            filterFreq: 3800,
+            endFilterFreq: 1150,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen * 0.9,
+            type: 'triangle',
+            gain: 0.082,
+            attack: 0.003,
+            detune: 3,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        if (inBar === 0 || inBar === 4) {
+          this.playTone(
+            {
+              freq: hz * 2,
+              duration: noteLen * 0.45,
+              type: 'sine',
+              gain: 0.028,
+              attack: 0.002,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+      } else if (intensity === 1) {
+        // Cross-Examination Allegro: Harpsichord + urgent courtroom bowed violins
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen,
+            type: 'sawtooth',
+            gain: 0.085,
+            attack: 0.012,
+            detune: 5,
+            filterFreq: 2350,
+            endFilterFreq: 1150,
+            vibratoHz: 5.2,
+            vibratoDepth: 3.5,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen * 0.72,
+            type: 'triangle',
+            gain: 0.095,
+            attack: 0.003,
+            detune: -4,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      } else {
+        // Intensity 2: SOARING HEROIC-SATIRE BRASS FANFARE!
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen * 1.04,
+            type: 'sawtooth',
+            gain: 0.1,
+            attack: 0.009,
+            hold: noteLen * 0.35,
+            detune: 6,
+            filterFreq: 820,
+            peakFilterFreq: 3300,
+            endFilterFreq: 1400,
+            vibratoHz: 5.5,
+            vibratoDepth: 4.2,
+            vibratoDelay: 0.06,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        this.playTone(
+          {
+            freq: hz,
+            duration: noteLen,
+            type: 'sawtooth',
+            gain: 0.072,
+            attack: 0.011,
+            hold: noteLen * 0.3,
+            detune: -6,
+            filterFreq: 900,
+            peakFilterFreq: 2600,
+            endFilterFreq: 1150,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        // Heroic lower-octave French horn choir support on strong beats
+        if (inBar % 2 === 0) {
+          this.playTone(
+            {
+              freq: hz * 0.5,
+              duration: noteLen * 0.92,
+              type: 'sawtooth',
+              gain: 0.062,
+              attack: 0.01,
+              filterFreq: 1250,
+              endFilterFreq: 680,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+        // Bright trumpet overtone gleam on soaring climax high notes
+        if (melMidi >= 79) {
+          this.playTone(
+            {
+              freq: hz * 2,
+              duration: noteLen * 0.55,
+              type: 'sine',
+              gain: 0.026,
+              attack: 0.008,
+              dest: 'bgm',
+            },
+            ctx,
+            time
+          );
+        }
+      }
+    }
+
+    // 4. Courtroom Percussion (Pocket Watch Tick -> Orchestral March -> Dramatic Timpani Hits!)
+    if (intensity === 0) {
+      // Suspenseful courtroom pocket-watch / stenographer tick
+      if (inBar % 2 === 0) {
+        this.playNoise(
+          {
+            duration: 0.016,
+            gain: inBar === 0 ? 0.032 : 0.022,
+            attack: 0.002,
+            filterFreq: inBar % 4 === 0 ? 3900 : 3100,
+            filterType: 'bandpass',
+            q: 3.2,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      // Subtle low courtroom timpani heartbeat on bar downbeat
+      if (inBar === 0) {
+        this.playTone(
+          {
+            freq: bassHz * 1.25,
+            endFreq: bassHz,
+            duration: 0.16,
+            type: 'sine',
+            gain: 0.11,
+            attack: 0.006,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    } else if (intensity === 1) {
+      if (inBar === 0 || inBar === 4) {
+        // Tuned orchestral timpani downbeat
+        this.playTone(
+          {
+            freq: bassHz * 1.38,
+            endFreq: bassHz,
+            duration: 0.18,
+            type: 'sine',
+            gain: 0.175,
+            attack: 0.004,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      if (inBar === 2 || inBar === 6) {
+        this.playNoise(
+          {
+            duration: 0.078,
+            gain: 0.078,
+            attack: 0.002,
+            filterFreq: 2400,
+            endFilterFreq: 1050,
+            filterType: 'bandpass',
+            q: 1.4,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      } else {
+        this.playNoise(
+          {
+            duration: 0.022,
+            gain: 0.025,
+            attack: 0.002,
+            filterFreq: 6600,
+            filterType: 'highpass',
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+    } else {
+      // Intensity 2: DRAMATIC ORCHESTRAL TIMPANI HITS & GRAND VERDICT PERCUSSION!
+      if (inBar === 0 || inBar === 3 || inBar === 4 || inBar === 6) {
+        const strongHit = inBar === 0 || inBar === 4;
+        this.playTone(
+          {
+            freq: bassHz * 1.48,
+            endFreq: bassHz,
+            duration: strongHit ? 0.24 : 0.16,
+            type: 'sine',
+            gain: strongHit ? 0.23 : 0.165,
+            attack: 0.004,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+        // Felt timpani mallet thud on kettle head
+        this.playNoise(
+          {
+            duration: 0.045,
+            gain: strongHit ? 0.075 : 0.05,
+            attack: 0.003,
+            filterFreq: 480,
+            endFilterFreq: 160,
+            filterType: 'lowpass',
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      // Authoritative orchestral courtroom snare on 2 & 6
+      if (inBar === 2 || inBar === 6) {
+        this.playNoise(
+          {
+            duration: 0.095,
+            gain: 0.105,
+            attack: 0.002,
+            filterFreq: 2300,
+            endFilterFreq: 950,
+            filterType: 'bandpass',
+            q: 1.1,
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      // Grand brass cymbal shimmer on Bar 1 & Bar 5 downbeats
+      if (step === 0 || step === 32) {
+        this.playNoise(
+          {
+            duration: 0.34,
+            gain: 0.068,
+            attack: 0.006,
+            filterFreq: 5600,
+            endFilterFreq: 2400,
+            filterType: 'highpass',
+            dest: 'bgm',
+          },
+          ctx,
+          time
+        );
+      }
+      // Dramatic 16th-note timpani + military snare turnaround rolls at bars 4 & 8
+      if (step === 30 || step === 31 || step === 62 || step === 63) {
+        this.playTone(
+          {
+            freq: bassHz * 1.35,
+            endFreq: bassHz,
+            duration: 0.09,
+            type: 'sine',
+            gain: 0.14,
+            attack: 0.003,
+            dest: 'bgm',
+          },
+          ctx,
+          time + stepDur * 0.5
+        );
+        this.playNoise(
+          {
+            duration: 0.048,
+            gain: 0.088,
+            attack: 0.002,
+            filterFreq: 2500,
+            filterType: 'bandpass',
+            q: 1.3,
+            dest: 'bgm',
+          },
+          ctx,
+          time + stepDur * 0.5
+        );
+      }
+    }
+  }
+
   // =========================================================================
   // Four Outcome Jingles (saint | spin | unhinged | defeat)
   // =========================================================================
@@ -2452,6 +3674,95 @@ class SoundEngine {
           });
         });
         this.playTone({ freq: 2217.46, duration: 0.18, type: 'sine', gain: 0.042, attack: 0.004, delay: 0.17 });
+        break;
+      }
+
+      case 'streamer': {
+        // Fast hyped YouTuber / livestreamer cadence ("YO CHAT! SMASH THAT LIKE!") + sub-alert ding! (~370ms)
+        const hypeSyllables: readonly [number, number, number, boolean][] = [
+          [430, 620, 0.0, false],
+          [560, 740, 0.048, false],
+          [490, 680, 0.094, false],
+          [640, 860, 0.138, false],
+          [780, 1180, 0.184, true], // Hyped upward "YO CHAT!!" peak
+          [690, 520, 0.244, false],
+        ];
+        for (const [f1, f2, d, isHypePeak] of hypeSyllables) {
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: isHypePeak ? 0.056 : 0.044,
+            type: isHypePeak ? 'square' : 'sawtooth',
+            gain: isHypePeak ? 0.1 : 0.088,
+            attack: 0.003,
+            delay: d,
+            filterFreq: isHypePeak ? 2350 : 1850,
+            filterType: 'bandpass',
+            q: isHypePeak ? 3.4 : 2.5,
+          });
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: 0.042,
+            type: 'triangle',
+            gain: 0.052,
+            attack: 0.003,
+            delay: d,
+          });
+        }
+        // Bright livestream donation / subscribe notification ding
+        this.playTone({ freq: 1318.51, duration: 0.075, type: 'sine', gain: 0.085, attack: 0.002, delay: 0.29 });
+        this.playTone({ freq: 1975.53, duration: 0.14, type: 'sine', gain: 0.095, attack: 0.002, delay: 0.34 });
+        break;
+      }
+
+      case 'judge': {
+        // Deep booming courtroom magistrate cadence ("ORDER IN THIS COURT!") with marble hall resonance (~440ms)
+        const judgeSyllables: readonly [number, number, number, number][] = [
+          [136, 168, 0.0, 0.095],
+          [162, 132, 0.098, 0.082],
+          [148, 182, 0.182, 0.088],
+          [166, 108, 0.275, 0.145],
+        ];
+        for (const [f1, f2, d, dur] of judgeSyllables) {
+          // Deep resonant baritone reed voice
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: dur,
+            type: 'sawtooth',
+            gain: 0.12,
+            attack: 0.008,
+            hold: dur * 0.28,
+            delay: d,
+            filterFreq: 560,
+            peakFilterFreq: 820,
+            endFilterFreq: 420,
+            filterType: 'bandpass',
+            q: 2.1,
+          });
+          // Chesty bass authority fundamental
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: dur,
+            type: 'sine',
+            gain: 0.135,
+            attack: 0.006,
+            delay: d,
+          });
+          // Subtle marble courtroom echo reflection (+52ms)
+          this.playTone({
+            freq: f1 * j,
+            endFreq: f2 * j,
+            duration: dur * 0.9,
+            type: 'triangle',
+            gain: 0.042,
+            attack: 0.01,
+            delay: d + 0.052,
+            filterFreq: 480,
+          });
+        }
         break;
       }
 
@@ -3307,6 +4618,398 @@ class SoundEngine {
       endFilterFreq: 1650,
       filterType: 'highpass',
       delay: 0.4,
+    });
+  }
+
+  /** Day 4 Ring-Light Spotlight: Tactile heavy studio breaker switch CLACK + bright ascending harmonic shimmer chime! */
+  spotlightFlash(): void {
+    if (!this.canTrigger('spotlightFlash', 90)) return;
+    const j = this.jitter(0.025);
+    // 1. Tactile heavy studio breaker switch CLACK (metal toggle throw + chassis thock + relay latch)
+    this.playNoise({
+      duration: 0.022,
+      gain: 0.22,
+      attack: 0.002,
+      filterFreq: 2800 * j,
+      endFilterFreq: 900,
+      filterType: 'bandpass',
+      q: 2.2,
+    });
+    this.playTone({
+      freq: 520 * j,
+      endFreq: 145 * j,
+      duration: 0.034,
+      type: 'triangle',
+      gain: 0.19,
+      attack: 0.002,
+    });
+    this.playTone({
+      freq: 175 * j,
+      endFreq: 62 * j,
+      duration: 0.058,
+      type: 'sine',
+      gain: 0.21,
+      attack: 0.002,
+    });
+    // Crisp secondary breaker latch snap 28ms later
+    this.playNoise({
+      duration: 0.015,
+      gain: 0.15,
+      attack: 0.002,
+      filterFreq: 4400 * j,
+      filterType: 'bandpass',
+      q: 2.6,
+      delay: 0.028,
+    });
+
+    // 2. Warm studio ring-light ballast surge + bright air flash
+    this.playTone({
+      freq: 220,
+      endFreq: 440,
+      duration: 0.11,
+      type: 'sine',
+      gain: 0.065,
+      attack: 0.01,
+      delay: 0.034,
+    });
+    this.playNoise({
+      duration: 0.14,
+      gain: 0.052,
+      attack: 0.008,
+      filterFreq: 5800,
+      endFilterFreq: 2600,
+      filterType: 'highpass',
+      delay: 0.038,
+    });
+
+    // 3. Bright ascending harmonic studio-glamour shimmer chime (G5 -> B5 -> D6 -> G6 -> B6)
+    const shimmerNotes = [783.99, 987.77, 1174.66, 1567.98, 1975.53];
+    shimmerNotes.forEach((n, idx) => {
+      const d = 0.046 + idx * 0.034;
+      const isTop = idx >= shimmerNotes.length - 2;
+      this.playTone({
+        freq: n * j,
+        endFreq: n * j * 1.004,
+        duration: isTop ? 0.34 : 0.17,
+        type: 'triangle',
+        gain: isTop ? 0.12 : 0.095,
+        attack: 0.003,
+        delay: d,
+        filterFreq: 4600,
+        vibratoHz: isTop ? 7.0 : 0,
+        vibratoDepth: isTop ? 5.5 : 0,
+      });
+      this.playTone({
+        freq: n * 2 * j,
+        duration: isTop ? 0.26 : 0.11,
+        type: 'sine',
+        gain: isTop ? 0.052 : 0.034,
+        attack: 0.002,
+        delay: d + 0.005,
+      });
+    });
+  }
+
+  /** Day 5 Legal Filibuster: Deep heavy 10,000-page binder slamming onto marble + rapid fluttering paper-ruffle burst! */
+  filibusterDump(): void {
+    if (!this.canTrigger('filibusterDump', 150)) return;
+    this.duckBgm(0.36, 0.56, 0.48);
+    const j = this.jitter(0.03);
+
+    // 1. Colossal 10,000-page binder slamming onto a solid marble bench
+    this.playTone({
+      freq: 140 * j,
+      endFreq: 34 * j,
+      duration: 0.29,
+      type: 'sine',
+      gain: 0.3,
+      attack: 0.002,
+    });
+    this.playTone({
+      freq: 265 * j,
+      endFreq: 72 * j,
+      duration: 0.095,
+      type: 'triangle',
+      gain: 0.21,
+      attack: 0.002,
+    });
+    // Dense paper-brick + marble slab smack transient
+    this.playNoise({
+      duration: 0.068,
+      gain: 0.24,
+      attack: 0.002,
+      filterFreq: 1450 * j,
+      endFilterFreq: 360,
+      filterType: 'bandpass',
+      q: 1.5,
+    });
+    // Subtle marble stone resonance ring + 3-ring binder metal clasp clink
+    this.playTone({
+      freq: 465 * j,
+      endFreq: 418 * j,
+      duration: 0.13,
+      type: 'triangle',
+      gain: 0.068,
+      attack: 0.003,
+      filterFreq: 920,
+      filterType: 'bandpass',
+      q: 3.4,
+    });
+    this.playTone({
+      freq: 2180 * j,
+      duration: 0.085,
+      type: 'sine',
+      gain: 0.058,
+      attack: 0.002,
+      delay: 0.014,
+    });
+    this.playTone({
+      freq: 3420 * j,
+      duration: 0.065,
+      type: 'sine',
+      gain: 0.038,
+      attack: 0.002,
+      delay: 0.018,
+    });
+
+    // 2. Rapid fluttering paper-ruffle cascade (7 overlapping subpoena page-flips settling in air!)
+    const ruffles = [0.068, 0.116, 0.162, 0.212, 0.268, 0.328, 0.394];
+    ruffles.forEach((d, idx) => {
+      const high = idx % 2 === 0;
+      const fade = Math.max(0.45, 1 - idx * 0.09);
+      this.playNoise({
+        duration: 0.062 + idx * 0.004,
+        gain: 0.145 * fade,
+        attack: 0.004,
+        filterFreq: (high ? 1850 : 2300) * j,
+        peakFilterFreq: (high ? 3700 : 4250) * j,
+        endFilterFreq: (high ? 1020 : 1220) * j,
+        filterType: 'bandpass',
+        q: 2.0,
+        delay: d,
+      });
+    });
+  }
+
+  /** Day 5 Judge Gavel Slam: Resonant wooden courtroom gavel DOUBLE-BANG + marble hall reverb + crowd gasp/murmur! */
+  gavelSlam(): void {
+    if (!this.canTrigger('gavelSlam', 180)) return;
+    this.duckBgm(0.34, 0.56, 0.48);
+    const j = this.jitter(0.025);
+
+    // 1. Authoritative wooden gavel DOUBLE-BANG ("BANG! BANG!" — second strike slightly firmer!)
+    const bangs: readonly [number, number][] = [
+      [0.0, 0.94],
+      [0.178, 1.06],
+    ];
+    for (const [d, scale] of bangs) {
+      // Deep hardwood sound-block thump
+      this.playTone({
+        freq: 174 * j,
+        endFreq: 54 * j,
+        duration: 0.125,
+        type: 'sine',
+        gain: 0.26 * scale,
+        attack: 0.002,
+        delay: d,
+      });
+      // Dual resonant hardwood gavel knock formants
+      this.playTone({
+        freq: 745 * j,
+        endFreq: 425 * j,
+        duration: 0.052,
+        type: 'triangle',
+        gain: 0.16 * scale,
+        attack: 0.002,
+        delay: d,
+        filterFreq: 860,
+        filterType: 'bandpass',
+        q: 3.8,
+      });
+      this.playTone({
+        freq: 1380 * j,
+        endFreq: 960 * j,
+        duration: 0.036,
+        type: 'triangle',
+        gain: 0.105 * scale,
+        attack: 0.002,
+        delay: d,
+        filterFreq: 1450,
+        filterType: 'bandpass',
+        q: 4.4,
+      });
+      // Sharp wood-on-wood transient crack
+      this.playNoise({
+        duration: 0.034,
+        gain: 0.21 * scale,
+        attack: 0.002,
+        filterFreq: 2150 * j,
+        endFilterFreq: 720,
+        filterType: 'bandpass',
+        q: 2.2,
+        delay: d,
+      });
+
+      // Subtle marble courtroom hall reverb reflections (cascading darkening echoes)
+      const reflections: readonly [number, number, number][] = [
+        [0.044, 0.068, 1480],
+        [0.098, 0.038, 980],
+        [0.168, 0.02, 660],
+      ];
+      for (const [rDelay, rGain, rCut] of reflections) {
+        this.playNoise({
+          duration: 0.055,
+          gain: rGain * scale,
+          attack: 0.005,
+          filterFreq: rCut,
+          endFilterFreq: rCut * 0.52,
+          filterType: 'bandpass',
+          q: 1.8,
+          delay: d + rDelay,
+        });
+        this.playTone({
+          freq: 710 * j,
+          endFreq: 480 * j,
+          duration: 0.042,
+          type: 'triangle',
+          gain: rGain * 0.55 * scale,
+          attack: 0.004,
+          delay: d + rDelay,
+          filterFreq: rCut,
+        });
+      }
+    }
+
+    // 2. Brief courtroom gallery gasp & shocked murmur envelope right after the second slam
+    this.playNoise({
+      duration: 0.165,
+      gain: 0.095,
+      attack: 0.036,
+      filterFreq: 920,
+      peakFilterFreq: 2150,
+      endFilterFreq: 1120,
+      filterType: 'bandpass',
+      q: 2.8,
+      delay: 0.215,
+    });
+    this.playNoise({
+      duration: 0.35,
+      gain: 0.078,
+      attack: 0.065,
+      filterFreq: 460,
+      peakFilterFreq: 760,
+      endFilterFreq: 370,
+      filterType: 'bandpass',
+      q: 2.1,
+      delay: 0.275,
+    });
+    // Subtle muffled vocal gallery hum beneath the murmur
+    this.playTone({
+      freq: 218,
+      endFreq: 184,
+      duration: 0.28,
+      type: 'triangle',
+      gain: 0.026,
+      attack: 0.06,
+      delay: 0.265,
+      filterFreq: 520,
+      filterType: 'bandpass',
+      q: 2.5,
+    });
+    this.playTone({
+      freq: 288,
+      endFreq: 242,
+      duration: 0.26,
+      type: 'triangle',
+      gain: 0.022,
+      attack: 0.06,
+      delay: 0.28,
+      filterFreq: 620,
+      filterType: 'bandpass',
+      q: 2.5,
+    });
+  }
+
+  /** Kingdom Rush–style sparkling 3-note ascending golden chime for Star Upgrades! */
+  starUpgrade(): void {
+    if (!this.canTrigger('starUpgrade', 90)) return;
+    this.duckBgm(0.56, 0.3, 0.36);
+    const j = this.jitter(0.015);
+
+    // Tactile gilded socket lock-in click
+    this.playTone({
+      freq: 480 * j,
+      endFreq: 240 * j,
+      duration: 0.026,
+      type: 'triangle',
+      gain: 0.085,
+      attack: 0.002,
+    });
+
+    // Crisp 3-note ascending golden chime (G5 -> B5 -> D6 with shimmering celesta/bell overtones!)
+    const chimeNotes = [783.99, 987.77, 1174.66];
+    chimeNotes.forEach((n, idx) => {
+      const d = 0.012 + idx * 0.074;
+      const isLast = idx === chimeNotes.length - 1;
+      // Golden celesta/bell core
+      this.playTone({
+        freq: n * j,
+        endFreq: n * j * 1.003,
+        duration: isLast ? 0.44 : 0.17,
+        type: 'triangle',
+        gain: isLast ? 0.165 : 0.13,
+        attack: 0.003,
+        delay: d,
+        filterFreq: 4400,
+      });
+      // Sparkling octave harmonic shimmer
+      this.playTone({
+        freq: n * 2 * j,
+        duration: isLast ? 0.34 : 0.12,
+        type: 'sine',
+        gain: isLast ? 0.072 : 0.048,
+        attack: 0.002,
+        delay: d + 0.005,
+        vibratoHz: isLast ? 7.2 : 0,
+        vibratoDepth: isLast ? 5.5 : 0,
+      });
+      // Delicate 3rd-harmonic crystalline glint
+      this.playTone({
+        freq: n * 3 * j,
+        duration: isLast ? 0.2 : 0.07,
+        type: 'sine',
+        gain: isLast ? 0.032 : 0.02,
+        attack: 0.002,
+        delay: d + 0.008,
+      });
+    });
+
+    // Warm golden triad sustain + high twinkling fairy-dust sparkle crowning note 3
+    this.playTone({
+      freq: 392.0 * j, // G4 warm golden foundation
+      duration: 0.36,
+      type: 'sine',
+      gain: 0.075,
+      attack: 0.01,
+      delay: 0.16,
+    });
+    this.playTone({
+      freq: 1567.98 * j, // G6 upper star sparkle
+      duration: 0.28,
+      type: 'sine',
+      gain: 0.048,
+      attack: 0.006,
+      delay: 0.195,
+      vibratoHz: 8.0,
+      vibratoDepth: 6.5,
+    });
+    this.playTone({
+      freq: 2349.32 * j, // D7 high crystal ping
+      duration: 0.22,
+      type: 'sine',
+      gain: 0.034,
+      attack: 0.006,
+      delay: 0.235,
     });
   }
 

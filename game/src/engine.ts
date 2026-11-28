@@ -13,6 +13,8 @@ import {
   sampleStagePathAt,
   SKILL_CDS,
   STAGE_ORDER,
+  STAR_UPGRADES,
+  STAR_UPGRADE_STORAGE_KEY,
   type StageConfig,
   VIP_ESCORT_PAYOUT,
   VIP_PAYOUT,
@@ -45,6 +47,8 @@ import type {
   SpawnEvent,
   StageGadgetState,
   StageId,
+  StarUpgradeId,
+  StarUpgradeState,
   SuctionBeam,
   TargetPriority,
   Tower,
@@ -208,6 +212,107 @@ function saveCareerStats(stats: CareerStats): void {
   }
 }
 
+function createEmptyStarUpgrades(): StarUpgradeState {
+  return {
+    seed_cash: 0,
+    fan_gym: 0,
+    algo_boost: 0,
+    vip_carpet: 0,
+    thick_rug: 0,
+    media_school: 0,
+  };
+}
+
+function sanitizeUpgradeLevel(value: unknown): 0 | 1 | 2 {
+  if (value === 2) return 2;
+  if (value === 1) return 1;
+  return 0;
+}
+
+export function loadStarUpgrades(): StarUpgradeState {
+  const base = createEmptyStarUpgrades();
+  try {
+    if (typeof localStorage === 'undefined') return base;
+    const raw = localStorage.getItem(STAR_UPGRADE_STORAGE_KEY);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw) as Partial<Record<StarUpgradeId, unknown>> | null;
+    if (!parsed || typeof parsed !== 'object') return base;
+    for (const def of STAR_UPGRADES) {
+      base[def.id] = sanitizeUpgradeLevel(parsed[def.id]);
+    }
+    return base;
+  } catch {
+    return base;
+  }
+}
+
+export function saveStarUpgrades(state: StarUpgradeState): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const clean = createEmptyStarUpgrades();
+    for (const def of STAR_UPGRADES) {
+      clean[def.id] = sanitizeUpgradeLevel(state[def.id]);
+    }
+    localStorage.setItem(STAR_UPGRADE_STORAGE_KEY, JSON.stringify(clean));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getTotalEarnedStars(): number {
+  let total = 0;
+  for (const stageId of STAGE_ORDER) {
+    const rec = loadStageBestRecord(stageId);
+    if (rec && Number.isFinite(rec.stars)) {
+      total += Math.max(0, Math.min(3, Math.floor(rec.stars)));
+    }
+  }
+  return total;
+}
+
+export function getSpentStars(state?: StarUpgradeState): number {
+  const s = state ?? loadStarUpgrades();
+  let spent = 0;
+  for (const def of STAR_UPGRADES) {
+    const lv = sanitizeUpgradeLevel(s[def.id]);
+    if (lv >= 1) spent += def.costs[0];
+    if (lv >= 2) spent += def.costs[1];
+  }
+  return spent;
+}
+
+export function getTotalUpgradeLevels(state?: StarUpgradeState): number {
+  const s = state ?? loadStarUpgrades();
+  let levels = 0;
+  for (const def of STAR_UPGRADES) {
+    levels += sanitizeUpgradeLevel(s[def.id]);
+  }
+  return levels;
+}
+
+export function getAvailableStars(state?: StarUpgradeState): number {
+  return Math.max(0, getTotalEarnedStars() - getSpentStars(state));
+}
+
+export function buyStarUpgrade(id: StarUpgradeId): { ok: boolean; state: StarUpgradeState } {
+  const state = loadStarUpgrades();
+  const def = STAR_UPGRADES.find((u) => u.id === id);
+  if (!def) return { ok: false, state };
+  const cur = sanitizeUpgradeLevel(state[id]);
+  if (cur === 2) return { ok: false, state };
+  const cost = def.costs[cur];
+  if (getAvailableStars(state) < cost) return { ok: false, state };
+  const next: StarUpgradeState = { ...state, [id]: (cur + 1) as 0 | 1 | 2 };
+  saveStarUpgrades(next);
+  return { ok: true, state: next };
+}
+
+export function resetStarUpgrades(): StarUpgradeState {
+  const empty = createEmptyStarUpgrades();
+  saveStarUpgrades(empty);
+  return empty;
+}
+
 export function resetAllLocalProgress(): void {
   try {
     if (typeof localStorage === 'undefined') return;
@@ -215,6 +320,9 @@ export function resetAllLocalProgress(): void {
       STORAGE_KEY,
       'temu3_kingdom_best_bridge_v1',
       'temu3_kingdom_best_furnace_v1',
+      'temu3_kingdom_best_studio_v1',
+      'temu3_kingdom_best_court_v1',
+      STAR_UPGRADE_STORAGE_KEY,
       ACHIEVEMENTS_STORAGE_KEY,
       CAREER_STORAGE_KEY,
     ];
@@ -236,6 +344,7 @@ export class GameEngine {
   public difficulty: Difficulty = 'normal';
   public activePolicies: PolicyId[] = [];
   public pendingPolicies: PolicyChoice[] | null = null;
+  public starUpgrades: StarUpgradeState = createEmptyStarUpgrades();
   public gold = INITIAL_GOLD;
   public lives = INITIAL_LIVES;
   public maxLives = INITIAL_LIVES;
@@ -313,11 +422,15 @@ export class GameEngine {
   private careerRecordedBlocked = 0;
   private careerRecordedVips = 0;
   private careerRecordedGoldStolen = 0;
+  private proBonoVipCounter = 0;
   private callbacks: EngineCallbacks;
 
   constructor(callbacks: EngineCallbacks) {
     this.callbacks = callbacks;
     this.unlockedAchievements = loadUnlockedAchievements();
+    this.starUpgrades = loadStarUpgrades();
+    this.maxLives = this.getInitialMaxLives();
+    this.lives = this.maxLives;
     this.gold = this.getStartingGold();
     this.stageGadget = this.createInitialStageGadget();
     this.hero = this.createInitialHero();
@@ -352,6 +465,32 @@ export class GameEngine {
         radius: 250,
       };
     }
+    if (this.stageId === 'studio') {
+      return {
+        kind: 'spotlight',
+        x: 620,
+        y: 355,
+        cost: 40,
+        cd: 0,
+        maxCd: 22,
+        activeTimer: 0,
+        maxActive: 7.0,
+        radius: 220,
+      };
+    }
+    if (this.stageId === 'court') {
+      return {
+        kind: 'filibuster',
+        x: 490,
+        y: 355,
+        cost: 50,
+        cd: 0,
+        maxCd: 26,
+        activeTimer: 0,
+        maxActive: 4.8,
+        radius: 195,
+      };
+    }
     return null;
   }
 
@@ -364,10 +503,71 @@ export class GameEngine {
     this.reset();
   }
 
+  private getInitialMaxLives(): number {
+    const lv = this.starUpgrades.media_school;
+    return INITIAL_LIVES + (lv === 2 ? 4 : lv === 1 ? 2 : 0);
+  }
+
   private getStartingGold(): number {
     const stageGold = this.getStage().startingGold;
     const diffDelta = DIFFICULTY_CONFIG[this.difficulty].startGold - INITIAL_GOLD;
-    return Math.max(100, stageGold + diffDelta);
+    const cashLv = this.starUpgrades.seed_cash;
+    const cashBonus = cashLv === 2 ? 65 : cashLv === 1 ? 30 : 0;
+    return Math.max(100, stageGold + diffDelta + cashBonus);
+  }
+
+  private getGuardHpMult(): number {
+    const policyMult = this.hasPolicy('astroturf_bots') ? 1.25 : 1;
+    const lv = this.starUpgrades.fan_gym;
+    const upgradeMult = lv === 2 ? 1.32 : lv === 1 ? 1.15 : 1;
+    return policyMult * upgradeMult;
+  }
+
+  private getGuardRespawnMult(): number {
+    const lv = this.starUpgrades.fan_gym;
+    return lv === 2 ? 0.75 : lv === 1 ? 0.85 : 1;
+  }
+
+  private getAlgoDamageMult(): number {
+    const lv = this.starUpgrades.algo_boost;
+    return lv === 2 ? 1.2 : lv === 1 ? 1.1 : 1;
+  }
+
+  private getVipPayoutUpgradeBonus(): number {
+    const lv = this.starUpgrades.vip_carpet;
+    return lv === 2 ? 45 : lv === 1 ? 20 : 0;
+  }
+
+  private getVipEscortRadius(): number {
+    const lv = this.starUpgrades.vip_carpet;
+    return lv === 2 ? 113 : lv === 1 ? 103 : 82;
+  }
+
+  private getRugDeleteCdMult(): number {
+    const lv = this.starUpgrades.thick_rug;
+    return lv === 2 ? 0.76 : lv === 1 ? 0.88 : 1;
+  }
+
+  private getMediaAlarmMult(): number {
+    const lv = this.starUpgrades.media_school;
+    return lv === 2 ? 0.76 : lv === 1 ? 0.88 : 1;
+  }
+
+  public reloadStarUpgrades(): void {
+    this.starUpgrades = loadStarUpgrades();
+    if (this.waveIndex === 0 && this.towers.length === 0 && this.time === 0) {
+      this.gold = this.getStartingGold();
+      this.maxLives = this.getInitialMaxLives();
+      this.lives = this.maxLives;
+    } else {
+      for (const tw of this.towers) {
+        if (tw.type === 'barracks') {
+          this.syncBarracksGuards(tw);
+        }
+      }
+    }
+    this.checkStarCollectorAchievement();
+    this.callbacks.onHudDirty();
   }
 
   private createInitialHero(): Hero {
@@ -583,8 +783,10 @@ export class GameEngine {
   }
 
   public reset(): void {
+    this.starUpgrades = loadStarUpgrades();
     this.gold = this.getStartingGold();
-    this.lives = INITIAL_LIVES;
+    this.maxLives = this.getInitialMaxLives();
+    this.lives = this.maxLives;
     this.leakAlarm = 0;
     this.activePolicies = [];
     this.pendingPolicies = null;
@@ -646,6 +848,7 @@ export class GameEngine {
     this.careerRecordedBlocked = 0;
     this.careerRecordedVips = 0;
     this.careerRecordedGoldStolen = 0;
+    this.proBonoVipCounter = 0;
 
     this.skillCds = { steal: 0, rug: 0, delete: 0, apology: 0 };
     this.hero = this.createInitialHero();
@@ -657,6 +860,12 @@ export class GameEngine {
 
   public reloadLocalState(): void {
     this.unlockedAchievements = loadUnlockedAchievements();
+    this.starUpgrades = loadStarUpgrades();
+    if (this.waveIndex === 0 && this.towers.length === 0 && this.time === 0) {
+      this.gold = this.getStartingGold();
+      this.maxLives = this.getInitialMaxLives();
+      this.lives = this.maxLives;
+    }
     if (this.careerRunCounted) {
       this.careerRunCounted = false;
       this.careerVictoryCounted = false;
@@ -720,12 +929,26 @@ export class GameEngine {
   }
 
   private checkTrilogyLordAchievement(): void {
-    const allCleared = STAGE_ORDER.every((id) => {
+    const trilogyIds: StageId[] = ['meadow', 'bridge', 'furnace'];
+    const trilogyCleared = trilogyIds.every((id) => {
       const rec = loadStageBestRecord(id);
       return rec !== null && rec.wave >= 10 && rec.stars >= 1;
     });
-    if (allCleared) {
+    if (trilogyCleared) {
       this.unlockAchievement('trilogy_lord');
+    }
+    const seriesCleared = STAGE_ORDER.every((id) => {
+      const rec = loadStageBestRecord(id);
+      return rec !== null && rec.wave >= 10 && rec.stars >= 1;
+    });
+    if (seriesCleared) {
+      this.unlockAchievement('series_grandmaster');
+    }
+  }
+
+  public checkStarCollectorAchievement(): void {
+    if (getTotalEarnedStars() >= 10 && getTotalUpgradeLevels(this.starUpgrades) >= 3) {
+      this.unlockAchievement('star_collector');
     }
   }
 
@@ -904,7 +1127,11 @@ export class GameEngine {
         ? 'toast.bossIncomingBlogger'
         : def.events.some((ev) => ev.entityType === 'sniffer')
           ? 'toast.bossIncomingSniffer'
-          : 'toast.bossIncoming';
+          : def.events.some((ev) => ev.entityType === 'streamer')
+            ? 'toast.bossIncomingStreamer'
+            : def.events.some((ev) => ev.entityType === 'judge')
+              ? 'toast.bossIncomingJudge'
+              : 'toast.bossIncoming';
       this.callbacks.onToast(t(this.lang, bossToastKey), 'warn');
     } else {
       this.callbacks.onToast(
@@ -1067,12 +1294,13 @@ export class GameEngine {
     const tw = this.towers.find((t0) => t0.id === towerId);
     if (!tw || tw.type !== 'barracks') return false;
     const stat = getTowerStat(tw.type, tw.level, tw.branch);
+    const effectiveRange = stat.range * (this.hasPolicy('nda_blanket') ? 1.12 : 1);
     let rx = x;
     let ry = y;
     const clampToRange = (px: number, py: number) => {
       const d = Math.hypot(px - tw.x, py - tw.y);
-      if (d > stat.range && d > 0.001) {
-        const ratio = stat.range / d;
+      if (d > effectiveRange && d > 0.001) {
+        const ratio = effectiveRange / d;
         return { x: tw.x + (px - tw.x) * ratio, y: tw.y + (py - tw.y) * ratio };
       }
       return { x: px, y: py };
@@ -1116,9 +1344,7 @@ export class GameEngine {
     const variant: Guard['variant'] =
       tw.level === 3 ? (tw.branch === 'a' ? 'vouched' : 'bot') : 'normal';
     const hasAstroturf = this.hasPolicy('astroturf_bots');
-    const guardMaxHp = hasAstroturf
-      ? Math.round((stat.guardHp ?? 90) * 1.25)
-      : (stat.guardHp ?? 90);
+    const guardMaxHp = Math.round((stat.guardHp ?? 90) * this.getGuardHpMult());
     const guardCooldown = hasAstroturf ? stat.cooldown / 1.15 : stat.cooldown;
 
     const existing = this.guards.filter((g) => g.towerId === tw.id);
@@ -1187,7 +1413,7 @@ export class GameEngine {
 
     // If user clicked directly on/near an active VIP, auto-intercept & escort that VIP!
     let targetVip: VipUnit | null = null;
-    let bestVipDist = 58;
+    let bestVipDist = this.starUpgrades.vip_carpet > 0 ? 72 : 58;
     for (const v of this.vips) {
       if (v.fleeing) continue;
       const d = Math.hypot(v.x - clampedX, v.y - clampedY);
@@ -1313,7 +1539,8 @@ export class GameEngine {
 
   public castFakeDeleteRug(x: number, y: number): boolean {
     if (this.gameOver || this.pendingPolicies !== null || this.skillCds.rug > 0) return false;
-    this.skillCds.rug = Math.max(8, SKILL_CDS.rug - (this.hasPolicy('vacuum_carpet') ? 8 : 0));
+    const baseRugCd = Math.max(8, SKILL_CDS.rug - (this.hasPolicy('vacuum_carpet') ? 8 : 0));
+    this.skillCds.rug = Math.max(6, Math.round(baseRugCd * this.getRugDeleteCdMult() * 10) / 10);
     const radius = 92;
 
     const trapped: Enemy[] = [];
@@ -1374,7 +1601,10 @@ export class GameEngine {
 
   public castFourAmDelete(x: number, y: number): boolean {
     if (this.gameOver || this.pendingPolicies !== null || this.skillCds.delete > 0) return false;
-    this.skillCds.delete = SKILL_CDS.delete;
+    this.skillCds.delete = Math.max(
+      10,
+      Math.round(SKILL_CDS.delete * this.getRugDeleteCdMult() * 10) / 10
+    );
     this.stats.deletesDropped++;
 
     const del: FallingDeleteKey = {
@@ -1501,7 +1731,11 @@ export class GameEngine {
 
     this.gold -= g.cost;
     g.cd = g.maxCd;
-    g.activeTimer = g.maxActive;
+    const activeDur =
+      g.kind === 'spotlight' && this.hasPolicy('ring_light_filter')
+        ? g.maxActive * 1.4
+        : g.maxActive;
+    g.activeTimer = activeDur;
 
     if (g.kind === 'roadblock') {
       this.screenShake = Math.max(this.screenShake, 7);
@@ -1527,7 +1761,7 @@ export class GameEngine {
       if (extRoadblockSfx.roadblock) extRoadblockSfx.roadblock();
       else sfx.rugSweep();
       this.callbacks.onToast(t(this.lang, 'toast.roadblockOn'), 'good');
-    } else {
+    } else if (g.kind === 'reboot') {
       this.screenShake = Math.max(this.screenShake, 9);
       this.leakAlarm = Math.max(0, this.leakAlarm - 20);
       for (const e of this.enemies) {
@@ -1560,6 +1794,86 @@ export class GameEngine {
       if (extRebootSfx.reboot) extRebootSfx.reboot();
       else sfx.apology();
       this.callbacks.onToast(t(this.lang, 'toast.rebootOn'), 'good');
+    } else if (g.kind === 'spotlight') {
+      this.screenShake = Math.max(this.screenShake, 5);
+      this.pushComedyEffect({
+        kind: 'spotlightBeam',
+        x: g.x,
+        y: g.y,
+        radius: g.radius,
+        life: activeDur,
+        maxLife: activeDur,
+      });
+      this.pushParticle({
+        x: g.x,
+        y: g.y,
+        vx: 0,
+        vy: 0,
+        size: g.radius,
+        color: '#fef08a',
+        life: 0.52,
+        maxLife: 0.52,
+        ring: true,
+      });
+      this.spawnBurst(g.x, g.y, '#fef08a', 22, 130);
+      this.addFloatText(g.x, g.y - 68, t(this.lang, 'gadget.spotlight.active'), '#fde047', 1.22);
+      const extSpotSfx = sfx as unknown as { spotlightFlash?: () => void };
+      if (extSpotSfx.spotlightFlash) extSpotSfx.spotlightFlash();
+      else sfx.apology();
+      this.callbacks.onToast(t(this.lang, 'gadget.spotlight.toast'), 'good');
+    } else {
+      // 'filibuster' (Day 5 Courthouse 10,000-Page Legal Fine Print)
+      this.screenShake = Math.max(this.screenShake, 10);
+      this.leakAlarm = Math.max(0, this.leakAlarm - 15);
+      for (const e of this.enemies) {
+        if (Math.hypot(e.x - g.x, e.y - g.y) <= g.radius) {
+          if (!e.isBoss) {
+            e.stunTimer = Math.max(e.stunTimer, 4.5);
+          } else {
+            e.slowTimer = Math.max(e.slowTimer, 4.5);
+            e.slowFactor = Math.max(e.slowFactor, 0.55);
+          }
+        }
+      }
+      this.pushComedyEffect({
+        kind: 'paperStorm',
+        x: g.x,
+        y: g.y,
+        radius: g.radius,
+        life: g.maxActive,
+        maxLife: g.maxActive,
+      });
+      for (let i = 0; i < 12; i++) {
+        const life = 1.1 + Math.random() * 0.7;
+        this.pushComedyEffect({
+          kind: 'paper',
+          x: g.x + (Math.random() - 0.5) * g.radius * 1.1,
+          y: g.y + (Math.random() - 0.5) * g.radius * 0.7,
+          vx: (Math.random() - 0.5) * 140,
+          vy: -(70 + Math.random() * 90),
+          rot: (Math.random() - 0.5) * Math.PI,
+          vrot: (Math.random() - 0.5) * 9,
+          life,
+          maxLife: life,
+        });
+      }
+      this.pushParticle({
+        x: g.x,
+        y: g.y,
+        vx: 0,
+        vy: 0,
+        size: g.radius,
+        color: '#facc15',
+        life: 0.52,
+        maxLife: 0.52,
+        ring: true,
+      });
+      this.spawnBurst(g.x, g.y, '#fef3c7', 26, 150);
+      this.addFloatText(g.x, g.y - 68, t(this.lang, 'float.filibusterStall'), '#fef08a', 1.26);
+      const extFiliSfx = sfx as unknown as { filibusterDump?: () => void };
+      if (extFiliSfx.filibusterDump) extFiliSfx.filibusterDump();
+      else sfx.rugSweep();
+      this.callbacks.onToast(t(this.lang, 'gadget.filibuster.toast'), 'good');
     }
 
     this.callbacks.onHudDirty();
@@ -1568,7 +1882,8 @@ export class GameEngine {
 
   private addLeakAlarm(amount: number): void {
     const tosMult = this.hasPolicy('tiny_grey_tos') ? 0.7 : 1;
-    const scaled = amount * DIFFICULTY_CONFIG[this.difficulty].alarmMult * tosMult;
+    const mediaMult = this.getMediaAlarmMult();
+    const scaled = amount * DIFFICULTY_CONFIG[this.difficulty].alarmMult * tosMult * mediaMult;
     this.leakAlarm = Math.min(100, this.leakAlarm + scaled);
     if (this.leakAlarm >= 100) {
       this.triggerLeakRaid();
@@ -1617,7 +1932,7 @@ export class GameEngine {
 
   // ---- Spawning ----
 
-  private spawnEnemy(kind: EnemyKind, lane: 0 | 1): Enemy {
+  private createEnemyInstance(kind: EnemyKind, lane: 0 | 1): Enemy {
     const arch = ENEMY_ARCHETYPES[kind];
     const diff = DIFFICULTY_CONFIG[this.difficulty];
     const endlessTier = Math.max(0, this.waveIndex - this.getStage().waves.length);
@@ -1627,7 +1942,7 @@ export class GameEngine {
     const laneOffset = (Math.random() - 0.5) * 22;
     const pos = sampleStagePathAt(this.stageId, lane, 0, laneOffset);
     const scaledHp = Math.round(arch.hp * endlessHpScale * diff.hpMult);
-    const e: Enemy = {
+    return {
       id: this.nextId++,
       kind,
       lane,
@@ -1658,12 +1973,35 @@ export class GameEngine {
       walkPhase: Math.random() * 6,
       bubbleText: null,
       bubbleTimer: 0,
-      bossAuraTimer: kind === 'blogger' ? 4.0 : kind === 'sniffer' ? 3.8 : 4.5,
+      bossAuraTimer:
+        kind === 'blogger'
+          ? 4.0
+          : kind === 'sniffer'
+            ? 3.8
+            : kind === 'streamer'
+              ? 4.2
+              : kind === 'judge'
+                ? 4.4
+                : 4.5,
+      spotlightDebuffTimer: 0,
+      clipTimer: kind === 'troll' ? 3.8 : undefined,
+      healAuraTimer: kind === 'lawyer' ? 3.6 : undefined,
+      bossShieldTimer: 0,
     };
+  }
+
+  private spawnEnemy(kind: EnemyKind, lane: 0 | 1): Enemy {
+    const e = this.createEnemyInstance(kind, lane);
     this.enemies.push(e);
-    if (arch.isBoss) {
+    if (e.isBoss) {
       (sfx as unknown as { bossSpawn?: () => void }).bossSpawn?.();
-      if (kind === 'blogger' || kind === 'sniffer' || kind === 'gdpr') {
+      if (
+        kind === 'blogger' ||
+        kind === 'sniffer' ||
+        kind === 'gdpr' ||
+        kind === 'streamer' ||
+        kind === 'judge'
+      ) {
         (sfx as unknown as { playVoice?: (s: string) => void }).playVoice?.(kind);
       }
     }
@@ -1677,7 +2015,8 @@ export class GameEngine {
     const hasFirstClass = this.hasPolicy('vip_first_class');
     const hasTinyTos = this.hasPolicy('tiny_grey_tos');
     const vipSpeedMult = (hasFirstClass ? 1.25 : 1) * (hasTinyTos ? 0.88 : 1);
-    const vipBonus = (hasFirstClass ? 45 : 0) + (hasTinyTos ? 20 : 0);
+    const vipBonus =
+      (hasFirstClass ? 45 : 0) + (hasTinyTos ? 20 : 0) + this.getVipPayoutUpgradeBonus();
     const v: VipUnit = {
       id: this.nextId++,
       lane,
@@ -1691,6 +2030,7 @@ export class GameEngine {
       escortTime: 0,
       aoeShieldUsed: false,
       faceFlipped: false,
+      spotlightTipped: false,
       fleeing: false,
       fleeTimer: 0,
       walkPhase: Math.random() * 6,
@@ -2006,10 +2346,11 @@ export class GameEngine {
       }
 
       // Check if actively escorted by Lord Theo (clears cleanly if Theo dies or walks away!)
+      const escortRadius = this.getVipEscortRadius();
       const heroNear =
         this.hero.alive &&
         this.heroIgnoreVipTimer <= 0 &&
-        Math.hypot(this.hero.x - v.x, this.hero.y - v.y) <= 82;
+        Math.hypot(this.hero.x - v.x, this.hero.y - v.y) <= escortRadius;
       v.escortedByHero = heroNear;
       if (heroNear) {
         v.escortTime += dt;
@@ -2026,12 +2367,30 @@ export class GameEngine {
       v.x = pos.x;
       v.y = pos.y;
 
+      // Day 4 Studio Spotlight sponsor tip: each VIP entering active spotlight pays +$25 once!
+      if (
+        this.stageGadget &&
+        this.stageGadget.kind === 'spotlight' &&
+        this.stageGadget.activeTimer > 0 &&
+        !v.spotlightTipped &&
+        Math.hypot(v.x - this.stageGadget.x, v.y - this.stageGadget.y) <= this.stageGadget.radius
+      ) {
+        v.spotlightTipped = true;
+        this.gold += 25;
+        this.spawnFlyingCoins(v.x, v.y - 18, 25, 2);
+        this.addFloatText(v.x, v.y - 36, t(this.lang, 'float.spotlightTip'), '#fde047', 1.18);
+        this.spawnBurst(v.x, v.y - 14, '#fef08a', 10, 80);
+        (sfx as unknown as { spotlightFlash?: () => void }).spotlightFlash?.();
+        this.callbacks.onHudDirty();
+      }
+
       if (v.dist >= path.totalLength - 8) {
         // Reached Castle!
         const doubled = v.escortTime >= 1.2 || heroNear;
         const policyBonus =
           (this.hasPolicy('vip_first_class') ? 45 : 0) +
-          (this.hasPolicy('tiny_grey_tos') ? 20 : 0);
+          (this.hasPolicy('tiny_grey_tos') ? 20 : 0) +
+          this.getVipPayoutUpgradeBonus();
         const pay = (doubled ? VIP_ESCORT_PAYOUT : VIP_PAYOUT) + policyBonus;
         this.gold += pay;
         this.stats.vipsEscorted++;
@@ -2043,6 +2402,25 @@ export class GameEngine {
           this.callbacks.onToast(t(this.lang, 'toast.vipEntered', { g: pay }), 'good');
         }
         const castle = stage.castlePos;
+        if (this.hasPolicy('pro_bono_stunt')) {
+          this.proBonoVipCounter++;
+          if (this.proBonoVipCounter % 2 === 0) {
+            if (this.lives < this.maxLives) {
+              this.lives = Math.min(this.maxLives, this.lives + 1);
+              this.addFloatText(
+                castle.x - 32,
+                castle.y - 68,
+                `+1 ${t(this.lang, 'stat.hp')}`,
+                '#4ade80',
+                1.18
+              );
+            }
+            if (this.hero.alive) {
+              this.hero.hp = this.hero.maxHp;
+              this.spawnBurst(this.hero.x, this.hero.y - 16, '#4ade80', 14, 90);
+            }
+          }
+        }
         this.redCarpetTimer = 3.8;
         for (let i = 0; i < 10; i++) {
           const life = 1.15 + Math.random() * 0.55;
@@ -2133,7 +2511,7 @@ export class GameEngine {
     // Check nearby VIP for auto-bowing escort stance (unless player just pulled him away)
     let nearVip: VipUnit | null = null;
     if (this.heroIgnoreVipTimer <= 0) {
-      let bestVipDist = 82;
+      let bestVipDist = this.getVipEscortRadius();
       for (const v of this.vips) {
         if (v.fleeing) continue;
         const d = Math.hypot(v.x - h.x, v.y - h.y);
@@ -2332,10 +2710,17 @@ export class GameEngine {
           if (g.respawnTimer <= 0) {
             g.alive = true;
             g.hp = g.maxHp;
+            g.stunTimer = 0;
             g.x = tw ? tw.x : g.homeX;
             g.y = tw ? tw.y + 8 : g.homeY;
           }
         }
+        keep.push(g);
+        continue;
+      }
+
+      if (g.stunTimer && g.stunTimer > 0) {
+        g.stunTimer = Math.max(0, g.stunTimer - dt);
         keep.push(g);
         continue;
       }
@@ -2439,11 +2824,23 @@ export class GameEngine {
 
   private updateEnemies(dt: number): void {
     const alive: Enemy[] = [];
+    const summonedDuringTick: Enemy[] = [];
     let pendingLeakAlarm = 0;
+    const spotlightActive =
+      this.stageGadget !== null &&
+      this.stageGadget.kind === 'spotlight' &&
+      this.stageGadget.activeTimer > 0;
+    const spotlightDebuffDuration = this.hasPolicy('ring_light_filter') ? 2.8 : 2.0;
 
     for (const e of this.enemies) {
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
       if (e.lungeTimer && e.lungeTimer > 0) e.lungeTimer = Math.max(0, e.lungeTimer - dt);
+      if (e.spotlightDebuffTimer && e.spotlightDebuffTimer > 0) {
+        e.spotlightDebuffTimer = Math.max(0, e.spotlightDebuffTimer - dt);
+      }
+      if (e.bossShieldTimer && e.bossShieldTimer > 0) {
+        e.bossShieldTimer = Math.max(0, e.bossShieldTimer - dt);
+      }
       if (e.bubbleTimer > 0) {
         e.bubbleTimer -= dt;
         if (e.bubbleTimer <= 0) e.bubbleText = null;
@@ -2455,13 +2852,85 @@ export class GameEngine {
       if (e.hasteTimer && e.hasteTimer > 0) {
         e.hasteTimer = Math.max(0, e.hasteTimer - dt);
       }
+      if (
+        spotlightActive &&
+        this.stageGadget &&
+        Math.hypot(e.x - this.stageGadget.x, e.y - this.stageGadget.y) <= this.stageGadget.radius
+      ) {
+        // Slows critics to 0.55x speed (0.45 slow reduction) and refreshes +30% damage debuff
+        e.slowFactor = Math.max(e.slowFactor, 0.45);
+        e.slowTimer = Math.max(e.slowTimer, 0.4);
+        e.spotlightDebuffTimer = Math.max(e.spotlightDebuffTimer ?? 0, spotlightDebuffDuration);
+      }
       if (e.stunTimer > 0) {
         e.stunTimer -= dt;
         alive.push(e);
         continue;
       }
 
-      // Bespoke Boss active skills: Blogger receipt haste, Sniffer tower jam, GDPR Article 83 rally
+      // Clip Chaser ('troll'): films viral clips raising Leak Alarm (faster near exposed puddles!)
+      if (e.kind === 'troll') {
+        const nearPuddle = this.leakPuddles.some(
+          (p) => Math.hypot(e.x - p.x, e.y - p.y) <= 75
+        );
+        e.clipTimer = (e.clipTimer ?? 3.8) - dt * (nearPuddle ? 1.75 : 1);
+        if (e.clipTimer <= 0) {
+          e.clipTimer = 5.5;
+          const clipAlarm = 3.5 * (this.hasPolicy('nda_blanket') ? 0.5 : 1);
+          pendingLeakAlarm += clipAlarm;
+          this.pushComedyEffect({
+            kind: 'cameraFlash',
+            x: e.x,
+            y: e.y - 16,
+            radius: 46,
+            life: 0.42,
+            maxLife: 0.42,
+          });
+          e.bubbleText = t(this.lang, 'bubble.trollClip');
+          e.bubbleTimer = 2.2;
+          this.addFloatText(e.x, e.y - 34, t(this.lang, 'float.trollClip'), '#38bdf8', 0.96);
+          this.spawnBurst(e.x, e.y - 14, '#38bdf8', 6, 65);
+        }
+      }
+
+      // Class-Action Lawyer ('lawyer'): heals nearby critics within 110px for 14% maxHP (bosses capped at +90 HP)
+      if (e.kind === 'lawyer') {
+        e.healAuraTimer = (e.healAuraTimer ?? 3.6) - dt;
+        if (e.healAuraTimer <= 0) {
+          let healedAny = false;
+          for (const ally of this.enemies) {
+            if (
+              ally.hp > 0 &&
+              ally.hp < ally.maxHp &&
+              Math.hypot(ally.x - e.x, ally.y - e.y) <= 110
+            ) {
+              const rawHeal = Math.round(ally.maxHp * 0.14);
+              const healAmt = ally.isBoss ? Math.min(90, rawHeal) : rawHeal;
+              ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
+              healedAny = true;
+            }
+          }
+          if (healedAny) {
+            e.healAuraTimer = 4.5;
+            this.pushComedyEffect({
+              kind: 'legalHeal',
+              x: e.x,
+              y: e.y - 12,
+              radius: 110,
+              life: 0.78,
+              maxLife: 0.78,
+            });
+            e.bubbleText = t(this.lang, 'bubble.lawyerHeal');
+            e.bubbleTimer = 2.3;
+            this.addFloatText(e.x, e.y - 34, t(this.lang, 'float.lawyerHeal'), '#4ade80', 0.98);
+            this.spawnBurst(e.x, e.y - 12, '#4ade80', 8, 70);
+          } else {
+            e.healAuraTimer = 0.8;
+          }
+        }
+      }
+
+      // Bespoke Boss active skills: Blogger, Sniffer, GDPR, Streamer, Judge
       if (e.isBoss) {
         e.bossAuraTimer -= dt;
         if (e.bossAuraTimer <= 0) {
@@ -2529,6 +2998,97 @@ export class GameEngine {
             } else {
               e.bossAuraTimer = 0.6;
             }
+          } else if (e.kind === 'streamer') {
+            e.bossAuraTimer = 6.2;
+            for (const ally of this.enemies) {
+              if (
+                ally.id !== e.id &&
+                ally.hp > 0 &&
+                Math.hypot(ally.x - e.x, ally.y - e.y) <= 165
+              ) {
+                const rawHeal = Math.round(ally.maxHp * 0.12);
+                const healAmt = ally.isBoss ? Math.min(120, rawHeal) : rawHeal;
+                ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
+              }
+            }
+            this.pushComedyEffect({
+              kind: 'legalHeal',
+              x: e.x,
+              y: e.y - 14,
+              radius: 165,
+              life: 0.82,
+              maxLife: 0.82,
+            });
+            this.pushComedyEffect({
+              kind: 'cameraFlash',
+              x: e.x,
+              y: e.y - 20,
+              radius: 84,
+              life: 0.45,
+              maxLife: 0.45,
+            });
+            this.pushParticle({
+              x: e.x,
+              y: e.y - 14,
+              vx: 0,
+              vy: 0,
+              size: 165,
+              color: '#ec4899',
+              life: 0.5,
+              maxLife: 0.5,
+              ring: true,
+            });
+            const minionOffsets = [
+              { back: 34, side: -14 },
+              { back: 54, side: 14 },
+            ];
+            for (const off of minionOffsets) {
+              const m = this.createEnemyInstance('troll', e.lane);
+              m.dist = Math.max(10, e.dist - off.back);
+              m.laneOffset = off.side;
+              const pos = sampleStagePathAt(this.stageId, m.lane, m.dist, m.laneOffset);
+              m.x = pos.x;
+              m.y = pos.y;
+              m.bubbleText = t(this.lang, 'bubble.trollClip');
+              m.bubbleTimer = 2.0;
+              summonedDuringTick.push(m);
+              this.spawnBurst(m.x, m.y - 10, '#ec4899', 8, 75);
+            }
+            e.bubbleText = t(this.lang, 'bubble.trollClip');
+            e.bubbleTimer = 2.5;
+          } else if (e.kind === 'judge') {
+            e.bossAuraTimer = 6.0;
+            this.screenShake = Math.max(this.screenShake, 8);
+            (sfx as unknown as { gavelSlam?: () => void }).gavelSlam?.();
+            this.pushComedyEffect({
+              kind: 'gavelWave',
+              x: e.x,
+              y: e.y - 14,
+              radius: 175,
+              life: 0.85,
+              maxLife: 0.85,
+            });
+            this.pushParticle({
+              x: e.x,
+              y: e.y - 14,
+              vx: 0,
+              vy: 0,
+              size: 175,
+              color: '#facc15',
+              life: 0.5,
+              maxLife: 0.5,
+              ring: true,
+            });
+            for (const g of this.guards) {
+              if (g.alive && Math.hypot(g.x - e.x, g.y - e.y) <= 175) {
+                g.stunTimer = Math.max(g.stunTimer ?? 0, 1.8);
+                g.hitFlash = 1;
+              }
+            }
+            const gavelAlarm = 7 * (this.hasPolicy('nda_blanket') ? 0.5 : 1);
+            pendingLeakAlarm += gavelAlarm;
+            e.bubbleText = t(this.lang, 'bubble.judgePhase2');
+            e.bubbleTimer = 2.6;
           } else {
             e.bossAuraTimer = 6.0;
             this.pushParticle({
@@ -2573,7 +3133,7 @@ export class GameEngine {
               guard.engagedEnemyId = null;
               const tw = this.towers.find((t0) => t0.id === guard.towerId);
               const st = tw ? getTowerStat(tw.type, tw.level, tw.branch) : null;
-              guard.respawnTimer = st?.guardRespawn ?? 8;
+              guard.respawnTimer = (st?.guardRespawn ?? 8) * this.getGuardRespawnMult();
               e.engagedByGuardId = null;
               this.spawnBurst(guard.x, guard.y, '#94a3b8', 8, 60);
             }
@@ -2666,10 +3226,18 @@ export class GameEngine {
             if (seen) seen.add(puddle.id);
             else this.auditorInspectedPuddles.set(e.id, new Set([puddle.id]));
             this.auditorPuddleCooldown.set(e.id, this.time + 3.0);
-            pendingLeakAlarm += 7;
+            const puddleAlarm = 7 * (this.hasPolicy('nda_blanket') ? 0.5 : 1);
+            pendingLeakAlarm += puddleAlarm;
             e.bubbleText = t(this.lang, 'bubble.auditorLogFound');
             e.bubbleTimer = 2.4;
-            const shownAlarm = Math.round(7 * (this.hasPolicy('tiny_grey_tos') ? 0.7 : 1));
+            const shownAlarm = Math.max(
+              1,
+              Math.round(
+                puddleAlarm *
+                  (this.hasPolicy('tiny_grey_tos') ? 0.7 : 1) *
+                  this.getMediaAlarmMult()
+              )
+            );
             this.addFloatText(
               e.x,
               e.y - 34,
@@ -2739,6 +3307,9 @@ export class GameEngine {
         alive.push(e);
       }
     }
+    if (summonedDuringTick.length > 0) {
+      alive.push(...summonedDuringTick);
+    }
     this.enemies = alive;
 
     // Apply puddle-inspection alarm AFTER finalizing `this.enemies` so any triggered raid appends safely
@@ -2802,11 +3373,13 @@ export class GameEngine {
       if (tw.cooldownTimer > 0) continue;
 
       const stat = getTowerStat(tw.type, tw.level, tw.branch);
+      const effectiveRange = stat.range * (this.hasPolicy('nda_blanket') ? 1.12 : 1);
+      const algoMult = this.getAlgoDamageMult();
       const priority: TargetPriority = tw.targetPriority ?? 'first';
       // Honor tower targetPriority ('first' | 'strong' | 'weak') — NEVER targets Golden VIPs!
       let best: Enemy | null = null;
       for (const e of this.enemies) {
-        if (Math.hypot(e.x - tw.x, e.y - tw.y) > stat.range) continue;
+        if (Math.hypot(e.x - tw.x, e.y - tw.y) > effectiveRange) continue;
         if (!best) {
           best = e;
           continue;
@@ -2841,9 +3414,9 @@ export class GameEngine {
         const cdFactor = isGatling ? Math.max(0.52, 1 - tw.rampStacks * 0.06) : 1;
         tw.cooldownTimer = stat.cooldown * cdFactor;
 
-        const baseDmg = this.hasPolicy('fake_trademark')
-          ? Math.round(stat.damage * 1.3)
-          : stat.damage;
+        const baseDmg = Math.round(
+          stat.damage * algoMult * (this.hasPolicy('fake_trademark') ? 1.3 : 1)
+        );
         const crit = isSniper && Math.random() < 0.32;
         this.projectiles.push({
           id: this.nextId++,
@@ -2872,6 +3445,10 @@ export class GameEngine {
         tw.cooldownTimer = stat.cooldown;
         const isStarFunnel = tw.level === 3 && tw.branch === 'a';
         const isArc = tw.level === 3 && tw.branch === 'b';
+        const mageDmg = Math.round(stat.damage * algoMult);
+        const mageSlowDur = stat.slowDuration
+          ? stat.slowDuration * (this.hasPolicy('ring_light_filter') ? 1.4 : 1)
+          : undefined;
 
         if (isArc) {
           // Instant Plaintext Chain Lightning (up to 3 enemies + armor shred!)
@@ -2898,7 +3475,7 @@ export class GameEngine {
           hit.forEach((en, idx) => {
             this.armorShredTimers.set(en.id, 3.5);
             this.spawnBurst(en.x, en.y - 14, '#c084fc', 4, 55);
-            this.damageEnemy(en, Math.round(stat.damage * mults[idx]), 'magic', 0, tw.id);
+            this.damageEnemy(en, Math.round(mageDmg * mults[idx]), 'magic', 0, tw.id);
           });
           sfx.magic();
         } else {
@@ -2916,11 +3493,11 @@ export class GameEngine {
             progress: 0,
             duration: 0.25,
             arcHeight: 20,
-            damage: stat.damage,
+            damage: mageDmg,
             damageType: 'magic',
             splashRadius: 0,
             slowAmount: stat.slowAmount,
-            slowDuration: stat.slowDuration,
+            slowDuration: mageSlowDur,
             stunDuration: triggerStun ? 1.4 : undefined,
             siphonGold: triggerStun ? 8 : undefined,
             sourceTowerId: tw.id,
@@ -2936,7 +3513,7 @@ export class GameEngine {
         // Gather extra nearby targets in range so YOLO 3-shell volley blankets the pack
         const packTargets = isYolo
           ? this.enemies.filter(
-              (e) => e.id !== best.id && Math.hypot(e.x - tw.x, e.y - tw.y) <= stat.range + 20
+              (e) => e.id !== best.id && Math.hypot(e.x - tw.x, e.y - tw.y) <= effectiveRange + 20
             )
           : [];
 
@@ -3141,6 +3718,16 @@ export class GameEngine {
       dmg = Math.max(1, Math.round(rawDamage * (1 - e.magicResist)));
     }
 
+    if ((e.spotlightDebuffTimer ?? 0) > 0) {
+      dmg = Math.max(1, Math.round(dmg * 1.3));
+    }
+    if (this.hasPolicy('ring_light_filter') && e.slowTimer > 0 && e.slowFactor > 0) {
+      dmg = Math.max(1, Math.round(dmg * 1.15));
+    }
+    if ((e.bossShieldTimer ?? 0) > 0) {
+      dmg = Math.max(1, Math.round(dmg * 0.55));
+    }
+
     const prevHp = Math.max(0, e.hp);
     const effectiveDamage = Math.min(prevHp, dmg);
     e.hp -= dmg;
@@ -3206,7 +3793,15 @@ export class GameEngine {
     sfx.alarmSiren();
 
     const accentColor =
-      boss.kind === 'blogger' ? '#f59e0b' : boss.kind === 'sniffer' ? '#22d3ee' : '#60a5fa';
+      boss.kind === 'blogger'
+        ? '#f59e0b'
+        : boss.kind === 'sniffer'
+          ? '#22d3ee'
+          : boss.kind === 'streamer'
+            ? '#ec4899'
+            : boss.kind === 'judge'
+              ? '#facc15'
+              : '#60a5fa';
     this.spawnBurst(boss.x, boss.y - 16, accentColor, 26, 155);
     this.spawnBurst(boss.x, boss.y - 16, '#fde047', 16, 120);
     this.pushParticle({
@@ -3232,11 +3827,9 @@ export class GameEngine {
       ring: true,
     });
 
-    let escortKind: EnemyKind = 'auditor';
-    let escortBubbleKey = 'bubble.auditEscort';
+    const escortsToSpawn: Array<{ kind: EnemyKind; bubbleKey: string; back: number; side: number }> = [];
+
     if (boss.kind === 'blogger') {
-      escortKind = 'fork';
-      escortBubbleKey = 'bubble.forkBurst';
       this.pushComedyEffect({
         kind: 'receiptPulse',
         x: boss.x,
@@ -3255,9 +3848,11 @@ export class GameEngine {
         1.32
       );
       this.callbacks.onToast(t(this.lang, 'toast.bloggerReinforce'), 'warn');
+      escortsToSpawn.push(
+        { kind: 'fork', bubbleKey: 'bubble.forkBurst', back: 36, side: -14 },
+        { kind: 'fork', bubbleKey: 'bubble.forkBurst', back: 62, side: 14 }
+      );
     } else if (boss.kind === 'sniffer') {
-      escortKind = 'auditor';
-      escortBubbleKey = 'bubble.auditorLeak';
       boss.bubbleText = t(this.lang, 'bubble.snifferPhase2');
       boss.bubbleTimer = 3.2;
       this.addFloatText(
@@ -3268,6 +3863,68 @@ export class GameEngine {
         1.32
       );
       this.callbacks.onToast(t(this.lang, 'toast.snifferReinforce'), 'warn');
+      escortsToSpawn.push(
+        { kind: 'auditor', bubbleKey: 'bubble.auditorLeak', back: 36, side: -14 },
+        { kind: 'auditor', bubbleKey: 'bubble.auditorLeak', back: 62, side: 14 }
+      );
+    } else if (boss.kind === 'streamer') {
+      boss.bubbleText = t(this.lang, 'bubble.streamerPhase2');
+      boss.bubbleTimer = 3.2;
+      this.pushComedyEffect({
+        kind: 'cameraFlash',
+        x: boss.x,
+        y: boss.y - 16,
+        radius: 140,
+        life: 0.55,
+        maxLife: 0.55,
+      });
+      this.addFloatText(
+        boss.x,
+        boss.y - 50,
+        t(this.lang, 'float.streamerPhase2'),
+        '#ec4899',
+        1.32
+      );
+      this.callbacks.onToast(t(this.lang, 'float.streamerPhase2'), 'warn');
+      this.addLeakAlarm(10 * (this.hasPolicy('nda_blanket') ? 0.5 : 1));
+      for (const ally of this.enemies) {
+        if (ally.id !== boss.id && Math.hypot(ally.x - boss.x, ally.y - boss.y) <= 200) {
+          this.bossRallyTimers.set(ally.id, 3.5);
+          ally.hasteTimer = Math.max(ally.hasteTimer ?? 0, 3.5);
+        }
+      }
+      escortsToSpawn.push(
+        { kind: 'troll', bubbleKey: 'bubble.trollClip', back: 30, side: -16 },
+        { kind: 'troll', bubbleKey: 'bubble.trollClip', back: 50, side: 16 },
+        { kind: 'troll', bubbleKey: 'bubble.trollClip', back: 72, side: 0 }
+      );
+    } else if (boss.kind === 'judge') {
+      (sfx as unknown as { gavelSlam?: () => void }).gavelSlam?.();
+      this.pushComedyEffect({
+        kind: 'gavelWave',
+        x: boss.x,
+        y: boss.y - 14,
+        radius: 210,
+        life: 0.95,
+        maxLife: 0.95,
+      });
+      boss.bubbleText = t(this.lang, 'bubble.judgePhase2');
+      boss.bubbleTimer = 3.4;
+      boss.bossShieldTimer = 4.2;
+      this.addFloatText(
+        boss.x,
+        boss.y - 50,
+        t(this.lang, 'float.judgePhase2'),
+        '#facc15',
+        1.35
+      );
+      this.callbacks.onToast(t(this.lang, 'float.judgePhase2'), 'warn');
+      escortsToSpawn.push(
+        { kind: 'lawyer', bubbleKey: 'bubble.lawyerHeal', back: 34, side: -16 },
+        { kind: 'lawyer', bubbleKey: 'bubble.lawyerHeal', back: 54, side: 16 },
+        { kind: 'auditor', bubbleKey: 'bubble.auditEscort', back: 74, side: -14 },
+        { kind: 'auditor', bubbleKey: 'bubble.auditEscort', back: 94, side: 14 }
+      );
     } else {
       boss.bubbleText = t(this.lang, 'bubble.gdprPhase2');
       boss.bubbleTimer = 3.2;
@@ -3279,21 +3936,21 @@ export class GameEngine {
         1.32
       );
       this.callbacks.onToast(t(this.lang, 'toast.gdprReinforce'), 'warn');
+      escortsToSpawn.push(
+        { kind: 'auditor', bubbleKey: 'bubble.auditEscort', back: 36, side: -14 },
+        { kind: 'auditor', bubbleKey: 'bubble.auditEscort', back: 62, side: 14 }
+      );
     }
 
-    const offsets = [
-      { back: 36, side: -14 },
-      { back: 62, side: 14 },
-    ];
-    for (const off of offsets) {
-      const escort = this.spawnEnemy(escortKind, boss.lane);
-      escort.dist = Math.max(10, boss.dist - off.back);
-      escort.laneOffset = off.side;
+    for (const spec of escortsToSpawn) {
+      const escort = this.spawnEnemy(spec.kind, boss.lane);
+      escort.dist = Math.max(10, boss.dist - spec.back);
+      escort.laneOffset = spec.side;
       const pos = sampleStagePathAt(this.stageId, escort.lane, escort.dist, escort.laneOffset);
       escort.x = pos.x;
       escort.y = pos.y;
       escort.enraged = true;
-      escort.bubbleText = t(this.lang, escortBubbleKey);
+      escort.bubbleText = t(this.lang, spec.bubbleKey);
       escort.bubbleTimer = 2.4;
       this.spawnBurst(escort.x, escort.y - 10, accentColor, 10, 85);
     }
@@ -3387,6 +4044,13 @@ export class GameEngine {
     if (this.spawnQueue.length === 0 && this.enemies.length === 0 && this.vips.length === 0 && !anyTrapped) {
       this.waveActive = false;
       saveStageBestRecord(this.stageId, this.waveIndex, this.getStars());
+      if (this.hasPolicy('shell_company')) {
+        this.gold += 18;
+        this.leakAlarm = Math.max(0, this.leakAlarm - 4);
+        const castle = this.getStage().castlePos;
+        this.spawnFlyingCoins(castle.x - 36, castle.y - 36, 18, 2);
+        this.addFloatText(castle.x - 36, castle.y - 56, '+$18', '#fde047', 1.12);
+      }
 
       if (!this.endlessMode && this.waveIndex >= this.getStage().waves.length) {
         this.victoryShown = true;
@@ -3399,7 +4063,14 @@ export class GameEngine {
         if (this.stageId === 'bridge') {
           this.unlockAchievement('canyon_master');
         }
+        if (this.stageId === 'studio') {
+          this.unlockAchievement('studio_star');
+        }
+        if (this.stageId === 'court') {
+          this.unlockAchievement('court_acquitted');
+        }
         this.checkTrilogyLordAchievement();
+        this.checkStarCollectorAchievement();
         this.recordCareerOutcome('victory');
         const extWinSfx = sfx as unknown as {
           playEndingJingle?: (kind: 'saint' | 'spin' | 'unhinged' | 'defeat') => void;
