@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': "L'histoire",
   'title.footerWink': 'CC0 · Zéro traçage, promis juré',
   'title.langLabel': 'Langue',
+  'title.customize': 'Niveaux et équipe',
+  'title.drawerTitle': 'Niveaux et équipement',
+  'title.drawerHeroSec': 'Héros et relique RP',
+  'title.drawerModeSec': 'Difficulté et modes',
+  'title.drawerDone': 'Terminé',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'COMMENT TOUT A COMMENCÉ',

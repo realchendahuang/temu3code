@@ -13,6 +13,7 @@ import {
   Castle,
   Check,
   ChevronDown,
+  ChevronRight,
   Clock,
   CloudLightning,
   Coins,
@@ -67,6 +68,7 @@ import {
   ShieldAlert,
   ShieldBan,
   ShieldCheck,
+  SlidersHorizontal,
   Smartphone,
   Snowflake,
   Sparkles,
@@ -182,7 +184,9 @@ export type IconName =
   | 'fastForward'
   | 'download'
   | 'upload'
-  | 'orbit';
+  | 'orbit'
+  | 'slidersHorizontal'
+  | 'chevronRight';
 
 const ICON_NODES: Record<IconName, LucideIconNode> = {
   shield: Shield,
@@ -274,6 +278,8 @@ const ICON_NODES: Record<IconName, LucideIconNode> = {
   download: Download,
   upload: Upload,
   orbit: Orbit,
+  slidersHorizontal: SlidersHorizontal,
+  chevronRight: ChevronRight,
 };
 
 const svgInnerCache = new Map<IconName, string>();

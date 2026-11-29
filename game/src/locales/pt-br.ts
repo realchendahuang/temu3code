@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': 'A História',
   'title.footerWink': 'CC0 · Zero rastreio, juro de dedinho',
   'title.langLabel': 'Idioma',
+  'title.customize': 'Fases e equipe',
+  'title.drawerTitle': 'Fases e equipamento',
+  'title.drawerHeroSec': 'Herói e relíquia RP',
+  'title.drawerModeSec': 'Dificuldade e modos',
+  'title.drawerDone': 'Concluir',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'COMO ESSA BAGUNÇA COMEÇOU',

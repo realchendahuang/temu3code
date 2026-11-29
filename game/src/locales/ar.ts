@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': 'القصة',
   'title.footerWink': 'CC0 · صفر تتبّع، وعد صريح',
   'title.langLabel': 'اللغة',
+  'title.customize': 'المراحل والتجهيز',
+  'title.drawerTitle': 'اختيار المرحلة والتجهيز',
+  'title.drawerHeroSec': 'البطل وأداة العلاقات',
+  'title.drawerModeSec': 'الصعوبة والأطوار',
+  'title.drawerDone': 'تم',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'كيف بدأت هذه الفوضى',

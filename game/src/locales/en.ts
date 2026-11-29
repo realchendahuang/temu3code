@@ -10,6 +10,11 @@ const en: LocaleDict = {
   'title.storyBtn': 'The Story',
   'title.footerWink': 'CC0 · Zero tracking, pinky swear',
   'title.langLabel': 'Language',
+  'title.customize': 'Stage & Loadout',
+  'title.drawerTitle': 'Stage & Loadout',
+  'title.drawerHeroSec': 'Hero & PR Relic',
+  'title.drawerModeSec': 'Difficulty & Modes',
+  'title.drawerDone': 'Done',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'HOW THIS MESS STARTED',

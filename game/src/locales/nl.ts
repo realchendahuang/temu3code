@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': 'Het Verhaal',
   'title.footerWink': 'CC0 · Nul tracking, erewoord',
   'title.langLabel': 'Taal',
+  'title.customize': 'Levels & uitrusting',
+  'title.drawerTitle': 'Levels en uitrusting',
+  'title.drawerHeroSec': 'Held & PR-reliek',
+  'title.drawerModeSec': 'Niveau & modi',
+  'title.drawerDone': 'Klaar',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'HOE DEZE PUINHOOP BEGON',

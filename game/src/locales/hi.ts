@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': 'कहानी',
   'title.footerWink': 'CC0 · ज़ीरो ट्रैकिंग, पक्की कसम',
   'title.langLabel': 'भाषा',
+  'title.customize': 'स्टेज और तैयारी',
+  'title.drawerTitle': 'स्टेज और तैयारी चुनें',
+  'title.drawerHeroSec': 'हीरो और पीआर उपकरण',
+  'title.drawerModeSec': 'कठिनाई और मोड',
+  'title.drawerDone': 'हो गया',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'यह रायता कैसे फैला',

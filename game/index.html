@@ -212,19 +212,90 @@
       <!-- Floating Dark-Glass PR Relic Popover (8 Relics 4x2 Grid) -->
       <div id="relic-popover" class="relic-popover hidden" role="dialog" aria-label="PR Relic"></div>
 
-      <!-- Title Overlay (minimal, story-first game start screen) -->
+      <!-- Title Overlay (cinematic minimal landing screen; live map shines behind) -->
       <div id="overlay-title" class="overlay hidden">
-        <div class="modal-card title-card">
+        <div class="title-topbar">
+          <div class="title-topbar-start">
+            <button class="daily-challenge-btn title-glass-pill" id="btn-daily-challenge" type="button">
+              <span class="daily-btn-ico" data-icon="calendar" data-icon-size="14"></span>
+              <span class="daily-btn-label" data-i18n="daily.btn">Daily</span>
+              <span class="daily-status-badge" id="daily-status-badge"></span>
+            </button>
+          </div>
+          <div class="title-topbar-end">
+            <button class="trophy-pill upgrades-pill title-glass-pill" id="btn-title-upgrades" type="button" title="Upgrades">
+              <span class="trophy-pill-ico ico-gold" data-icon="star" data-icon-size="13"></span>
+              <span id="title-star-count" dir="ltr">0 / 36</span>
+              <span class="upgrades-pill-lbl" data-i18n="upgrades.titleBtn">Upgrades</span>
+            </button>
+            <button class="trophy-pill title-glass-pill" id="btn-title-achievements" type="button" title="Medals">
+              <span class="trophy-pill-ico ico-gold" data-icon="trophy" data-icon-size="13"></span>
+              <span id="title-ach-count" dir="ltr">0 / 40</span>
+            </button>
+            <button class="title-story-btn title-glass-pill" id="btn-title-story" type="button">
+              <span class="btn-ico ico-gold" data-icon="bookOpen" data-icon-size="14"></span>
+              <span class="title-story-lbl" data-i18n="title.storyBtn">The Story</span>
+            </button>
+            <button class="title-icon-btn title-glass-pill" id="btn-title-help" type="button" aria-label="Rules" title="Rules" data-icon="helpCircle" data-icon-size="16"></button>
+            <button class="title-lang-btn title-glass-pill" id="btn-lang-title" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Language" title="Language">
+              <span class="title-lang-ico" data-icon="globe" data-icon-size="14"></span>
+              <span class="title-lang-name" id="title-lang-name">English</span>
+              <span class="title-lang-chev" data-icon="chevronDown" data-icon-size="12"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="title-cover-center">
           <h1 class="game-title">
             <span class="title-main" data-i18n="title.name">Temu3 Kingdom</span>
           </h1>
           <p class="title-desc" data-i18n="title.desc">
-            You hung a "Zero Tracking" sign, hid a data pipe, and blocked one helpful user. Survive 12 wild days across 3 acts.
+            You promised free software with zero tracking while secretly siphoning data. Survive 12 wild days across 3 acts while charming Big-Tech investors.
           </p>
+          <div class="title-hero-cta">
+            <button class="primary-btn title-play-hero" id="btn-start-game" type="button">
+              <span class="title-play-ico" data-icon="play" data-icon-size="17" data-icon-fill="currentColor"></span>
+              <span data-i18n="title.play">Play</span>
+            </button>
+          </div>
+          <button class="title-loadout-pill" id="btn-open-loadout" type="button" aria-haspopup="dialog" aria-expanded="false">
+            <span class="loadout-sum-stage">
+              <span class="loadout-sum-stage-ico" id="summary-stage-ico" data-icon="sun" data-icon-size="13"></span>
+              <span class="loadout-sum-stage-name" id="summary-stage-name">Day 1: The Beef</span>
+            </span>
+            <span class="loadout-sum-dot" aria-hidden="true">·</span>
+            <span class="loadout-sum-hero">
+              <img class="loadout-sum-avatar" id="summary-hero-avatar" src="./assets/hero-rage.webp" alt="" draggable="false" />
+              <span class="loadout-sum-hero-name" id="summary-hero-name">Theo</span>
+            </span>
+            <span class="loadout-sum-dot" aria-hidden="true">·</span>
+            <span class="loadout-sum-diff" id="summary-diff-name">Mild Drama</span>
+            <span class="loadout-sum-flags hidden" id="summary-mode-flags"></span>
+            <span class="loadout-sum-cta">
+              <span class="loadout-sum-cta-ico" data-icon="slidersHorizontal" data-icon-size="12"></span>
+              <span class="loadout-sum-cta-lbl" data-i18n="title.customize">Stage &amp; Loadout</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="title-micro-note" data-i18n="title.footerWink">CC0 · Zero Tracking</div>
+      </div>
+
+      <!-- Spacious Stage & Loadout Drawer (opened from minimal cover's loadout pill) -->
+      <div id="overlay-loadout" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="loadout-drawer-heading">
+        <div class="modal-card loadout-drawer">
+          <div class="loadout-drawer-head">
+            <div class="loadout-drawer-title-group">
+              <span class="btn-ico ico-gold" data-icon="slidersHorizontal" data-icon-size="16"></span>
+              <h2 class="loadout-drawer-title" id="loadout-drawer-heading" data-i18n="title.drawerTitle">Stage &amp; Loadout</h2>
+            </div>
+            <button class="drawer-close-btn" id="btn-close-loadout" type="button" aria-label="Close" data-icon="x" data-icon-size="16" data-icon-stroke="2.4"></button>
+          </div>
           <div class="stage-picker" id="stage-picker" role="radiogroup" aria-label="Campaign Stage"></div>
           <div class="stage-teaser" id="stage-teaser"></div>
           <div class="title-loadout-row">
             <div class="hero-picker" id="hero-picker" role="radiogroup" aria-label="Hero">
+              <div class="loadout-sec-label" data-i18n="title.drawerHeroSec">Hero &amp; PR Relic</div>
               <div class="hero-pills">
                 <button class="hero-pick-btn active" data-hero="theo" type="button" role="radio" aria-checked="true">
                   <img class="hero-pick-avatar" src="./assets/hero-rage.webp" alt="" draggable="false" />
@@ -257,6 +328,7 @@
               </div>
             </div>
             <div class="difficulty-picker" id="difficulty-picker" role="radiogroup" aria-label="Difficulty">
+              <div class="loadout-sec-label" data-i18n="title.drawerModeSec">Difficulty &amp; Modes</div>
               <div class="diff-pills">
                 <button class="diff-pill active" data-diff="normal" type="button" role="radio" aria-checked="true">
                   <span class="diff-ico ico-cyan" data-icon="wind" data-icon-size="13"></span>
@@ -280,38 +352,17 @@
                   <span class="boss-rush-ico" data-icon="crown" data-icon-size="12"></span>
                   <span data-i18n="bossRush.toggle">Boss Rush</span>
                 </button>
-                <div class="diff-tip" id="diff-tip"></div>
               </div>
+              <div class="diff-tip" id="diff-tip"></div>
             </div>
           </div>
-          <div class="title-actions">
-            <button class="primary-btn" id="btn-start-game" type="button" data-i18n="title.play">Play</button>
-            <button class="daily-challenge-btn" id="btn-daily-challenge" type="button">
-              <span class="daily-btn-ico" data-icon="calendar" data-icon-size="14"></span>
-              <span class="daily-btn-label" data-i18n="daily.btn">Daily</span>
-              <span class="daily-status-badge" id="daily-status-badge"></span>
-            </button>
-            <button class="title-story-btn" id="btn-title-story" type="button">
-              <span class="btn-ico ico-gold" data-icon="bookOpen" data-icon-size="14"></span>
-              <span data-i18n="title.storyBtn">The Story</span>
-            </button>
-            <button class="title-lang-btn" id="btn-lang-title" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Language" title="Language">
-              <span class="title-lang-ico" data-icon="globe" data-icon-size="15"></span>
-              <span class="title-lang-name" id="title-lang-name">English</span>
-              <span class="title-lang-chev" data-icon="chevronDown" data-icon-size="13"></span>
-            </button>
-            <button class="title-icon-btn" id="btn-title-help" type="button" aria-label="Rules" title="Rules" data-icon="helpCircle" data-icon-size="17"></button>
-            <button class="trophy-pill upgrades-pill" id="btn-title-upgrades" type="button" title="Upgrades">
-              <span class="trophy-pill-ico ico-gold" data-icon="star" data-icon-size="13"></span>
-              <span id="title-star-count" dir="ltr">0 / 36</span>
-              <span class="upgrades-pill-lbl" data-i18n="upgrades.titleBtn">Upgrades</span>
-            </button>
-            <button class="trophy-pill" id="btn-title-achievements" type="button" title="Medals">
-              <span class="trophy-pill-ico ico-gold" data-icon="trophy" data-icon-size="13"></span>
-              <span id="title-ach-count" dir="ltr">0 / 40</span>
+          <div class="loadout-drawer-foot">
+            <button class="ghost-btn" id="btn-loadout-done" type="button" data-i18n="title.drawerDone">Done</button>
+            <button class="primary-btn loadout-play-btn" id="btn-loadout-play" type="button">
+              <span class="title-play-ico" data-icon="play" data-icon-size="14" data-icon-fill="currentColor"></span>
+              <span data-i18n="title.play">Play</span>
             </button>
           </div>
-          <div class="title-micro-note" data-i18n="title.footerWink">CC0 · Zero Tracking</div>
         </div>
       </div>
 

@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': 'Hikaye',
   'title.footerWink': 'CC0 · Sıfır takip, serçe parmak sözü',
   'title.langLabel': 'Dil',
+  'title.customize': 'Bölüm ve Ekipman',
+  'title.drawerTitle': 'Bölüm ve Ekipman Seçimi',
+  'title.drawerHeroSec': 'Kahraman ve PR Eşyası',
+  'title.drawerModeSec': 'Zorluk ve Modlar',
+  'title.drawerDone': 'Tamam',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'BU KARGAŞA NASIL BAŞLADI',

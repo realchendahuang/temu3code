@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': 'Die Story',
   'title.footerWink': 'CC0 · Null Tracking, Ehrenwort',
   'title.langLabel': 'Sprache',
+  'title.customize': 'Level & Auswahl',
+  'title.drawerTitle': 'Level & Ausrüstung',
+  'title.drawerHeroSec': 'Held & PR-Relikt',
+  'title.drawerModeSec': 'Schwierigkeit & Modi',
+  'title.drawerDone': 'Fertig',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'WIE DAS CHAOS BEGANN',

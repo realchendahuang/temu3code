@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': 'La Historia',
   'title.footerWink': 'CC0 · Cero tracking, palabra',
   'title.langLabel': 'Idioma',
+  'title.customize': 'Niveles y equipo',
+  'title.drawerTitle': 'Niveles y preparación',
+  'title.drawerHeroSec': 'Héroe y reliquia RP',
+  'title.drawerModeSec': 'Dificultad y modos',
+  'title.drawerDone': 'Listo',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'CÓMO EMPEZÓ ESTE LÍO',

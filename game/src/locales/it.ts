@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': 'La Storia',
   'title.footerWink': 'CC0 · Zero tracking, giurin giurello',
   'title.langLabel': 'Lingua',
+  'title.customize': 'Livelli e assetto',
+  'title.drawerTitle': 'Livelli e configurazione',
+  'title.drawerHeroSec': 'Eroe e reliquia PR',
+  'title.drawerModeSec': 'Difficoltà e modalità',
+  'title.drawerDone': 'Fatto',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'COME SIAMO FINITI COSÌ',

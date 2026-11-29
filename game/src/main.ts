@@ -221,6 +221,17 @@ const cdDelete = document.getElementById('cd-delete') as HTMLSpanElement;
 const cdHero = document.getElementById('cd-hero') as HTMLSpanElement;
 
 const overlayTitle = document.getElementById('overlay-title') as HTMLDivElement;
+const overlayLoadout = document.getElementById('overlay-loadout') as HTMLDivElement;
+const btnOpenLoadout = document.getElementById('btn-open-loadout') as HTMLButtonElement;
+const btnCloseLoadout = document.getElementById('btn-close-loadout') as HTMLButtonElement;
+const btnLoadoutDone = document.getElementById('btn-loadout-done') as HTMLButtonElement;
+const btnLoadoutPlay = document.getElementById('btn-loadout-play') as HTMLButtonElement;
+const summaryStageIco = document.getElementById('summary-stage-ico') as HTMLSpanElement;
+const summaryStageName = document.getElementById('summary-stage-name') as HTMLSpanElement;
+const summaryHeroAvatar = document.getElementById('summary-hero-avatar') as HTMLImageElement;
+const summaryHeroName = document.getElementById('summary-hero-name') as HTMLSpanElement;
+const summaryDiffName = document.getElementById('summary-diff-name') as HTMLSpanElement;
+const summaryModeFlags = document.getElementById('summary-mode-flags') as HTMLSpanElement;
 const overlayPrologue = document.getElementById('overlay-prologue') as HTMLDivElement;
 const overlayChapter = document.getElementById('overlay-chapter') as HTMLDivElement;
 const overlayPause = document.getElementById('overlay-pause') as HTMLDivElement;
@@ -318,6 +329,7 @@ const btnBackSite = document.getElementById('btn-back-site') as HTMLAnchorElemen
 
 const RTL_TEXT_CONTAINERS: HTMLElement[] = [
   overlayTitle,
+  overlayLoadout,
   overlayPrologue,
   overlayChapter,
   overlayPause,
@@ -691,6 +703,7 @@ let lastHudTooltipHtml = '';
 function isAnyModalOverlayOpen(): boolean {
   return (
     !overlayTitle.classList.contains('hidden') ||
+    !overlayLoadout.classList.contains('hidden') ||
     !overlayPrologue.classList.contains('hidden') ||
     !overlayChapter.classList.contains('hidden') ||
     !overlayPause.classList.contains('hidden') ||
@@ -698,6 +711,36 @@ function isAnyModalOverlayOpen(): boolean {
     !overlayPolicy.classList.contains('hidden') ||
     !overlayResult.classList.contains('hidden')
   );
+}
+
+function setTitleVisible(visible: boolean): void {
+  overlayTitle.classList.toggle('hidden', !visible);
+  stageWrap.classList.toggle('is-title-open', visible);
+  if (!visible) {
+    closeLoadoutDrawer(false);
+  }
+}
+
+function openLoadoutDrawer(): void {
+  closeLangPopover(false);
+  closeRelicPopover(false);
+  hideHudTooltip();
+  renderStagePicker();
+  updateHeroPickTip(selectedHeroId);
+  updateRelicChip();
+  updateDifficultyTip(selectedDifficulty);
+  overlayLoadout.classList.remove('hidden');
+  btnOpenLoadout.setAttribute('aria-expanded', 'true');
+}
+
+function closeLoadoutDrawer(returnFocus = false): void {
+  if (overlayLoadout.classList.contains('hidden')) return;
+  closeRelicPopover(false);
+  overlayLoadout.classList.add('hidden');
+  btnOpenLoadout.setAttribute('aria-expanded', 'false');
+  if (returnFocus && !overlayTitle.classList.contains('hidden')) {
+    btnOpenLoadout.focus();
+  }
 }
 
 function positionHudTooltip(anchor: HTMLElement, placement: HudTooltipPlacement): void {
@@ -968,7 +1011,7 @@ function openPrologueModal(returnTarget: 'launch' | 'title' | 'resume' | 'chapte
     engine.paused = true;
     refreshHud();
   }
-  overlayTitle.classList.add('hidden');
+  setTitleVisible(false);
   overlayChapter.classList.add('hidden');
   overlayPause.classList.add('hidden');
   renderPrologueActionText();
@@ -990,7 +1033,7 @@ function closePrologueModal(): void {
     }
     refreshHud();
   } else {
-    overlayTitle.classList.remove('hidden');
+    setTitleVisible(true);
   }
 }
 
@@ -1106,7 +1149,7 @@ function openChapterBriefing(stageId: StageId): void {
   hideHudTooltip();
   pendingDailyConfig = null;
   activeChapterStageId = stageId;
-  overlayTitle.classList.add('hidden');
+  setTitleVisible(false);
   overlayResult.classList.add('hidden');
   overlayPrologue.classList.add('hidden');
   renderChapterBriefingContent(stageId);
@@ -1120,7 +1163,7 @@ function openDailyChallengeBriefing(): void {
   const today = getTodayDailyChallenge();
   pendingDailyConfig = today;
   activeChapterStageId = today.stageId;
-  overlayTitle.classList.add('hidden');
+  setTitleVisible(false);
   overlayResult.classList.add('hidden');
   overlayPrologue.classList.add('hidden');
   renderChapterBriefingContent(today.stageId);
@@ -1381,7 +1424,8 @@ function hydrateStaticIcons(): void {
     const size = Number(el.dataset.iconSize) || 16;
     const strokeWidth = el.dataset.iconStroke ? Number(el.dataset.iconStroke) : undefined;
     const className = el.dataset.iconClass || undefined;
-    el.innerHTML = iconSvg(name, { size, strokeWidth, className });
+    const fill = el.dataset.iconFill || undefined;
+    el.innerHTML = iconSvg(name, { size, strokeWidth, className, fill });
   });
 }
 
@@ -1858,8 +1902,45 @@ function isTrilogyComplete(): boolean {
   return STAGE_ORDER.length > 0 && STAGE_ORDER.every((id) => isStageCleared(id));
 }
 
+function updateLoadoutSummary(): void {
+  const lang = engine.lang;
+  const stageIco = STAGE_ICONS[selectedStageId] ?? 'sun';
+  const stageCls = STAGE_ICON_COLORS[selectedStageId] ?? 'ico-gold';
+  const stageName = t(lang, `stage.${selectedStageId}.name`);
+  const heroMeta = HERO_UI_META[selectedHeroId];
+  const heroName = t(lang, `hero.${selectedHeroId}.name`);
+  const diffName = t(lang, `diff.${selectedDifficulty}`);
+  const relicName = t(lang, `relic.${selectedRelicId}.name`);
+
+  summaryStageIco.innerHTML = iconSvg(stageIco, { size: 13, className: stageCls });
+  summaryStageName.textContent = stageName;
+  summaryHeroAvatar.src = heroMeta.avatar;
+  summaryHeroName.textContent = heroName;
+  summaryDiffName.textContent = diffName;
+
+  const flags: string[] = [];
+  if (selectedIronMode) {
+    flags.push(
+      `<span class="loadout-sum-flag is-iron">${iconSvg('shieldAlert', { size: 10 })}<span>${escapeHtml(t(lang, 'iron.toggle'))}</span></span>`
+    );
+  }
+  if (selectedBossRush) {
+    flags.push(
+      `<span class="loadout-sum-flag is-rush">${iconSvg('crown', { size: 10 })}<span>${escapeHtml(t(lang, 'bossRush.toggle'))}</span></span>`
+    );
+  }
+  if (selectedFunMutators.length > 0) {
+    flags.push(
+      `<span class="loadout-sum-flag is-sandbox">${iconSvg('flaskConical', { size: 10 })}<span>${escapeHtml(t(lang, 'mutator.sandboxBadge'))}</span></span>`
+    );
+  }
+  summaryModeFlags.innerHTML = flags.join('');
+  summaryModeFlags.classList.toggle('hidden', flags.length === 0);
+  btnOpenLoadout.title = `${stageName} · ${heroName} · ${relicName} · ${diffName}`;
+}
+
 function updateTitleBestRecord(): void {
-  // Stage progress stars/best-wave live cleanly inside each minimal stage card
+  updateLoadoutSummary();
 }
 
 function getActStarProgress(act: StageAct): { earned: number; max: number } {
@@ -2016,6 +2097,7 @@ function applyRelic(id: RelicId, persist = true): void {
   updateRelicChip();
   renderStagePicker();
   updateDifficultyTip(selectedDifficulty);
+  updateLoadoutSummary();
   if (!relicPopover.classList.contains('hidden')) {
     renderRelicPopover();
   }
@@ -2037,6 +2119,7 @@ function toggleFunMutator(id: FunMutatorId): void {
   renderCareerLabPanel();
   renderStagePicker();
   updateDifficultyTip(selectedDifficulty);
+  updateLoadoutSummary();
   refreshHud();
 }
 
@@ -2056,6 +2139,7 @@ function applyHero(id: HeroId, persist = true): void {
     btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
   }
   updateHeroPickTip(id);
+  updateLoadoutSummary();
   syncHeroHudStatic(true);
   refreshHud();
 }
@@ -2075,6 +2159,7 @@ function applyIronMode(on: boolean, persist = true): void {
   difficultyPicker.classList.toggle('is-iron', on);
   renderStagePicker();
   updateDifficultyTip(selectedDifficulty);
+  updateLoadoutSummary();
   refreshHud();
 }
 
@@ -2093,6 +2178,7 @@ function applyBossRushMode(on: boolean, persist = true): void {
   difficultyPicker.classList.toggle('is-boss-rush', on);
   renderStagePicker();
   updateDifficultyTip(selectedDifficulty);
+  updateLoadoutSummary();
   refreshHud();
 }
 
@@ -2113,6 +2199,7 @@ function applyDifficulty(diff: Difficulty, persist = true): void {
   }
   renderStagePicker();
   updateDifficultyTip(diff);
+  updateLoadoutSummary();
 }
 
 function disarmRestart(): void {
@@ -6102,7 +6189,7 @@ function launchSelectedStage(): void {
   pendingDailyConfig = null;
   activeRunDaily = null;
   lastResultKind = null;
-  overlayTitle.classList.add('hidden');
+  setTitleVisible(false);
   overlayPrologue.classList.add('hidden');
   overlayChapter.classList.add('hidden');
   overlayResult.classList.add('hidden');
@@ -6155,7 +6242,7 @@ function launchDailyChallenge(cfg: DailyChallengeConfig): void {
   pendingDailyConfig = null;
   activeRunDaily = cfg;
   lastResultKind = null;
-  overlayTitle.classList.add('hidden');
+  setTitleVisible(false);
   overlayPrologue.classList.add('hidden');
   overlayChapter.classList.add('hidden');
   overlayResult.classList.add('hidden');
@@ -6185,15 +6272,40 @@ function launchDailyChallenge(cfg: DailyChallengeConfig): void {
   startTutorial(false);
 }
 
-document.getElementById('btn-start-game')!.addEventListener('click', () => {
+function triggerStartFromTitle(): void {
   closeLangPopover(false);
   closeRelicPopover(false);
+  closeLoadoutDrawer(false);
   audioExt.inspect?.();
   pendingDailyConfig = null;
   if (!isPrologueSeen()) {
     openPrologueModal('launch');
   } else {
     openChapterBriefing(selectedStageId);
+  }
+}
+
+document.getElementById('btn-start-game')!.addEventListener('click', triggerStartFromTitle);
+btnLoadoutPlay.addEventListener('click', triggerStartFromTitle);
+
+btnOpenLoadout.addEventListener('click', () => {
+  audioExt.inspect?.();
+  openLoadoutDrawer();
+});
+
+btnCloseLoadout.addEventListener('click', () => {
+  audioExt.inspect?.();
+  closeLoadoutDrawer(true);
+});
+
+btnLoadoutDone.addEventListener('click', () => {
+  audioExt.inspect?.();
+  closeLoadoutDrawer(true);
+});
+
+overlayLoadout.addEventListener('click', (ev) => {
+  if (ev.target === overlayLoadout) {
+    closeLoadoutDrawer(true);
   }
 });
 
@@ -6232,7 +6344,7 @@ btnChapterBack.addEventListener('click', () => {
   audioExt.inspect?.();
   pendingDailyConfig = null;
   overlayChapter.classList.add('hidden');
-  overlayTitle.classList.remove('hidden');
+  setTitleVisible(true);
 });
 
 btnReplayStory.addEventListener('click', (ev) => {
@@ -6643,7 +6755,8 @@ btnStageSelect.addEventListener('click', () => {
   updateDailyChallengeButton();
   updateHeroPickTip(selectedHeroId);
   updateDifficultyTip(selectedDifficulty);
-  overlayTitle.classList.remove('hidden');
+  setTitleVisible(true);
+  openLoadoutDrawer();
   refreshHud();
 });
 
@@ -6660,7 +6773,7 @@ window.addEventListener('keydown', (ev) => {
   const key = ev.key;
   const lower = key.toLowerCase();
 
-  // Allow Escape to close custom Relic Popover, Language Popover or Help modal even on the Title screen
+  // Allow Escape to close custom Relic Popover, Language Popover, Help modal, or Stage & Loadout Drawer even on Title screen
   if (key === 'Escape' && !relicPopover.classList.contains('hidden')) {
     closeRelicPopover(true);
     return;
@@ -6671,6 +6784,10 @@ window.addEventListener('keydown', (ev) => {
   }
   if (key === 'Escape' && !overlayHelp.classList.contains('hidden')) {
     closeHelpModal();
+    return;
+  }
+  if (key === 'Escape' && !overlayLoadout.classList.contains('hidden')) {
+    closeLoadoutDrawer(true);
     return;
   }
   if (!overlayPrologue.classList.contains('hidden')) {
@@ -6693,7 +6810,7 @@ window.addEventListener('keydown', (ev) => {
       ev.preventDefault();
       pendingDailyConfig = null;
       overlayChapter.classList.add('hidden');
-      overlayTitle.classList.remove('hidden');
+      setTitleVisible(true);
     }
     return;
   }
@@ -6845,7 +6962,7 @@ async function bootstrap(): Promise<void> {
   setHelpTab('guide');
   applyLanguage();
 
-  overlayTitle.classList.remove('hidden');
+  setTitleVisible(true);
   lastTs = performance.now();
   requestAnimationFrame(frame);
 }

@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': 'Cốt Truyện',
   'title.footerWink': 'CC0 · Không theo dõi, thề luôn',
   'title.langLabel': 'Ngôn ngữ',
+  'title.customize': 'Màn chơi & Đội hình',
+  'title.drawerTitle': 'Chọn màn chơi & Đội hình',
+  'title.drawerHeroSec': 'Nhân vật & Bảo bối PR',
+  'title.drawerModeSec': 'Độ khó & Chế độ',
+  'title.drawerDone': 'Xong',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'MỌI CHUYỆN BẮT ĐẦU TỪ ĐÂU',

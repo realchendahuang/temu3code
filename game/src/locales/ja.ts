@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': 'あらすじ',
   'title.footerWink': 'CC0 · 追跡ゼロ、指切りげんまん',
   'title.langLabel': '言語',
+  'title.customize': 'ステージ・編成',
+  'title.drawerTitle': 'ステージと出撃編成',
+  'title.drawerHeroSec': '主人公とPRアイテム',
+  'title.drawerModeSec': '難易度とモード',
+  'title.drawerDone': '完了',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'こうして始まった',

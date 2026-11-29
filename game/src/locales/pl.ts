@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': 'Fabuła',
   'title.footerWink': 'CC0 · Zero śledzenia, słowo harcerza',
   'title.langLabel': 'Język',
+  'title.customize': 'Etapy i zestaw',
+  'title.drawerTitle': 'Etapy i wyposażenie',
+  'title.drawerHeroSec': 'Bohater i relikt PR',
+  'title.drawerModeSec': 'Poziom i tryby',
+  'title.drawerDone': 'Gotowe',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'JAK DOSZŁO DO TEGO SYFU',

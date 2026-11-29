@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': 'Предыстория',
   'title.footerWink': 'CC0 · Ноль слежки, честное пионерское',
   'title.langLabel': 'Язык',
+  'title.customize': 'Этапы и набор',
+  'title.drawerTitle': 'Выбор этапа и набора',
+  'title.drawerHeroSec': 'Герой и PR-реликвия',
+  'title.drawerModeSec': 'Сложность и режимы',
+  'title.drawerDone': 'Готово',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'КАК ВСЁ ПОШЛО ПО НАКЛОННОЙ',

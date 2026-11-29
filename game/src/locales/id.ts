@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': 'Ceritanya',
   'title.footerWink': 'CC0 · Nol pelacakan, sumpah',
   'title.langLabel': 'Bahasa',
+  'title.customize': 'Tahap & Perlengkapan',
+  'title.drawerTitle': 'Pilih Tahap & Perlengkapan',
+  'title.drawerHeroSec': 'Hero & Relik PR',
+  'title.drawerModeSec': 'Kesulitan & Mode',
+  'title.drawerDone': 'Selesai',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': 'AWAL MULA KEKACAUAN INI',

@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': '스토리',
   'title.footerWink': 'CC0 · 추적 제로, 새끼손가락 걸고',
   'title.langLabel': '언어',
+  'title.customize': '스테이지·편성',
+  'title.drawerTitle': '스테이지 및 출격 편성',
+  'title.drawerHeroSec': '주인공 및 홍보 유물',
+  'title.drawerModeSec': '난이도 및 도전 모드',
+  'title.drawerDone': '완료',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': '이 사단이 난 이유',

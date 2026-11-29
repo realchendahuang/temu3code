@@ -10,6 +10,11 @@ const zhCN: LocaleDict = {
   'title.storyBtn': '前情提要',
   'title.footerWink': 'CC0 · 这次真没埋点，发誓',
   'title.langLabel': '语言',
+  'title.customize': '选关与出战',
+  'title.drawerTitle': '选择关卡与出战配置',
+  'title.drawerHeroSec': '主角与公关法宝',
+  'title.drawerModeSec': '难度与挑战模式',
+  'title.drawerDone': '完成',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': '前情提要 · 故事是这样开始的',

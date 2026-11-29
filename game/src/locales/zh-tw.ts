@@ -10,6 +10,11 @@ export default {
   'title.storyBtn': '前情提要',
   'title.footerWink': 'CC0 · 真的零追蹤，打勾勾',
   'title.langLabel': '語言',
+  'title.customize': '選關與出戰',
+  'title.drawerTitle': '選擇關卡與出戰配置',
+  'title.drawerHeroSec': '主角與公關法寶',
+  'title.drawerModeSec': '難度與挑戰模式',
+  'title.drawerDone': '完成',
 
   // 3-Panel Comic Prologue
   'prologue.kicker': '這齣爛戲是這樣開始的',
