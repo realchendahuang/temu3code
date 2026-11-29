@@ -743,6 +743,51 @@ function buildSmoothPath(raw: Vec2[], stepsPerSeg = 18): SampledPath {
   return { points: pts, cumDist, totalLength: total };
 }
 
+function buildSharpPath(raw: Vec2[], cornerRadius = 22, segSteps = 14, cornerSteps = 6): SampledPath {
+  const pts: Vec2[] = [raw[0]];
+  for (let i = 1; i < raw.length - 1; i++) {
+    const a = raw[i - 1];
+    const b = raw[i];
+    const c = raw[i + 1];
+    const v1x = a.x - b.x;
+    const v1y = a.y - b.y;
+    const v2x = c.x - b.x;
+    const v2y = c.y - b.y;
+    const l1 = Math.hypot(v1x, v1y) || 1;
+    const l2 = Math.hypot(v2x, v2y) || 1;
+    const r = Math.min(cornerRadius, l1 * 0.35, l2 * 0.35);
+    const pIn = { x: b.x + (v1x / l1) * r, y: b.y + (v1y / l1) * r };
+    const pOut = { x: b.x + (v2x / l2) * r, y: b.y + (v2y / l2) * r };
+    const start = pts[pts.length - 1];
+    for (let s = 1; s <= segSteps; s++) {
+      const t = s / segSteps;
+      pts.push({ x: start.x + (pIn.x - start.x) * t, y: start.y + (pIn.y - start.y) * t });
+    }
+    for (let s = 1; s <= cornerSteps; s++) {
+      const t = s / cornerSteps;
+      const omt = 1 - t;
+      pts.push({
+        x: omt * omt * pIn.x + 2 * omt * t * b.x + t * t * pOut.x,
+        y: omt * omt * pIn.y + 2 * omt * t * b.y + t * t * pOut.y,
+      });
+    }
+  }
+  const lastStart = pts[pts.length - 1];
+  const end = raw[raw.length - 1];
+  for (let s = 1; s <= segSteps; s++) {
+    const t = s / segSteps;
+    pts.push({ x: lastStart.x + (end.x - lastStart.x) * t, y: lastStart.y + (end.y - lastStart.y) * t });
+  }
+
+  const cumDist: number[] = [0];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    cumDist.push(total);
+  }
+  return { points: pts, cumDist, totalLength: total };
+}
+
 export const SAMPLED_PATHS: [SampledPath, SampledPath] = [
   buildSmoothPath(RAW_PATHS[0]),
   buildSmoothPath(RAW_PATHS[1]),
@@ -1472,6 +1517,7 @@ export interface StageConfig {
   descEn: string;
   castlePos: Vec2;
   castleSignPos: Vec2;
+  gadgetPos?: Vec2;
   heroStart: Vec2;
   entryBadges: [Vec2, Vec2];
   entryMarkers: [StageEntryMarker, StageEntryMarker];
@@ -1496,31 +1542,24 @@ export interface StageConfig {
 
 // Stage 2: EU Audit Canyon — Dramatic X-crossing killzone at (555, 360) + split east diamond loops!
 const BRIDGE_RAW_PATHS: [Vec2[], Vec2[]] = [
-  // Lane 0: Upper North Ridge -> Central X-Crossing (555, 360) -> South-East Gorge -> Castle Gate
   [
-    { x: -30, y: 156 },
-    { x: 135, y: 156 },
-    { x: 295, y: 192 },
-    { x: 435, y: 278 },
-    { x: 555, y: 360 },
-    { x: 675, y: 444 },
-    { x: 780, y: 484 },
-    { x: 938, y: 466 },
-    { x: 1040, y: 380 },
-    { x: 1115, y: 342 },
+    { x: -30, y: 175 },
+    { x: 265, y: 175 },
+    { x: 305, y: 515 },
+    { x: 605, y: 520 },
+    { x: 645, y: 190 },
+    { x: 925, y: 195 },
+    { x: 975, y: 348 },
+    { x: 1115, y: 348 },
   ],
-  // Lane 1: Lower South Gorge (unlocks Wave 2!) -> Central X-Crossing (555, 360) -> North-East Ridge -> Castle Gate
   [
-    { x: -30, y: 560 },
-    { x: 135, y: 560 },
-    { x: 295, y: 522 },
-    { x: 435, y: 440 },
-    { x: 555, y: 360 },
-    { x: 675, y: 266 },
-    { x: 790, y: 212 },
-    { x: 945, y: 224 },
-    { x: 1040, y: 308 },
-    { x: 1115, y: 342 },
+    { x: 465, y: -30 },
+    { x: 465, y: 130 },
+    { x: 545, y: 235 },
+    { x: 645, y: 190 },
+    { x: 925, y: 195 },
+    { x: 975, y: 348 },
+    { x: 1115, y: 348 },
   ],
 ];
 
@@ -1535,15 +1574,16 @@ function snapRallyToPaths(paths: [SampledPath, SampledPath], x: number, y: numbe
 }
 
 const BRIDGE_TOWER_PADS: TowerPad[] = [
-  { id: 'b1', x: 205, y: 272, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 215, 168) },
-  { id: 'b2', x: 205, y: 462, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 215, 548) },
-  { id: 'b3', x: 368, y: 360, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 428, 276) },
-  { id: 'b4', x: 555, y: 224, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 555, 360) },
-  { id: 'b5', x: 555, y: 492, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 555, 360) },
-  { id: 'b6', x: 746, y: 350, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 790, 212) },
-  { id: 'b7', x: 805, y: 128, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 805, 212) },
-  { id: 'b8', x: 795, y: 582, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 795, 484) },
-  { id: 'b9', x: 928, y: 350, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 1055, 342) },
+  { id: 'b1', x: 150, y: 265, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 150, 265) },
+  { id: 'b2', x: 165, y: 455, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 165, 455) },
+  { id: 'b3', x: 455, y: 320, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 455, 320) },
+  { id: 'b4', x: 455, y: 435, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 455, 435) },
+  { id: 'b5', x: 785, y: 290, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 785, 290) },
+  { id: 'b6', x: 705, y: 470, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 705, 470) },
+  { id: 'b7', x: 385, y: 105, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 385, 105) },
+  { id: 'b8', x: 785, y: 108, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 785, 108) },
+  { id: 'b9', x: 1035, y: 225, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 1035, 225) },
+  { id: 'b10', x: 1035, y: 470, defaultRally: snapRallyToPaths(BRIDGE_SAMPLED_PATHS, 1035, 470) },
 ];
 
 const BRIDGE_CAMPAIGN_WAVES: WaveDef[] = [
@@ -1695,25 +1735,25 @@ const BRIDGE_CAMPAIGN_WAVES: WaveDef[] = [
 
 // Stage 3: 4 AM Server Furnace — Twin Parallel High-Speed Siege Lanes with Mid-Map S-Dip!
 const FURNACE_RAW_PATHS: [Vec2[], Vec2[]] = [
-  // Lane 0: North Fiber Trunk (active from Wave 1!)
   [
-    { x: -30, y: 178 },
-    { x: 210, y: 178 },
-    { x: 380, y: 275 },
-    { x: 610, y: 178 },
-    { x: 860, y: 225 },
-    { x: 1015, y: 348 },
-    { x: 1118, y: 348 },
+    { x: 335, y: -30 },
+    { x: 335, y: 195 },
+    { x: 520, y: 200 },
+    { x: 645, y: 285 },
+    { x: 865, y: 175 },
+    { x: 1010, y: 348 },
+    { x: 1115, y: 348 },
   ],
-  // Lane 1: South GPU Trench (ALSO active from Wave 1!)
   [
-    { x: -30, y: 530 },
-    { x: 220, y: 530 },
-    { x: 400, y: 430 },
-    { x: 630, y: 528 },
-    { x: 865, y: 470 },
-    { x: 1015, y: 348 },
-    { x: 1118, y: 348 },
+    { x: 665, y: 750 },
+    { x: 665, y: 520 },
+    { x: 410, y: 525 },
+    { x: 205, y: 420 },
+    { x: 445, y: 385 },
+    { x: 645, y: 420 },
+    { x: 865, y: 525 },
+    { x: 1010, y: 348 },
+    { x: 1115, y: 348 },
   ],
 ];
 
@@ -1723,15 +1763,16 @@ const FURNACE_SAMPLED_PATHS: [SampledPath, SampledPath] = [
 ];
 
 const FURNACE_TOWER_PADS: TowerPad[] = [
-  { id: 'f1', x: 206, y: 288, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 215, 180) },
-  { id: 'f2', x: 206, y: 432, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 220, 528) },
-  { id: 'f3', x: 382, y: 148, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 380, 275) },
-  { id: 'f4', x: 400, y: 568, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 400, 430) },
-  { id: 'f5', x: 474, y: 354, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 425, 265) },
-  { id: 'f6', x: 638, y: 288, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 625, 178) },
-  { id: 'f7', x: 645, y: 422, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 640, 528) },
-  { id: 'f8', x: 842, y: 350, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 860, 225) },
-  { id: 'f9', x: 1012, y: 232, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 1015, 348) },
+  { id: 'f1', x: 118, y: 355, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 118, 355) },
+  { id: 'f2', x: 225, y: 225, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 225, 225) },
+  { id: 'f3', x: 335, y: 315, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 335, 315) },
+  { id: 'f4', x: 495, y: 310, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 495, 310) },
+  { id: 'f5', x: 315, y: 582, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 315, 582) },
+  { id: 'f6', x: 590, y: 145, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 590, 145) },
+  { id: 'f7', x: 555, y: 582, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 555, 582) },
+  { id: 'f8', x: 855, y: 352, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 855, 352) },
+  { id: 'f9', x: 990, y: 175, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 990, 175) },
+  { id: 'f10', x: 990, y: 525, defaultRally: snapRallyToPaths(FURNACE_SAMPLED_PATHS, 990, 525) },
 ];
 
 const FURNACE_CAMPAIGN_WAVES: WaveDef[] = [
@@ -1890,29 +1931,23 @@ const FURNACE_CAMPAIGN_WAVES: WaveDef[] = [
 
 // Stage 4: Comeback Livestream Studio — Wide twin-arc studio loop wrapping central Spotlight oval (620, 355)!
 const STUDIO_RAW_PATHS: [Vec2[], Vec2[]] = [
-  // Lane 0: Main Stage Road (active from Wave 1)
   [
-    { x: -30, y: 175 },
-    { x: 155, y: 175 },
-    { x: 320, y: 255 },
-    { x: 475, y: 225 },
-    { x: 620, y: 185 },
-    { x: 770, y: 225 },
-    { x: 880, y: 348 },
-    { x: 1010, y: 348 },
-    { x: 1118, y: 348 },
+    { x: -30, y: 165 },
+    { x: 190, y: 165 },
+    { x: 275, y: 345 },
+    { x: 190, y: 525 },
+    { x: 475, y: 515 },
+    { x: 520, y: 355 },
+    { x: 585, y: 355 },
   ],
-  // Lane 1: Backstage Corridor (unlocks Wave 2!)
   [
-    { x: -30, y: 540 },
-    { x: 165, y: 540 },
-    { x: 320, y: 455 },
-    { x: 475, y: 495 },
-    { x: 620, y: 525 },
-    { x: 775, y: 485 },
-    { x: 880, y: 348 },
-    { x: 1010, y: 348 },
-    { x: 1118, y: 348 },
+    { x: 1310, y: 535 },
+    { x: 1090, y: 535 },
+    { x: 1005, y: 365 },
+    { x: 1090, y: 175 },
+    { x: 810, y: 185 },
+    { x: 760, y: 355 },
+    { x: 695, y: 355 },
   ],
 ];
 
@@ -1922,16 +1957,16 @@ const STUDIO_SAMPLED_PATHS: [SampledPath, SampledPath] = [
 ];
 
 const STUDIO_TOWER_PADS: TowerPad[] = [
-  { id: 's1', x: 185, y: 290, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 195, 190) },
-  { id: 's2', x: 195, y: 430, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 195, 525) },
-  { id: 's3', x: 365, y: 148, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 355, 248) },
-  { id: 's4', x: 365, y: 566, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 355, 468) },
-  { id: 's5', x: 510, y: 355, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 480, 225) },
-  { id: 's6', x: 730, y: 355, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 765, 225) },
-  { id: 's7', x: 620, y: 108, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 620, 185) },
-  { id: 's8', x: 620, y: 608, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 620, 525) },
-  { id: 's9', x: 918, y: 232, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 918, 348) },
-  { id: 's10', x: 925, y: 472, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 925, 348) },
+  { id: 's1', x: 145, y: 275, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 145, 275) },
+  { id: 's2', x: 115, y: 420, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 115, 420) },
+  { id: 's3', x: 355, y: 220, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 355, 220) },
+  { id: 's4', x: 375, y: 420, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 375, 420) },
+  { id: 's5', x: 490, y: 215, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 490, 215) },
+  { id: 's6', x: 790, y: 490, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 790, 490) },
+  { id: 's7', x: 915, y: 280, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 915, 280) },
+  { id: 's8', x: 915, y: 470, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 915, 470) },
+  { id: 's9', x: 1165, y: 285, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 1165, 285) },
+  { id: 's10', x: 1165, y: 420, defaultRally: snapRallyToPaths(STUDIO_SAMPLED_PATHS, 1165, 420) },
 ];
 
 const STUDIO_CAMPAIGN_WAVES: WaveDef[] = [
@@ -2095,27 +2130,23 @@ const STUDIO_CAMPAIGN_WAVES: WaveDef[] = [
 
 // Stage 5: Grand Courthouse Hearing — Dramatic twin funnel converging at central Filibuster podium (490, 355), splitting around Scales Fountain (752, 355), rejoining at gate!
 const COURT_RAW_PATHS: [Vec2[], Vec2[]] = [
-  // Lane 0: Press Ramp (active from Wave 1!)
   [
-    { x: -30, y: 165 },
-    { x: 150, y: 165 },
-    { x: 315, y: 245 },
-    { x: 490, y: 355 },
-    { x: 645, y: 215 },
-    { x: 845, y: 215 },
-    { x: 995, y: 350 },
-    { x: 1118, y: 350 },
+    { x: 175, y: -30 },
+    { x: 175, y: 185 },
+    { x: 435, y: 185 },
+    { x: 335, y: 350 },
+    { x: 545, y: 350 },
+    { x: 655, y: 395 },
+    { x: 655, y: 485 },
   ],
-  // Lane 1: Subpoena Walk (active from Wave 1!)
   [
-    { x: -30, y: 550 },
-    { x: 150, y: 550 },
-    { x: 315, y: 465 },
-    { x: 490, y: 355 },
-    { x: 645, y: 500 },
-    { x: 845, y: 500 },
-    { x: 995, y: 350 },
-    { x: 1118, y: 350 },
+    { x: 1125, y: -30 },
+    { x: 1125, y: 185 },
+    { x: 875, y: 185 },
+    { x: 975, y: 350 },
+    { x: 765, y: 350 },
+    { x: 655, y: 395 },
+    { x: 655, y: 485 },
   ],
 ];
 
@@ -2125,16 +2156,16 @@ const COURT_SAMPLED_PATHS: [SampledPath, SampledPath] = [
 ];
 
 const COURT_TOWER_PADS: TowerPad[] = [
-  { id: 'c1', x: 190, y: 285, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 190, 180) },
-  { id: 'c2', x: 190, y: 435, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 190, 535) },
-  { id: 'c3', x: 355, y: 140, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 330, 255) },
-  { id: 'c4', x: 355, y: 574, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 330, 455) },
-  { id: 'c5', x: 490, y: 224, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 490, 355) },
-  { id: 'c6', x: 490, y: 488, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 490, 355) },
-  { id: 'c7', x: 865, y: 352, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 915, 280) },
-  { id: 'c8', x: 760, y: 122, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 760, 215) },
-  { id: 'c9', x: 760, y: 594, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 760, 500) },
-  { id: 'c10', x: 1012, y: 232, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 1012, 350) },
+  { id: 'c1', x: 92, y: 180, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 92, 180) },
+  { id: 'c2', x: 405, y: 112, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 405, 112) },
+  { id: 'c3', x: 240, y: 315, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 240, 315) },
+  { id: 'c4', x: 475, y: 272, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 475, 272) },
+  { id: 'c5', x: 485, y: 455, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 485, 455) },
+  { id: 'c6', x: 835, y: 272, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 835, 272) },
+  { id: 'c7', x: 825, y: 455, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 825, 455) },
+  { id: 'c8', x: 1065, y: 315, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 1065, 315) },
+  { id: 'c9', x: 905, y: 112, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 905, 112) },
+  { id: 'c10', x: 1202, y: 180, defaultRally: snapRallyToPaths(COURT_SAMPLED_PATHS, 1202, 180) },
 ];
 
 const COURT_CAMPAIGN_WAVES: WaveDef[] = [
@@ -2317,27 +2348,23 @@ const COURT_CAMPAIGN_WAVES: WaveDef[] = [
 
 // Stage 6: Sunset IPO Superyacht — Twin gangways converge at VIP Helipad Champagne Cannon (550, 355), split across aft decks, and rejoin at Yacht Suite!
 const YACHT_RAW_PATHS: [Vec2[], Vec2[]] = [
-  // Lane 0: North Gangway (active from Wave 1!)
   [
-    { x: -30, y: 168 },
-    { x: 165, y: 168 },
-    { x: 345, y: 258 },
-    { x: 550, y: 355 },
-    { x: 720, y: 202 },
-    { x: 910, y: 222 },
-    { x: 1015, y: 350 },
-    { x: 1118, y: 350 },
+    { x: -30, y: 520 },
+    { x: 195, y: 520 },
+    { x: 185, y: 170 },
+    { x: 755, y: 170 },
+    { x: 755, y: 375 },
+    { x: 960, y: 375 },
+    { x: 970, y: 225 },
+    { x: 1105, y: 225 },
   ],
-  // Lane 1: South Pier (active from Wave 1!)
   [
-    { x: -30, y: 548 },
-    { x: 165, y: 548 },
-    { x: 345, y: 455 },
-    { x: 550, y: 355 },
-    { x: 720, y: 508 },
-    { x: 910, y: 486 },
-    { x: 1015, y: 350 },
-    { x: 1118, y: 350 },
+    { x: 685, y: 750 },
+    { x: 685, y: 530 },
+    { x: 925, y: 530 },
+    { x: 960, y: 375 },
+    { x: 970, y: 225 },
+    { x: 1105, y: 225 },
   ],
 ];
 
@@ -2347,16 +2374,16 @@ const YACHT_SAMPLED_PATHS: [SampledPath, SampledPath] = [
 ];
 
 const YACHT_TOWER_PADS: TowerPad[] = [
-  { id: 'y1', x: 195, y: 290, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 195, 180) },
-  { id: 'y2', x: 195, y: 428, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 195, 535) },
-  { id: 'y3', x: 375, y: 144, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 350, 258) },
-  { id: 'y4', x: 375, y: 568, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 350, 455) },
-  { id: 'y5', x: 550, y: 224, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 550, 355) },
-  { id: 'y6', x: 550, y: 488, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 550, 355) },
-  { id: 'y7', x: 815, y: 355, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 815, 212) },
-  { id: 'y8', x: 815, y: 118, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 815, 212) },
-  { id: 'y9', x: 815, y: 592, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 815, 496) },
-  { id: 'y10', x: 1018, y: 232, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 1018, 350) },
+  { id: 'y1', x: 102, y: 340, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 102, 340) },
+  { id: 'y2', x: 315, y: 275, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 315, 275) },
+  { id: 'y3', x: 315, y: 445, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 315, 445) },
+  { id: 'y4', x: 510, y: 248, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 510, 248) },
+  { id: 'y5', x: 645, y: 275, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 645, 275) },
+  { id: 'y6', x: 545, y: 520, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 545, 520) },
+  { id: 'y7', x: 860, y: 255, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 860, 255) },
+  { id: 'y8', x: 835, y: 450, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 835, 450) },
+  { id: 'y9', x: 1055, y: 375, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 1055, 375) },
+  { id: 'y10', x: 365, y: 580, defaultRally: snapRallyToPaths(YACHT_SAMPLED_PATHS, 365, 580) },
 ];
 
 const YACHT_CAMPAIGN_WAVES: WaveDef[] = [
@@ -2547,27 +2574,23 @@ const YACHT_CAMPAIGN_WAVES: WaveDef[] = [
 
 // Stage 7: Midnight Rocket Launchpad — Twin crawlerways converge at center Thruster Blast Pit (575, 355), split across fuel conduits, and rejoin at Rocket Gantry!
 const MOON_RAW_PATHS: [Vec2[], Vec2[]] = [
-  // Lane 0: North Launch (active from Wave 1!)
   [
-    { x: -30, y: 166 },
-    { x: 160, y: 166 },
-    { x: 355, y: 252 },
-    { x: 575, y: 355 },
-    { x: 725, y: 202 },
-    { x: 920, y: 218 },
-    { x: 1022, y: 350 },
-    { x: 1118, y: 350 },
+    { x: -30, y: 165 },
+    { x: 270, y: 165 },
+    { x: 430, y: 240 },
+    { x: 640, y: 195 },
+    { x: 875, y: 235 },
+    { x: 1035, y: 272 },
+    { x: 1115, y: 336 },
   ],
-  // Lane 1: South Conduit (active from Wave 1!)
   [
-    { x: -30, y: 548 },
-    { x: 160, y: 548 },
-    { x: 355, y: 458 },
-    { x: 575, y: 355 },
-    { x: 725, y: 508 },
-    { x: 920, y: 490 },
-    { x: 1022, y: 350 },
-    { x: 1118, y: 350 },
+    { x: -30, y: 540 },
+    { x: 270, y: 540 },
+    { x: 430, y: 465 },
+    { x: 640, y: 510 },
+    { x: 875, y: 470 },
+    { x: 1035, y: 432 },
+    { x: 1115, y: 364 },
   ],
 ];
 
@@ -2577,16 +2600,16 @@ const MOON_SAMPLED_PATHS: [SampledPath, SampledPath] = [
 ];
 
 const MOON_TOWER_PADS: TowerPad[] = [
-  { id: 'm1', x: 190, y: 290, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 190, 178) },
-  { id: 'm2', x: 190, y: 428, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 190, 536) },
-  { id: 'm3', x: 378, y: 142, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 355, 252) },
-  { id: 'm4', x: 378, y: 568, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 355, 458) },
-  { id: 'm5', x: 575, y: 224, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 575, 355) },
-  { id: 'm6', x: 575, y: 488, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 575, 355) },
-  { id: 'm7', x: 835, y: 355, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 835, 210) },
-  { id: 'm8', x: 835, y: 118, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 835, 210) },
-  { id: 'm9', x: 835, y: 594, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 835, 498) },
-  { id: 'm10', x: 1024, y: 232, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 1024, 350) },
+  { id: 'm1', x: 165, y: 250, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 165, 250) },
+  { id: 'm2', x: 165, y: 455, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 165, 455) },
+  { id: 'm3', x: 430, y: 138, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 430, 138) },
+  { id: 'm4', x: 430, y: 352, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 430, 352) },
+  { id: 'm5', x: 430, y: 566, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 430, 566) },
+  { id: 'm6', x: 640, y: 112, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 640, 112) },
+  { id: 'm7', x: 640, y: 592, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 640, 592) },
+  { id: 'm8', x: 875, y: 138, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 875, 138) },
+  { id: 'm9', x: 875, y: 352, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 875, 352) },
+  { id: 'm10', x: 875, y: 568, defaultRally: snapRallyToPaths(MOON_SAMPLED_PATHS, 875, 568) },
 ];
 
 const MOON_CAMPAIGN_WAVES: WaveDef[] = [
@@ -2783,46 +2806,42 @@ const MOON_CAMPAIGN_WAVES: WaveDef[] = [
 
 // Stage 8: Metaverse Sanctuary — Dual cyber-portals converge at the central Server Kill-Switch Nexus (570, 355), split across VR ring loops, and rejoin at the Virtual HQ!
 const META_RAW_PATHS: [Vec2[], Vec2[]] = [
-  // Lane 0: North Portal (active from Wave 1!)
   [
-    { x: -30, y: 168 },
-    { x: 165, y: 168 },
-    { x: 365, y: 255 },
-    { x: 570, y: 355 },
-    { x: 745, y: 202 },
-    { x: 925, y: 215 },
-    { x: 1022, y: 350 },
-    { x: 1118, y: 350 },
+    { x: -30, y: 150 },
+    { x: 345, y: 150 },
+    { x: 345, y: 345 },
+    { x: 565, y: 345 },
+    { x: 565, y: 155 },
+    { x: 945, y: 155 },
+    { x: 945, y: 480 },
+    { x: 1108, y: 480 },
   ],
-  // Lane 1: South Mesh (active from Wave 1!)
   [
-    { x: -30, y: 548 },
-    { x: 165, y: 548 },
-    { x: 365, y: 455 },
-    { x: 570, y: 355 },
-    { x: 745, y: 508 },
-    { x: 925, y: 492 },
-    { x: 1022, y: 350 },
-    { x: 1118, y: 350 },
+    { x: -30, y: 535 },
+    { x: 760, y: 535 },
+    { x: 760, y: 345 },
+    { x: 945, y: 345 },
+    { x: 945, y: 480 },
+    { x: 1108, y: 480 },
   ],
 ];
 
 const META_SAMPLED_PATHS: [SampledPath, SampledPath] = [
-  buildSmoothPath(META_RAW_PATHS[0]),
-  buildSmoothPath(META_RAW_PATHS[1]),
+  buildSharpPath(META_RAW_PATHS[0], 24),
+  buildSharpPath(META_RAW_PATHS[1], 24),
 ];
 
 const META_TOWER_PADS: TowerPad[] = [
-  { id: 'x1', x: 190, y: 290, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 190, 178) },
-  { id: 'x2', x: 190, y: 428, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 190, 538) },
-  { id: 'x3', x: 378, y: 142, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 365, 255) },
-  { id: 'x4', x: 378, y: 568, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 365, 455) },
-  { id: 'x5', x: 570, y: 224, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 570, 355) },
-  { id: 'x6', x: 570, y: 488, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 570, 355) },
-  { id: 'x7', x: 835, y: 355, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 835, 208) },
-  { id: 'x8', x: 835, y: 118, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 835, 208) },
-  { id: 'x9', x: 835, y: 594, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 835, 500) },
-  { id: 'x10', x: 1024, y: 232, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 1024, 350) },
+  { id: 'x1', x: 225, y: 250, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 225, 250) },
+  { id: 'x2', x: 265, y: 445, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 265, 445) },
+  { id: 'x3', x: 455, y: 248, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 455, 248) },
+  { id: 'x4', x: 455, y: 445, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 455, 445) },
+  { id: 'x5', x: 665, y: 245, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 665, 245) },
+  { id: 'x6', x: 665, y: 445, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 665, 445) },
+  { id: 'x7', x: 848, y: 250, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 848, 250) },
+  { id: 'x8', x: 848, y: 445, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 848, 445) },
+  { id: 'x9', x: 1045, y: 285, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 1045, 285) },
+  { id: 'x10', x: 1045, y: 575, defaultRally: snapRallyToPaths(META_SAMPLED_PATHS, 1045, 575) },
 ];
 
 const META_CAMPAIGN_WAVES: WaveDef[] = [
@@ -3022,27 +3041,26 @@ const META_CAMPAIGN_WAVES: WaveDef[] = [
 
 // Stage 9: Vegas IPO Casino — Double-Diamond Roulette Crossing converging at central 7-7-7 Slot Machine (565, 355)!
 const CASINO_RAW_PATHS: [Vec2[], Vec2[]] = [
-  // Lane 0: High-Roller Wing (active from Wave 1!)
   [
-    { x: -30, y: 166 },
-    { x: 175, y: 166 },
-    { x: 355, y: 255 },
-    { x: 565, y: 355 },
-    { x: 725, y: 200 },
-    { x: 915, y: 215 },
-    { x: 1020, y: 350 },
-    { x: 1118, y: 350 },
+    { x: -30, y: 165 },
+    { x: 255, y: 165 },
+    { x: 495, y: 128 },
+    { x: 755, y: 155 },
+    { x: 915, y: 285 },
+    { x: 960, y: 445 },
+    { x: 1045, y: 515 },
+    { x: 1105, y: 515 },
   ],
-  // Lane 1: Velvet Hall (active from Wave 1!)
   [
-    { x: -30, y: 548 },
-    { x: 175, y: 548 },
-    { x: 355, y: 455 },
-    { x: 565, y: 355 },
-    { x: 725, y: 510 },
-    { x: 915, y: 492 },
-    { x: 1020, y: 350 },
-    { x: 1118, y: 350 },
+    { x: -30, y: 545 },
+    { x: 195, y: 545 },
+    { x: 305, y: 375 },
+    { x: 465, y: 262 },
+    { x: 695, y: 265 },
+    { x: 795, y: 395 },
+    { x: 755, y: 508 },
+    { x: 895, y: 532 },
+    { x: 1105, y: 515 },
   ],
 ];
 
@@ -3052,16 +3070,16 @@ const CASINO_SAMPLED_PATHS: [SampledPath, SampledPath] = [
 ];
 
 const CASINO_TOWER_PADS: TowerPad[] = [
-  { id: 'v1', x: 190, y: 290, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 190, 178) },
-  { id: 'v2', x: 190, y: 428, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 190, 538) },
-  { id: 'v3', x: 378, y: 142, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 355, 255) },
-  { id: 'v4', x: 378, y: 568, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 355, 455) },
-  { id: 'v5', x: 565, y: 224, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 565, 355) },
-  { id: 'v6', x: 565, y: 488, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 565, 355) },
-  { id: 'v7', x: 835, y: 355, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 835, 208) },
-  { id: 'v8', x: 835, y: 118, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 835, 208) },
-  { id: 'v9', x: 835, y: 594, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 835, 500) },
-  { id: 'v10', x: 1022, y: 232, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 1020, 350) },
+  { id: 'v1', x: 145, y: 280, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 145, 280) },
+  { id: 'v2', x: 145, y: 445, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 145, 445) },
+  { id: 'v3', x: 355, y: 235, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 355, 235) },
+  { id: 'v4', x: 420, y: 420, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 420, 420) },
+  { id: 'v5', x: 575, y: 198, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 575, 198) },
+  { id: 'v6', x: 575, y: 575, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 575, 575) },
+  { id: 'v7', x: 745, y: 218, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 745, 218) },
+  { id: 'v8', x: 865, y: 365, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 865, 365) },
+  { id: 'v9', x: 865, y: 595, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 865, 595) },
+  { id: 'v10', x: 1055, y: 345, defaultRally: snapRallyToPaths(CASINO_SAMPLED_PATHS, 1055, 345) },
 ];
 
 const CASINO_CAMPAIGN_WAVES: WaveDef[] = [
@@ -3267,46 +3285,40 @@ const CASINO_CAMPAIGN_WAVES: WaveDef[] = [
 
 // Stage 10: Cloud Olympus — Sunlit marble cloud-bridges converging at the Celestial Zeus Lightning Altar (565, 355)!
 const OLYMPUS_RAW_PATHS: [Vec2[], Vec2[]] = [
-  // Lane 0: Cloud Causeway (active from Wave 1!)
   [
-    { x: -30, y: 166 },
-    { x: 165, y: 166 },
-    { x: 360, y: 255 },
-    { x: 565, y: 355 },
-    { x: 735, y: 202 },
-    { x: 920, y: 215 },
-    { x: 1022, y: 350 },
-    { x: 1118, y: 350 },
+    { x: -30, y: 152 },
+    { x: 485, y: 152 },
+    { x: 235, y: 352 },
+    { x: 745, y: 352 },
+    { x: 455, y: 538 },
+    { x: 1105, y: 535 },
   ],
-  // Lane 1: Thunder Steps (active from Wave 1!)
   [
-    { x: -30, y: 548 },
-    { x: 165, y: 548 },
-    { x: 360, y: 455 },
-    { x: 565, y: 355 },
-    { x: 735, y: 508 },
-    { x: 920, y: 492 },
-    { x: 1022, y: 350 },
-    { x: 1118, y: 350 },
+    { x: 825, y: -30 },
+    { x: 825, y: 155 },
+    { x: 1110, y: 225 },
+    { x: 745, y: 352 },
+    { x: 965, y: 445 },
+    { x: 1105, y: 535 },
   ],
 ];
 
 const OLYMPUS_SAMPLED_PATHS: [SampledPath, SampledPath] = [
-  buildSmoothPath(OLYMPUS_RAW_PATHS[0]),
-  buildSmoothPath(OLYMPUS_RAW_PATHS[1]),
+  buildSharpPath(OLYMPUS_RAW_PATHS[0], 38),
+  buildSharpPath(OLYMPUS_RAW_PATHS[1], 38),
 ];
 
 const OLYMPUS_TOWER_PADS: TowerPad[] = [
-  { id: 'o1', x: 190, y: 290, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 190, 178) },
-  { id: 'o2', x: 190, y: 428, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 190, 538) },
-  { id: 'o3', x: 378, y: 142, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 360, 255) },
-  { id: 'o4', x: 378, y: 568, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 360, 455) },
-  { id: 'o5', x: 565, y: 224, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 565, 355) },
-  { id: 'o6', x: 565, y: 488, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 565, 355) },
-  { id: 'o7', x: 835, y: 355, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 835, 208) },
-  { id: 'o8', x: 835, y: 118, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 835, 208) },
-  { id: 'o9', x: 835, y: 594, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 835, 500) },
-  { id: 'o10', x: 1024, y: 232, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 1022, 350) },
+  { id: 'o1', x: 185, y: 235, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 185, 235) },
+  { id: 'o2', x: 130, y: 420, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 130, 420) },
+  { id: 'o3', x: 465, y: 265, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 465, 265) },
+  { id: 'o4', x: 425, y: 435, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 425, 435) },
+  { id: 'o5', x: 630, y: 245, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 630, 245) },
+  { id: 'o6', x: 725, y: 445, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 725, 445) },
+  { id: 'o7', x: 735, y: 145, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 735, 145) },
+  { id: 'o8', x: 975, y: 358, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 975, 358) },
+  { id: 'o9', x: 1065, y: 305, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 1065, 305) },
+  { id: 'o10', x: 345, y: 588, defaultRally: snapRallyToPaths(OLYMPUS_SAMPLED_PATHS, 345, 588) },
 ];
 
 const OLYMPUS_CAMPAIGN_WAVES: WaveDef[] = [
@@ -3515,27 +3527,23 @@ const OLYMPUS_CAMPAIGN_WAVES: WaveDef[] = [
 
 // Stage 11: Arctic Tax Glacier Vault — Aurora-lit glacial bridges converging at central Cryo-Freeze Vault Seal (565, 355)!
 const ARCTIC_RAW_PATHS: [Vec2[], Vec2[]] = [
-  // Lane 0: North Glacier (active from Wave 1!)
   [
-    { x: -30, y: 166 },
-    { x: 170, y: 166 },
-    { x: 360, y: 255 },
-    { x: 565, y: 355 },
-    { x: 730, y: 202 },
-    { x: 918, y: 215 },
-    { x: 1022, y: 350 },
-    { x: 1118, y: 350 },
+    { x: 1310, y: 175 },
+    { x: 1040, y: 175 },
+    { x: 855, y: 285 },
+    { x: 645, y: 195 },
+    { x: 435, y: 265 },
+    { x: 295, y: 355 },
+    { x: 172, y: 355 },
   ],
-  // Lane 1: Vault Trench (active from Wave 1!)
   [
-    { x: -30, y: 548 },
-    { x: 170, y: 548 },
-    { x: 360, y: 455 },
-    { x: 565, y: 355 },
-    { x: 730, y: 508 },
-    { x: 918, y: 492 },
-    { x: 1022, y: 350 },
-    { x: 1118, y: 350 },
+    { x: 1310, y: 545 },
+    { x: 1040, y: 545 },
+    { x: 855, y: 425 },
+    { x: 645, y: 515 },
+    { x: 435, y: 445 },
+    { x: 295, y: 355 },
+    { x: 172, y: 355 },
   ],
 ];
 
@@ -3545,16 +3553,16 @@ const ARCTIC_SAMPLED_PATHS: [SampledPath, SampledPath] = [
 ];
 
 const ARCTIC_TOWER_PADS: TowerPad[] = [
-  { id: 'a1', x: 190, y: 290, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 190, 178) },
-  { id: 'a2', x: 190, y: 428, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 190, 538) },
-  { id: 'a3', x: 378, y: 142, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 360, 255) },
-  { id: 'a4', x: 378, y: 568, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 360, 455) },
-  { id: 'a5', x: 565, y: 224, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 565, 355) },
-  { id: 'a6', x: 565, y: 488, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 565, 355) },
-  { id: 'a7', x: 835, y: 355, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 835, 208) },
-  { id: 'a8', x: 835, y: 118, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 835, 208) },
-  { id: 'a9', x: 835, y: 594, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 835, 500) },
-  { id: 'a10', x: 1024, y: 232, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 1022, 350) },
+  { id: 'a1', x: 285, y: 225, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 285, 225) },
+  { id: 'a2', x: 285, y: 485, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 285, 485) },
+  { id: 'a3', x: 485, y: 165, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 485, 165) },
+  { id: 'a4', x: 485, y: 355, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 485, 355) },
+  { id: 'a5', x: 485, y: 545, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 485, 545) },
+  { id: 'a6', x: 770, y: 175, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 770, 175) },
+  { id: 'a7', x: 770, y: 535, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 770, 535) },
+  { id: 'a8', x: 975, y: 295, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 975, 295) },
+  { id: 'a9', x: 975, y: 420, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 975, 420) },
+  { id: 'a10', x: 1155, y: 265, defaultRally: snapRallyToPaths(ARCTIC_SAMPLED_PATHS, 1155, 265) },
 ];
 
 const ARCTIC_CAMPAIGN_WAVES: WaveDef[] = [
@@ -3764,27 +3772,25 @@ const ARCTIC_CAMPAIGN_WAVES: WaveDef[] = [
 
 // Stage 12: Cosmic Event-Horizon Singularity — Obsidian starfield bridges converging at central Gravity Vortex (565, 355)!
 const BLACKHOLE_RAW_PATHS: [Vec2[], Vec2[]] = [
-  // Lane 0: North Horizon (active from Wave 1!)
   [
-    { x: -30, y: 166 },
-    { x: 165, y: 166 },
-    { x: 355, y: 255 },
-    { x: 565, y: 355 },
-    { x: 735, y: 200 },
-    { x: 920, y: 215 },
-    { x: 1022, y: 350 },
-    { x: 1118, y: 350 },
+    { x: 350, y: -30 },
+    { x: 350, y: 138 },
+    { x: 745, y: 135 },
+    { x: 1082, y: 195 },
+    { x: 1108, y: 385 },
+    { x: 920, y: 455 },
+    { x: 785, y: 355 },
+    { x: 695, y: 355 },
   ],
-  // Lane 1: South Rift (active from Wave 1!)
   [
-    { x: -30, y: 548 },
-    { x: 165, y: 548 },
-    { x: 355, y: 455 },
-    { x: 565, y: 355 },
-    { x: 735, y: 510 },
-    { x: 920, y: 492 },
-    { x: 1022, y: 350 },
-    { x: 1118, y: 350 },
+    { x: 1115, y: 750 },
+    { x: 1115, y: 565 },
+    { x: 640, y: 582 },
+    { x: 205, y: 530 },
+    { x: 172, y: 330 },
+    { x: 360, y: 260 },
+    { x: 495, y: 355 },
+    { x: 585, y: 355 },
   ],
 ];
 
@@ -3794,16 +3800,16 @@ const BLACKHOLE_SAMPLED_PATHS: [SampledPath, SampledPath] = [
 ];
 
 const BLACKHOLE_TOWER_PADS: TowerPad[] = [
-  { id: 'h1', x: 190, y: 290, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 190, 178) },
-  { id: 'h2', x: 190, y: 428, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 190, 538) },
-  { id: 'h3', x: 378, y: 142, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 355, 255) },
-  { id: 'h4', x: 378, y: 568, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 355, 455) },
-  { id: 'h5', x: 565, y: 224, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 565, 355) },
-  { id: 'h6', x: 565, y: 488, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 565, 355) },
-  { id: 'h7', x: 835, y: 355, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 835, 208) },
-  { id: 'h8', x: 835, y: 118, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 835, 208) },
-  { id: 'h9', x: 835, y: 594, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 835, 500) },
-  { id: 'h10', x: 1024, y: 232, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 1022, 350) },
+  { id: 'h1', x: 85, y: 240, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 85, 240) },
+  { id: 'h2', x: 85, y: 460, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 85, 460) },
+  { id: 'h3', x: 265, y: 225, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 265, 225) },
+  { id: 'h4', x: 350, y: 435, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 350, 435) },
+  { id: 'h5', x: 495, y: 212, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 495, 212) },
+  { id: 'h6', x: 785, y: 212, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 785, 212) },
+  { id: 'h7', x: 930, y: 275, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 930, 275) },
+  { id: 'h8', x: 815, y: 515, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 815, 515) },
+  { id: 'h9', x: 1192, y: 260, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 1192, 260) },
+  { id: 'h10', x: 1192, y: 465, defaultRally: snapRallyToPaths(BLACKHOLE_SAMPLED_PATHS, 1192, 465) },
 ];
 
 const BLACKHOLE_CAMPAIGN_WAVES: WaveDef[] = [
@@ -4263,16 +4269,17 @@ export const STAGES: Record<StageId, StageConfig> = {
     nameEn: 'Day 2: Going Viral',
     descZh: '双路包抄 · 第 2 波开南路',
     descEn: 'Crossroads · W2 dual lane',
-    castlePos: { x: 1165, y: 342 },
-    castleSignPos: { x: 1165, y: 208 },
-    heroStart: { x: 660, y: 360 },
+    castlePos: { x: 1165, y: 348 },
+    castleSignPos: { x: 1165, y: 214 },
+    gadgetPos: { x: 645, y: 190 },
+    heroStart: { x: 645, y: 360 },
     entryBadges: [
-      { x: 56, y: 156 },
-      { x: 56, y: 560 },
+      { x: 56, y: 175 },
+      { x: 465, y: 68 },
     ],
     entryMarkers: [
-      { x: 62, y: 100, labelZh: '北侧石桥', labelEn: 'North Bridge', unlockWave: 1 },
-      { x: 66, y: 500, labelZh: '南侧岔路', labelEn: 'South Fork', unlockWave: 2 },
+      { x: 95, y: 118, labelZh: '北侧石桥', labelEn: 'North Bridge', unlockWave: 1 },
+      { x: 555, y: 108, labelZh: '南侧岔路', labelEn: 'South Fork', unlockWave: 2 },
     ],
     sampledPaths: BRIDGE_SAMPLED_PATHS,
     pads: BRIDGE_TOWER_PADS,
@@ -4289,14 +4296,15 @@ export const STAGES: Record<StageId, StageConfig> = {
     descEn: 'Night shift · W1 dual lane',
     castlePos: { x: 1165, y: 348 },
     castleSignPos: { x: 1165, y: 214 },
-    heroStart: { x: 640, y: 350 },
+    gadgetPos: { x: 645, y: 352 },
+    heroStart: { x: 830, y: 350 },
     entryBadges: [
-      { x: 56, y: 178 },
-      { x: 56, y: 530 },
+      { x: 335, y: 68 },
+      { x: 665, y: 616 },
     ],
     entryMarkers: [
-      { x: 62, y: 118, labelZh: '北线机柜', labelEn: 'North Racks', unlockWave: 1 },
-      { x: 66, y: 468, labelZh: '南线通道', labelEn: 'South Tunnel', unlockWave: 1 },
+      { x: 425, y: 110, labelZh: '北线机柜', labelEn: 'North Racks', unlockWave: 1 },
+      { x: 755, y: 580, labelZh: '南线通道', labelEn: 'South Tunnel', unlockWave: 1 },
     ],
     sampledPaths: FURNACE_SAMPLED_PATHS,
     pads: FURNACE_TOWER_PADS,
@@ -4311,16 +4319,17 @@ export const STAGES: Record<StageId, StageConfig> = {
     nameEn: 'Day 4: Comeback Live',
     descZh: '环岛舞台 · 补光灯控场',
     descEn: 'Studio loop · Spotlight',
-    castlePos: { x: 1165, y: 348 },
-    castleSignPos: { x: 1165, y: 214 },
-    heroStart: { x: 845, y: 348 },
+    castlePos: { x: 640, y: 355 },
+    castleSignPos: { x: 640, y: 221 },
+    gadgetPos: { x: 640, y: 505 },
+    heroStart: { x: 475, y: 355 },
     entryBadges: [
-      { x: 56, y: 175 },
-      { x: 56, y: 540 },
+      { x: 56, y: 165 },
+      { x: 1224, y: 535 },
     ],
     entryMarkers: [
-      { x: 62, y: 116, labelZh: '主舞台大路', labelEn: 'Main Stage', unlockWave: 1 },
-      { x: 66, y: 480, labelZh: '后台通道', labelEn: 'Backstage', unlockWave: 2 },
+      { x: 92, y: 108, labelZh: '主舞台大路', labelEn: 'Main Stage', unlockWave: 1 },
+      { x: 1182, y: 588, labelZh: '后台通道', labelEn: 'Backstage', unlockWave: 2 },
     ],
     sampledPaths: STUDIO_SAMPLED_PATHS,
     pads: STUDIO_TOWER_PADS,
@@ -4335,16 +4344,17 @@ export const STAGES: Record<StageId, StageConfig> = {
     nameEn: 'Day 5: The Hearing',
     descZh: '双路合围 · 法务拖延术',
     descEn: 'Grand choke · Fine print',
-    castlePos: { x: 1165, y: 350 },
-    castleSignPos: { x: 1165, y: 216 },
-    heroStart: { x: 605, y: 355 },
+    castlePos: { x: 655, y: 535 },
+    castleSignPos: { x: 655, y: 401 },
+    gadgetPos: { x: 655, y: 295 },
+    heroStart: { x: 545, y: 350 },
     entryBadges: [
-      { x: 56, y: 165 },
-      { x: 56, y: 550 },
+      { x: 175, y: 68 },
+      { x: 1125, y: 68 },
     ],
     entryMarkers: [
-      { x: 62, y: 106, labelZh: '北侧媒体通道', labelEn: 'Press Ramp', unlockWave: 1 },
-      { x: 66, y: 490, labelZh: '南侧传票步廊', labelEn: 'Subpoena Walk', unlockWave: 1 },
+      { x: 265, y: 108, labelZh: '北侧媒体通道', labelEn: 'Press Ramp', unlockWave: 1 },
+      { x: 1035, y: 108, labelZh: '南侧传票步廊', labelEn: 'Subpoena Walk', unlockWave: 1 },
     ],
     sampledPaths: COURT_SAMPLED_PATHS,
     pads: COURT_TOWER_PADS,
@@ -4359,16 +4369,17 @@ export const STAGES: Record<StageId, StageConfig> = {
     nameEn: 'Day 6: IPO Yacht',
     descZh: '双梯合流 · 香槟炮击退',
     descEn: 'Twin deck · Champagne wave',
-    castlePos: { x: 1165, y: 350 },
-    castleSignPos: { x: 1165, y: 216 },
-    heroStart: { x: 655, y: 355 },
+    castlePos: { x: 1155, y: 225 },
+    castleSignPos: { x: 1155, y: 91 },
+    gadgetPos: { x: 510, y: 360 },
+    heroStart: { x: 830, y: 345 },
     entryBadges: [
-      { x: 56, y: 168 },
-      { x: 56, y: 548 },
+      { x: 56, y: 520 },
+      { x: 685, y: 616 },
     ],
     entryMarkers: [
-      { x: 62, y: 108, labelZh: '北舷登船梯', labelEn: 'North Gangway', unlockWave: 1 },
-      { x: 66, y: 488, labelZh: '南舷贵宾栈道', labelEn: 'South Pier', unlockWave: 1 },
+      { x: 92, y: 460, labelZh: '北舷登船梯', labelEn: 'North Gangway', unlockWave: 1 },
+      { x: 780, y: 588, labelZh: '南舷贵宾栈道', labelEn: 'South Pier', unlockWave: 1 },
     ],
     sampledPaths: YACHT_SAMPLED_PATHS,
     pads: YACHT_TOWER_PADS,
@@ -4385,14 +4396,15 @@ export const STAGES: Record<StageId, StageConfig> = {
     descEn: 'Launchpad · Thruster blast',
     castlePos: { x: 1165, y: 350 },
     castleSignPos: { x: 1165, y: 216 },
-    heroStart: { x: 685, y: 355 },
+    gadgetPos: { x: 640, y: 352 },
+    heroStart: { x: 850, y: 352 },
     entryBadges: [
-      { x: 56, y: 166 },
-      { x: 56, y: 548 },
+      { x: 56, y: 165 },
+      { x: 56, y: 540 },
     ],
     entryMarkers: [
-      { x: 62, y: 106, labelZh: '北侧发射道', labelEn: 'North Launch', unlockWave: 1 },
-      { x: 66, y: 488, labelZh: '南侧燃料廊', labelEn: 'South Conduit', unlockWave: 1 },
+      { x: 92, y: 106, labelZh: '北侧发射道', labelEn: 'North Launch', unlockWave: 1 },
+      { x: 92, y: 482, labelZh: '南侧燃料廊', labelEn: 'South Conduit', unlockWave: 1 },
     ],
     sampledPaths: MOON_SAMPLED_PATHS,
     pads: MOON_TOWER_PADS,
@@ -4407,16 +4419,17 @@ export const STAGES: Record<StageId, StageConfig> = {
     nameEn: 'Day 8: Metaverse',
     descZh: '双环算力网 · 拔网线回档',
     descEn: 'VR matrix · Kill-switch',
-    castlePos: { x: 1165, y: 350 },
-    castleSignPos: { x: 1165, y: 216 },
-    heroStart: { x: 685, y: 355 },
+    castlePos: { x: 1158, y: 480 },
+    castleSignPos: { x: 1158, y: 346 },
+    gadgetPos: { x: 640, y: 345 },
+    heroStart: { x: 845, y: 345 },
     entryBadges: [
-      { x: 56, y: 168 },
-      { x: 56, y: 548 },
+      { x: 56, y: 150 },
+      { x: 56, y: 535 },
     ],
     entryMarkers: [
-      { x: 62, y: 108, labelZh: '北侧元宇宙门', labelEn: 'North Portal', unlockWave: 1 },
-      { x: 66, y: 488, labelZh: '南侧算力桥', labelEn: 'South Mesh', unlockWave: 1 },
+      { x: 92, y: 102, labelZh: '北侧元宇宙门', labelEn: 'North Portal', unlockWave: 1 },
+      { x: 92, y: 478, labelZh: '南侧算力桥', labelEn: 'South Mesh', unlockWave: 1 },
     ],
     sampledPaths: META_SAMPLED_PATHS,
     pads: META_TOWER_PADS,
@@ -4431,16 +4444,17 @@ export const STAGES: Record<StageId, StageConfig> = {
     nameEn: 'Day 9: Vegas IPO',
     descZh: '双钻轮盘 · 老虎机抽奖',
     descEn: 'Roulette loop · Slot machine',
-    castlePos: { x: 1165, y: 350 },
-    castleSignPos: { x: 1165, y: 216 },
-    heroStart: { x: 675, y: 355 },
+    castlePos: { x: 1155, y: 515 },
+    castleSignPos: { x: 1155, y: 381 },
+    gadgetPos: { x: 575, y: 385 },
+    heroStart: { x: 885, y: 415 },
     entryBadges: [
-      { x: 56, y: 166 },
-      { x: 56, y: 548 },
+      { x: 56, y: 165 },
+      { x: 56, y: 545 },
     ],
     entryMarkers: [
-      { x: 62, y: 106, labelZh: '北侧筹码廊', labelEn: 'High-Roller Wing', unlockWave: 1 },
-      { x: 66, y: 488, labelZh: '南侧红毯厅', labelEn: 'Velvet Hall', unlockWave: 1 },
+      { x: 92, y: 108, labelZh: '北侧筹码廊', labelEn: 'High-Roller Wing', unlockWave: 1 },
+      { x: 92, y: 488, labelZh: '南侧红毯厅', labelEn: 'Velvet Hall', unlockWave: 1 },
     ],
     sampledPaths: CASINO_SAMPLED_PATHS,
     pads: CASINO_TOWER_PADS,
@@ -4455,16 +4469,17 @@ export const STAGES: Record<StageId, StageConfig> = {
     nameEn: 'Day 10: Cloud Olympus',
     descZh: '神殿终战 · 宙斯全图天雷',
     descEn: 'Final temple · Zeus strikes',
-    castlePos: { x: 1165, y: 350 },
-    castleSignPos: { x: 1165, y: 216 },
-    heroStart: { x: 675, y: 355 },
+    castlePos: { x: 1155, y: 535 },
+    castleSignPos: { x: 1155, y: 401 },
+    gadgetPos: { x: 555, y: 352 },
+    heroStart: { x: 755, y: 352 },
     entryBadges: [
-      { x: 56, y: 166 },
-      { x: 56, y: 548 },
+      { x: 56, y: 152 },
+      { x: 825, y: 68 },
     ],
     entryMarkers: [
-      { x: 62, y: 106, labelZh: '北侧云端天桥', labelEn: 'Cloud Causeway', unlockWave: 1 },
-      { x: 66, y: 488, labelZh: '南侧雷霆神阶', labelEn: 'Thunder Steps', unlockWave: 1 },
+      { x: 92, y: 102, labelZh: '北侧云端天桥', labelEn: 'Cloud Causeway', unlockWave: 1 },
+      { x: 918, y: 108, labelZh: '南侧雷霆神阶', labelEn: 'Thunder Steps', unlockWave: 1 },
     ],
     sampledPaths: OLYMPUS_SAMPLED_PATHS,
     pads: OLYMPUS_TOWER_PADS,
@@ -4479,16 +4494,17 @@ export const STAGES: Record<StageId, StageConfig> = {
     nameEn: 'Day 11: Tax Glacier',
     descZh: '极光冰原 · 冻结资产控场',
     descEn: 'Ice vault · Asset freeze',
-    castlePos: { x: 1165, y: 350 },
-    castleSignPos: { x: 1165, y: 216 },
-    heroStart: { x: 675, y: 355 },
+    castlePos: { x: 122, y: 355 },
+    castleSignPos: { x: 122, y: 221 },
+    gadgetPos: { x: 645, y: 355 },
+    heroStart: { x: 340, y: 355 },
     entryBadges: [
-      { x: 56, y: 166 },
-      { x: 56, y: 548 },
+      { x: 1224, y: 175 },
+      { x: 1224, y: 545 },
     ],
     entryMarkers: [
-      { x: 62, y: 106, labelZh: '北极冰桥', labelEn: 'North Glacier', unlockWave: 1 },
-      { x: 66, y: 488, labelZh: '南极金库道', labelEn: 'Vault Trench', unlockWave: 1 },
+      { x: 1172, y: 118, labelZh: '北极冰桥', labelEn: 'North Glacier', unlockWave: 1 },
+      { x: 1172, y: 488, labelZh: '南极金库道', labelEn: 'Vault Trench', unlockWave: 1 },
     ],
     sampledPaths: ARCTIC_SAMPLED_PATHS,
     pads: ARCTIC_TOWER_PADS,
@@ -4503,16 +4519,17 @@ export const STAGES: Record<StageId, StageConfig> = {
     nameEn: 'Day 12: Singularity',
     descZh: '视界终章 · 引力黑洞吸怪',
     descEn: 'Final rift · Gravity vortex',
-    castlePos: { x: 1165, y: 350 },
-    castleSignPos: { x: 1165, y: 216 },
-    heroStart: { x: 675, y: 355 },
+    castlePos: { x: 640, y: 355 },
+    castleSignPos: { x: 640, y: 221 },
+    gadgetPos: { x: 640, y: 495 },
+    heroStart: { x: 460, y: 355 },
     entryBadges: [
-      { x: 56, y: 166 },
-      { x: 56, y: 548 },
+      { x: 350, y: 68 },
+      { x: 1115, y: 616 },
     ],
     entryMarkers: [
-      { x: 62, y: 106, labelZh: '北翼视界', labelEn: 'North Horizon', unlockWave: 1 },
-      { x: 66, y: 488, labelZh: '南翼奇点', labelEn: 'South Rift', unlockWave: 1 },
+      { x: 442, y: 102, labelZh: '北翼视界', labelEn: 'North Horizon', unlockWave: 1 },
+      { x: 1012, y: 588, labelZh: '南翼奇点', labelEn: 'South Rift', unlockWave: 1 },
     ],
     sampledPaths: BLACKHOLE_SAMPLED_PATHS,
     pads: BLACKHOLE_TOWER_PADS,

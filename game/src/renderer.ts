@@ -719,7 +719,7 @@ function findCrossingCenter(paths: [SampledPath, SampledPath], stageId: string):
   if (bestCenter && bestDist < 42) {
     return bestCenter;
   }
-  return { x: 555, y: 360 };
+  return { x: 645, y: 190 };
 }
 
 function tangentAngleAt(pts: Vec2[], idx: number): number {
@@ -736,16 +736,16 @@ function findFurnaceJunctions(
   const p0 = paths[0].points;
   const p1 = paths[1].points;
 
-  // Locate central pinch where North Fiber Trunk & South GPU Trench squeeze closest (~390, 352)
+  // Locate central pinch where North & South server lanes squeeze closest
   let bestPinchDist = Infinity;
   let bestI = 0;
   let bestJ = 0;
   for (let i = 0; i < p0.length; i += 2) {
     const a = p0[i];
-    if (a.x < 290 || a.x > 490) continue;
+    if (a.x < 340 || a.x > 740) continue;
     for (let j = 0; j < p1.length; j += 2) {
       const b = p1[j];
-      if (b.x < 290 || b.x > 490) continue;
+      if (b.x < 340 || b.x > 740) continue;
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       if (d < bestPinchDist) {
         bestPinchDist = d;
@@ -851,7 +851,7 @@ function buildCombinedRoadPath2D(paths: SampledPath[]): Path2D | null {
 
 function buildFiberEdgeStrips(
   paths: [SampledPath, SampledPath],
-  castleX: number
+  castlePos: Vec2
 ): FiberEdgeStrip[] {
   const strips: FiberEdgeStrip[] = [];
   const edgeOffset = 23.5;
@@ -865,7 +865,7 @@ function buildFiberEdgeStrips(
       let current: Vec2[] = [];
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i];
-        if (p.x > castleX - 42) {
+        if (Math.hypot(p.x - castlePos.x, p.y - castlePos.y) < 58) {
           if (current.length >= 2) {
             strips.push({ points: current, laneIdx, side, path2d: buildPolylinePath2D(current) });
           }
@@ -891,10 +891,10 @@ function buildFiberEdgeStrips(
             insideOtherRoad = true;
             break;
           }
-        }
-        // On the shared Castle Gate straightaway, let Lane 0 own both clean outer fiber curbs
-        if (!insideOtherRoad && laneIdx === 1 && p.x > 1005) {
-          insideOtherRoad = true;
+          if (laneIdx === 1 && Math.hypot(p.x - op.x, p.y - op.y) < 16) {
+            insideOtherRoad = true;
+            break;
+          }
         }
 
         if (insideOtherRoad) {
@@ -916,7 +916,7 @@ function buildFiberEdgeStrips(
 
 function buildRoadEdgeStrips(
   paths: [SampledPath, SampledPath],
-  castleX: number,
+  castlePos: Vec2,
   edgeOffset: number
 ): FiberEdgeStrip[] {
   const strips: FiberEdgeStrip[] = [];
@@ -930,7 +930,7 @@ function buildRoadEdgeStrips(
       let current: Vec2[] = [];
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i];
-        if (p.x > castleX - 42) {
+        if (Math.hypot(p.x - castlePos.x, p.y - castlePos.y) < 58) {
           if (current.length >= 2) {
             strips.push({ points: current, laneIdx, side, path2d: buildPolylinePath2D(current) });
           }
@@ -1674,20 +1674,34 @@ export class GameRenderer {
     const arcticIceJoints: ArcticIceJoint[] = [];
     const blackholeWarpChevrons: BlackholeWarpChevron[] = [];
     const theme = getRoadTheme(stage);
+    const castle = stage.castlePos;
+    const nearCastle = (x: number, y: number, r = 64): boolean =>
+      Math.hypot(x - castle.x, y - castle.y) < r;
+    const onScreen = (x: number, y: number, m = 12): boolean =>
+      x >= -m && x <= LOGICAL_W + m && y >= -m && y <= LOGICAL_H + m;
+    const isMergedLane1 = (pIdx: number, x: number, y: number): boolean => {
+      if (pIdx !== 1) return false;
+      const pts0 = stage.sampledPaths[0].points;
+      for (let k = 0; k < pts0.length; k += 2) {
+        if (Math.hypot(x - pts0[k].x, y - pts0[k].y) < 18) return true;
+      }
+      return false;
+    };
+    const gp = stage.gadgetPos;
     const crossingCenter = findCrossingCenter(stage.sampledPaths, stage.id);
     const furnaceJunctions = findFurnaceJunctions(stage.sampledPaths, theme);
-    const studioPedestalCenter: Vec2 | null = theme === 'studio' ? { x: 620, y: 355 } : null;
-    const courtPlazaCenter: Vec2 | null = theme === 'court' ? { x: 490, y: 355 } : null;
-    const yachtHelipadCenter: Vec2 | null = theme === 'yacht' ? { x: 550, y: 355 } : null;
-    const moonPitCenter: Vec2 | null = theme === 'moon' ? { x: 575, y: 355 } : null;
-    const metaNexusCenter: Vec2 | null = theme === 'meta' ? { x: 570, y: 355 } : null;
-    const casinoRouletteCenter: Vec2 | null = theme === 'casino' ? { x: 565, y: 355 } : null;
-    const olympusAltarCenter: Vec2 | null = theme === 'olympus' ? { x: 565, y: 355 } : null;
-    const arcticVaultCenter: Vec2 | null = theme === 'arctic' ? { x: 565, y: 355 } : null;
-    const blackholeHorizonCenter: Vec2 | null = theme === 'blackhole' ? { x: 565, y: 355 } : null;
+    const studioPedestalCenter: Vec2 | null = theme === 'studio' ? (gp ?? { x: 640, y: 505 }) : null;
+    const courtPlazaCenter: Vec2 | null = theme === 'court' ? (gp ?? { x: 655, y: 310 }) : null;
+    const yachtHelipadCenter: Vec2 | null = theme === 'yacht' ? (gp ?? { x: 520, y: 360 }) : null;
+    const moonPitCenter: Vec2 | null = theme === 'moon' ? (gp ?? { x: 640, y: 352 }) : null;
+    const metaNexusCenter: Vec2 | null = theme === 'meta' ? (gp ?? { x: 640, y: 345 }) : null;
+    const casinoRouletteCenter: Vec2 | null = theme === 'casino' ? (gp ?? { x: 575, y: 385 }) : null;
+    const olympusAltarCenter: Vec2 | null = theme === 'olympus' ? (gp ?? { x: 575, y: 352 }) : null;
+    const arcticVaultCenter: Vec2 | null = theme === 'arctic' ? (gp ?? { x: 645, y: 355 }) : null;
+    const blackholeHorizonCenter: Vec2 | null = theme === 'blackhole' ? (gp ?? { x: 640, y: 495 }) : null;
     const fiberEdgeStrips =
       theme === 'furnace'
-        ? buildFiberEdgeStrips(stage.sampledPaths, stage.castlePos.x)
+        ? buildFiberEdgeStrips(stage.sampledPaths, stage.castlePos)
         : theme === 'studio' ||
             theme === 'yacht' ||
             theme === 'moon' ||
@@ -1696,7 +1710,7 @@ export class GameRenderer {
             theme === 'olympus' ||
             theme === 'arctic' ||
             theme === 'blackhole'
-          ? buildRoadEdgeStrips(stage.sampledPaths, stage.castlePos.x, 24.5)
+          ? buildRoadEdgeStrips(stage.sampledPaths, stage.castlePos, 24.5)
           : [];
 
     // Precompute deterministic road pebbles & stone flecks (exact Stage 1 meadow recipe preserved!)
@@ -1713,7 +1727,7 @@ export class GameRenderer {
         const off = (hash01(seed++) - 0.5) * 34;
         const px = pt.x + nx * off;
         const py = pt.y + ny * off;
-        if (px < 0 || px > stage.castlePos.x - 55) continue;
+        if (!onScreen(px, py, 0) || nearCastle(px, py, 64)) continue;
 
         roadPebbles.push({
           x: px,
@@ -1743,7 +1757,7 @@ export class GameRenderer {
           const gx = pt.x + nx * side * distOut + (hash01(gSeed++) - 0.5) * 6;
           const gy = pt.y + ny * side * distOut + (hash01(gSeed++) - 0.5) * 6;
 
-          if (gx < 26 || gx > stage.castlePos.x - 95 || gy < 62 || gy > LOGICAL_H - 48) continue;
+          if (gx < 26 || gx > LOGICAL_W - 26 || gy < 62 || gy > LOGICAL_H - 48 || nearCastle(gx, gy, 102)) continue;
           if (closestPointOnPaths(stage.sampledPaths, gx, gy).distToRoad < 29) continue;
           const nearPad = stage.pads.some((pad) => Math.hypot(pad.x - gx, pad.y - gy) < 46);
           if (nearPad) continue;
@@ -1774,7 +1788,8 @@ export class GameRenderer {
           rowToggle++;
 
           const pt = path.points[i];
-          if (pt.x < -12 || pt.x > stage.castlePos.x - 56) continue;
+          if (!onScreen(pt.x, pt.y) || nearCastle(pt.x, pt.y, 64)) continue;
+          if (isMergedLane1(pIdx, pt.x, pt.y)) continue;
           if (
             crossingCenter &&
             Math.hypot(pt.x - crossingCenter.x, pt.y - crossingCenter.y) < 47
@@ -1816,7 +1831,7 @@ export class GameRenderer {
       // Place warm amber wrought-iron lantern posts cleanly along road bends & X-crossing shoulders
       let lSeed = 2400;
       const tryPlaceLantern = (lx: number, ly: number, side: number): boolean => {
-        if (lx < 115 || lx > stage.castlePos.x - 125 || ly < 92 || ly > LOGICAL_H - 76) return false;
+        if (lx < 95 || lx > LOGICAL_W - 95 || ly < 92 || ly > LOGICAL_H - 76 || nearCastle(lx, ly, 118)) return false;
         if (closestPointOnPaths(stage.sampledPaths, lx, ly).distToRoad < 33) return false;
         if (stage.pads.some((pad) => Math.hypot(pad.x - lx, pad.y - ly) < 58)) return false;
         if (stage.entryMarkers.some((m) => Math.hypot(m.x - lx, m.y - ly) < 70)) return false;
@@ -1879,9 +1894,8 @@ export class GameRenderer {
           rowToggle++;
 
           const pt = path.points[i];
-          if (pt.x < -10 || pt.x > stage.castlePos.x - 54) continue;
-          // Avoid duplicating slabs on Lane 1 once merged into the Castle Gate straightaway
-          if (pIdx === 1 && pt.x > gateMerge.x - 14) continue;
+          if (!onScreen(pt.x, pt.y) || nearCastle(pt.x, pt.y, 64)) continue;
+          if (isMergedLane1(pIdx, pt.x, pt.y)) continue;
           // Keep circular clearing crisp around octagonal Castle Gate merge server plate
           if (Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 35) continue;
 
@@ -1914,7 +1928,7 @@ export class GameRenderer {
       // Place sleek obsidian fiber-optic beacon pylons along Stage 3 bends & central pinch shoulders
       let pSeed = 4800;
       const tryPlacePylon = (lx: number, ly: number, side: number): boolean => {
-        if (lx < 110 || lx > stage.castlePos.x - 120 || ly < 88 || ly > LOGICAL_H - 72) return false;
+        if (lx < 95 || lx > LOGICAL_W - 95 || ly < 88 || ly > LOGICAL_H - 72 || nearCastle(lx, ly, 118)) return false;
         if (closestPointOnPaths(stage.sampledPaths, lx, ly).distToRoad < 34) return false;
         if (stage.pads.some((pad) => Math.hypot(pad.x - lx, pad.y - ly) < 58)) return false;
         if (stage.entryMarkers.some((m) => Math.hypot(m.x - lx, m.y - ly) < 72)) return false;
@@ -1956,6 +1970,7 @@ export class GameRenderer {
     // Bespoke Stage 4 ('studio' — Livestream Studio Backlot) rubber cable crossing bands along dark-slate corridors
     if (theme === 'studio') {
       let cabSeed = 6100;
+      const studCenter = studioPedestalCenter ?? { x: 640, y: 505 };
       for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
         const path = stage.sampledPaths[pIdx];
         let nextDist = pIdx === 0 ? 185 : 230;
@@ -1963,10 +1978,9 @@ export class GameRenderer {
           const d = path.cumDist[i];
           if (d < nextDist) continue;
           const pt = path.points[i];
-          if (pt.x < 120 || pt.x > stage.castlePos.x - 110) continue;
-          if (pIdx === 1 && pt.x > 840) continue;
-          if (Math.hypot(pt.x - 620, pt.y - 355) < 76) continue;
-          if (Math.hypot(pt.x - 880, pt.y - 348) < 52) continue;
+          if (!onScreen(pt.x, pt.y, -40) || nearCastle(pt.x, pt.y, 95)) continue;
+          if (isMergedLane1(pIdx, pt.x, pt.y)) continue;
+          if (Math.hypot(pt.x - studCenter.x, pt.y - studCenter.y) < 76) continue;
 
           const prev = path.points[Math.max(0, i - 2)];
           const next = path.points[Math.min(path.points.length - 1, i + 2)];
@@ -1986,8 +2000,7 @@ export class GameRenderer {
     // Bespoke Stage 5 ('court' — Grand Capitol Courthouse Plaza) ivory-gold marble flagstones & velvet-rope stanchions
     if (theme === 'court') {
       let mSeed = 7200;
-      const plaza = courtPlazaCenter ?? { x: 490, y: 355 };
-      const gateMerge = { x: 995, y: 350 };
+      const plaza = courtPlazaCenter ?? { x: 655, y: 310 };
       for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
         const path = stage.sampledPaths[pIdx];
         let nextSlabDist = 16;
@@ -1999,10 +2012,9 @@ export class GameRenderer {
           rowToggle++;
 
           const pt = path.points[i];
-          if (pt.x < -12 || pt.x > stage.castlePos.x - 54) continue;
-          if (pIdx === 1 && pt.x > gateMerge.x - 14) continue;
+          if (!onScreen(pt.x, pt.y) || nearCastle(pt.x, pt.y, 64)) continue;
+          if (isMergedLane1(pIdx, pt.x, pt.y)) continue;
           if (Math.hypot(pt.x - plaza.x, pt.y - plaza.y) < 47) continue;
-          if (Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34) continue;
 
           const prev = path.points[Math.max(0, i - 1)];
           const next = path.points[Math.min(path.points.length - 1, i + 1)];
@@ -2016,7 +2028,6 @@ export class GameRenderer {
             const sx = pt.x + nx * latOff + Math.cos(ang) * jitterT;
             const sy = pt.y + ny * latOff + Math.sin(ang) * jitterT;
             if (Math.hypot(sx - plaza.x, sy - plaza.y) < 44) continue;
-            if (Math.hypot(sx - gateMerge.x, sy - gateMerge.y) < 32) continue;
             cobbleSlabs.push({
               x: sx,
               y: sy,
@@ -2037,15 +2048,13 @@ export class GameRenderer {
         { x1: 540, y1: 108, x2: 626, y2: 108 },
         { x1: 874, y1: 118, x2: 954, y2: 132 },
         { x1: 128, y1: 604, x2: 204, y2: 604 },
-        { x1: 544, y1: 608, x2: 630, y2: 608 },
-        { x1: 874, y1: 598, x2: 954, y2: 582 },
+        { x1: 1070, y1: 604, x2: 1150, y2: 604 },
       ];
       const isClearStanchion = (px: number, py: number): boolean => {
-        if (px < 70 || px > stage.castlePos.x - 115 || py < 74 || py > LOGICAL_H - 54) return false;
+        if (px < 70 || px > LOGICAL_W - 70 || py < 74 || py > LOGICAL_H - 54 || nearCastle(px, py, 110)) return false;
         if (closestPointOnPaths(stage.sampledPaths, px, py).distToRoad < 35) return false;
         if (stage.pads.some((pad) => Math.hypot(pad.x - px, pad.y - py) < 54)) return false;
-        if (Math.hypot(px - 741, py - 338) < 92) return false;
-        if (Math.hypot(px - 490, py - 355) < 74) return false;
+        if (Math.hypot(px - plaza.x, py - plaza.y) < 74) return false;
         return true;
       };
       for (const pair of candidateRopes) {
@@ -2064,8 +2073,7 @@ export class GameRenderer {
     // Bespoke Stage 6 ('yacht' — Sunset IPO Superyacht) teak promenade deck planking seams & brass nautical cleats
     if (theme === 'yacht') {
       let ySeed = 8300;
-      const helipad = yachtHelipadCenter ?? { x: 550, y: 355 };
-      const gateMerge = { x: 1015, y: 350 };
+      const helipad = yachtHelipadCenter ?? { x: 520, y: 360 };
       for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
         const path = stage.sampledPaths[pIdx];
         let nextSeamDist = 18;
@@ -2077,10 +2085,9 @@ export class GameRenderer {
           seamIdx++;
 
           const pt = path.points[i];
-          if (pt.x < -10 || pt.x > stage.castlePos.x - 52) continue;
-          if (pIdx === 1 && pt.x > gateMerge.x - 14) continue;
+          if (!onScreen(pt.x, pt.y) || nearCastle(pt.x, pt.y, 64)) continue;
+          if (isMergedLane1(pIdx, pt.x, pt.y)) continue;
           if (Math.hypot(pt.x - helipad.x, pt.y - helipad.y) < 54) continue;
-          if (Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34) continue;
 
           const prev = path.points[Math.max(0, i - 1)];
           const next = path.points[Math.min(path.points.length - 1, i + 1)];
@@ -2104,8 +2111,8 @@ export class GameRenderer {
           const d = path.cumDist[i];
           if (d < nextCleatDist) continue;
           const pt = path.points[i];
-          if (pt.x < 95 || pt.x > stage.castlePos.x - 115) continue;
-          if (pIdx === 1 && pt.x > gateMerge.x - 36) continue;
+          if (pt.x < 75 || pt.x > LOGICAL_W - 75 || nearCastle(pt.x, pt.y, 110)) continue;
+          if (isMergedLane1(pIdx, pt.x, pt.y)) continue;
           if (Math.hypot(pt.x - helipad.x, pt.y - helipad.y) < 82) continue;
 
           const prev = path.points[Math.max(0, i - 2)];
@@ -2133,8 +2140,7 @@ export class GameRenderer {
     // Bespoke Stage 7 ('moon' — Midnight Rocket Launchpad) brushed titanium-slate crawlerway slabs, heavy blast-plate seams & sequential cyan runway lights!
     if (theme === 'moon') {
       let mSeed = 9400;
-      const pit = moonPitCenter ?? { x: 575, y: 355 };
-      const gateMerge = { x: 1022, y: 350 };
+      const pit = moonPitCenter ?? { x: 640, y: 352 };
       for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
         const path = stage.sampledPaths[pIdx];
         let nextSlabDist = 18;
@@ -2145,8 +2151,8 @@ export class GameRenderer {
         for (let i = 1; i < path.points.length - 1; i++) {
           const d = path.cumDist[i];
           const pt = path.points[i];
-          if (pt.x < -10 || pt.x > stage.castlePos.x - 52) continue;
-          if (pIdx === 1 && pt.x > gateMerge.x - 16) continue;
+          if (!onScreen(pt.x, pt.y) || nearCastle(pt.x, pt.y, 64)) continue;
+          if (isMergedLane1(pIdx, pt.x, pt.y)) continue;
           const prev = path.points[Math.max(0, i - 1)];
           const next = path.points[Math.min(path.points.length - 1, i + 1)];
           const ang = Math.atan2(next.y - prev.y, next.x - prev.x);
@@ -2154,9 +2160,8 @@ export class GameRenderer {
           const ny = Math.cos(ang);
 
           const nearPit = Math.hypot(pt.x - pit.x, pt.y - pit.y) < 58;
-          const nearMerge = Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34;
 
-          if (d >= nextSlabDist && !nearPit && !nearMerge) {
+          if (d >= nextSlabDist && !nearPit) {
             nextSlabDist = d + 24 + hash01(mSeed++) * 4;
             rowToggle++;
             const offsets = rowToggle % 2 === 0 ? [-10.5, 10.5] : [-12, 0, 12];
@@ -2177,7 +2182,7 @@ export class GameRenderer {
             }
           }
 
-          if (d >= nextSeamDist && !nearPit && !nearMerge) {
+          if (d >= nextSeamDist && !nearPit) {
             nextSeamDist = d + 46 + hash01(mSeed++) * 10;
             moonBlastSeams.push({
               x: pt.x,
@@ -2188,7 +2193,7 @@ export class GameRenderer {
             });
           }
 
-          if (d >= nextLightDist && pt.x > 28 && pt.x < stage.castlePos.x - 62) {
+          if (d >= nextLightDist && pt.x > 28 && pt.x < LOGICAL_W - 28 && !nearCastle(pt.x, pt.y, 72)) {
             nextLightDist = d + 62;
             lightOrder++;
             if (Math.hypot(pt.x - pit.x, pt.y - pit.y) >= 64) {
@@ -2217,9 +2222,7 @@ export class GameRenderer {
     // Bespoke Stage 8 ('meta' — Neon Cyber-Grid VR Metaverse Sanctuary) glowing hexagonal grid seams & VR Portal Arch Rings!
     if (theme === 'meta') {
       let xSeed = 11200;
-      const nexus = metaNexusCenter ?? { x: 570, y: 355 };
-      const gateMerge = { x: 1022, y: 350 };
-      const portalTargetXs = [265, 835];
+      const nexus = metaNexusCenter ?? { x: 640, y: 345 };
 
       for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
         const path = stage.sampledPaths[pIdx];
@@ -2229,17 +2232,16 @@ export class GameRenderer {
         for (let i = 1; i < path.points.length - 1; i++) {
           const d = path.cumDist[i];
           const pt = path.points[i];
-          if (pt.x < -8 || pt.x > stage.castlePos.x - 52) continue;
-          if (pIdx === 1 && pt.x > gateMerge.x - 16) continue;
+          if (!onScreen(pt.x, pt.y) || nearCastle(pt.x, pt.y, 64)) continue;
+          if (isMergedLane1(pIdx, pt.x, pt.y)) continue;
 
           const prev = path.points[Math.max(0, i - 1)];
           const next = path.points[Math.min(path.points.length - 1, i + 1)];
           const ang = Math.atan2(next.y - prev.y, next.x - prev.x);
 
           const nearNexus = Math.hypot(pt.x - nexus.x, pt.y - nexus.y) < 62;
-          const nearMerge = Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34;
 
-          if (d >= nextSeamDist && !nearNexus && !nearMerge) {
+          if (d >= nextSeamDist && !nearNexus) {
             nextSeamDist = d + 34;
             seamCount++;
             metaHexSeams.push({
@@ -2252,21 +2254,22 @@ export class GameRenderer {
           }
         }
 
-        // Place animated VR Portal Arch Rings cleanly along north & south loop transition segments
-        for (let ptIdx = 0; ptIdx < portalTargetXs.length; ptIdx++) {
-          const targetX = portalTargetXs[ptIdx];
+        // Place animated VR Portal Arch Rings cleanly along each PCB bus at 30% & 66% path distance
+        for (const frac of [0.3, 0.66]) {
+          const targetDist = path.totalLength * frac;
           let bestIdx = -1;
           let bestDiff = Infinity;
-          for (let i = 2; i < path.points.length - 2; i++) {
+          for (let i = 4; i < path.points.length - 4; i++) {
             const p = path.points[i];
-            if (Math.hypot(p.x - nexus.x, p.y - nexus.y) < 88) continue;
-            const diff = Math.abs(p.x - targetX);
+            if (nearCastle(p.x, p.y, 92) || Math.hypot(p.x - nexus.x, p.y - nexus.y) < 82) continue;
+            if (isMergedLane1(pIdx, p.x, p.y)) continue;
+            const diff = Math.abs(path.cumDist[i] - targetDist);
             if (diff < bestDiff) {
               bestDiff = diff;
               bestIdx = i;
             }
           }
-          if (bestIdx >= 0 && bestDiff < 48) {
+          if (bestIdx >= 0 && bestDiff < 95) {
             const pt = path.points[bestIdx];
             const prev = path.points[Math.max(0, bestIdx - 2)];
             const next = path.points[Math.min(path.points.length - 1, bestIdx + 2)];
@@ -2275,7 +2278,7 @@ export class GameRenderer {
               y: pt.y,
               ang: Math.atan2(next.y - prev.y, next.x - prev.x),
               laneIdx: pIdx,
-              phase: hash01(xSeed++) * Math.PI * 2 + ptIdx * 1.4,
+              phase: hash01(xSeed++) * Math.PI * 2,
             });
           }
         }
@@ -2284,8 +2287,7 @@ export class GameRenderer {
 
     // Bespoke Stage 9 ('casino' — Vegas IPO High-Roller Casino): brass floor inlays & warm marquee chase-bulbs flanking the velvet promenade!
     if (theme === 'casino') {
-      const roulette = casinoRouletteCenter ?? { x: 565, y: 355 };
-      const gateMerge = { x: 1020, y: 350 };
+      const roulette = casinoRouletteCenter ?? { x: 575, y: 385 };
       for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
         const path = stage.sampledPaths[pIdx];
         const otherPts = stage.sampledPaths[pIdx === 0 ? 1 : 0].points;
@@ -2297,8 +2299,8 @@ export class GameRenderer {
         for (let i = 1; i < path.points.length - 1; i++) {
           const d = path.cumDist[i];
           const pt = path.points[i];
-          if (pt.x < -8 || pt.x > stage.castlePos.x - 52) continue;
-          if (pIdx === 1 && pt.x > gateMerge.x - 16) continue;
+          if (!onScreen(pt.x, pt.y) || nearCastle(pt.x, pt.y, 64)) continue;
+          if (isMergedLane1(pIdx, pt.x, pt.y)) continue;
 
           const prev = path.points[Math.max(0, i - 1)];
           const next = path.points[Math.min(path.points.length - 1, i + 1)];
@@ -2307,9 +2309,8 @@ export class GameRenderer {
           const ny = Math.cos(ang);
 
           const nearRoulette = Math.hypot(pt.x - roulette.x, pt.y - roulette.y) < 62;
-          const nearMerge = Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34;
 
-          if (d >= nextInlayDist && !nearRoulette && !nearMerge) {
+          if (d >= nextInlayDist && !nearRoulette) {
             nextInlayDist = d + 38;
             inlayCount++;
             casinoBrassInlays.push({
@@ -2320,7 +2321,7 @@ export class GameRenderer {
             });
           }
 
-          if (d >= nextBulbDist && pt.x > 26 && pt.x < stage.castlePos.x - 62) {
+          if (d >= nextBulbDist && pt.x > 26 && pt.x < LOGICAL_W - 26 && !nearCastle(pt.x, pt.y, 72)) {
             nextBulbDist = d + 54;
             bulbOrder++;
             if (Math.hypot(pt.x - roulette.x, pt.y - roulette.y) >= 64) {
@@ -2347,8 +2348,7 @@ export class GameRenderer {
 
     // Bespoke Stage 10 ('olympus' — Cloud Olympus Grand Finale): sunlit ivory-marble alabaster tile seams & gilded temple inlays!
     if (theme === 'olympus') {
-      const altar = olympusAltarCenter ?? { x: 565, y: 355 };
-      const gateMerge = { x: 1022, y: 350 };
+      const altar = olympusAltarCenter ?? { x: 575, y: 352 };
       for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
         const path = stage.sampledPaths[pIdx];
         let nextSeamDist = 24;
@@ -2357,13 +2357,12 @@ export class GameRenderer {
         for (let i = 1; i < path.points.length - 1; i++) {
           const d = path.cumDist[i];
           const pt = path.points[i];
-          if (pt.x < -8 || pt.x > stage.castlePos.x - 52) continue;
-          if (pIdx === 1 && pt.x > gateMerge.x - 16) continue;
+          if (!onScreen(pt.x, pt.y) || nearCastle(pt.x, pt.y, 64)) continue;
+          if (isMergedLane1(pIdx, pt.x, pt.y)) continue;
 
           const nearAltar = Math.hypot(pt.x - altar.x, pt.y - altar.y) < 62;
-          const nearMerge = Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34;
 
-          if (d >= nextSeamDist && !nearAltar && !nearMerge) {
+          if (d >= nextSeamDist && !nearAltar) {
             nextSeamDist = d + 28;
             seamIdx++;
             const prev = path.points[Math.max(0, i - 1)];
@@ -2384,8 +2383,7 @@ export class GameRenderer {
     // Bespoke Stage 11 ('arctic' — Aurora Borealis Tax Glacier): translucent sapphire-ice & frosted-silver glacial flagstones + subtle blue ice-crack joints!
     if (theme === 'arctic') {
       let aSeed = 13100;
-      const vault = arcticVaultCenter ?? { x: 565, y: 355 };
-      const gateMerge = { x: 1022, y: 350 };
+      const vault = arcticVaultCenter ?? { x: 645, y: 355 };
       for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
         const path = stage.sampledPaths[pIdx];
         let nextSlabDist = 18;
@@ -2396,12 +2394,11 @@ export class GameRenderer {
         for (let i = 1; i < path.points.length - 1; i++) {
           const d = path.cumDist[i];
           const pt = path.points[i];
-          if (pt.x < -8 || pt.x > stage.castlePos.x - 52) continue;
-          if (pIdx === 1 && pt.x > gateMerge.x - 16) continue;
+          if (!onScreen(pt.x, pt.y) || nearCastle(pt.x, pt.y, 64)) continue;
+          if (isMergedLane1(pIdx, pt.x, pt.y)) continue;
 
           const nearVault = Math.hypot(pt.x - vault.x, pt.y - vault.y) < 62;
-          const nearMerge = Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34;
-          if (nearVault || nearMerge) continue;
+          if (nearVault) continue;
 
           const prev = path.points[Math.max(0, i - 1)];
           const next = path.points[Math.min(path.points.length - 1, i + 1)];
@@ -2448,8 +2445,7 @@ export class GameRenderer {
 
     // Bespoke Stage 12 ('blackhole' — Cosmic Event-Horizon Singularity): glowing golden gravitational warp chevrons along obsidian-starfield walkway!
     if (theme === 'blackhole') {
-      const horizon = blackholeHorizonCenter ?? { x: 565, y: 355 };
-      const gateMerge = { x: 1022, y: 350 };
+      const horizon = blackholeHorizonCenter ?? { x: 640, y: 495 };
       for (let pIdx = 0; pIdx < stage.sampledPaths.length; pIdx++) {
         const path = stage.sampledPaths[pIdx];
         let nextChevDist = 34;
@@ -2459,10 +2455,9 @@ export class GameRenderer {
           const d = path.cumDist[i];
           if (d < nextChevDist) continue;
           const pt = path.points[i];
-          if (pt.x < 10 || pt.x > stage.castlePos.x - 54) continue;
-          if (pIdx === 1 && pt.x > gateMerge.x - 16) continue;
+          if (!onScreen(pt.x, pt.y) || nearCastle(pt.x, pt.y, 66)) continue;
+          if (isMergedLane1(pIdx, pt.x, pt.y)) continue;
           if (Math.hypot(pt.x - horizon.x, pt.y - horizon.y) < 66) continue;
-          if (Math.hypot(pt.x - gateMerge.x, pt.y - gateMerge.y) < 34) continue;
 
           nextChevDist = d + 48;
           chevIdx++;
@@ -2625,13 +2620,13 @@ export class GameRenderer {
         radius: e.radius,
       });
     }
-    const castleGateX = engine.getStage().castlePos.x - 42;
+    const castlePos = engine.getStage().castlePos;
     for (const [id, snap] of this.prevEnemiesSnap.entries()) {
       if (!activeEnemyIds.has(id)) {
         this.prevEnemiesSnap.delete(id);
         this.prevEnemyFlash.delete(id);
         // Spawn knockback spin + comic puff for defeated enemies (skip enemies that reached castle gate)
-        if (snap.x < castleGateX) {
+        if (Math.hypot(snap.x - castlePos.x, snap.y - castlePos.y) > 72) {
           const spriteW = snap.isBoss
             ? (snap.kind as string) === 'omega'
               ? 108
@@ -4165,14 +4160,17 @@ export class GameRenderer {
         0.06
       );
       if (pitGlow) {
+        const px = stage.gadgetPos?.x ?? 640;
+        const py = stage.gadgetPos?.y ?? 352;
         ctx.globalAlpha = 0.74 + 0.26 * Math.sin(animT * 2.8);
-        ctx.drawImage(pitGlow, 575 - 115, 355 - 115, 230, 230);
+        ctx.drawImage(pitGlow, px - 115, py - 115, 230, 230);
       }
       if (cyanGantry) {
+        const gx = stage.gadgetPos?.x ?? 640;
         ctx.globalAlpha = 0.72 + 0.28 * Math.sin(animT * 1.9 + 0.8);
-        ctx.drawImage(cyanGantry, 575 - 150, 54 - 90, 300, 180);
+        ctx.drawImage(cyanGantry, gx - 150, 54 - 90, 300, 180);
         ctx.globalAlpha = 0.68 + 0.32 * Math.sin(animT * 2.2 + 2.4);
-        ctx.drawImage(cyanGantry, 575 - 150, 662 - 90, 300, 180);
+        ctx.drawImage(cyanGantry, gx - 150, 662 - 90, 300, 180);
       }
       ctx.restore();
       return;
@@ -4276,8 +4274,10 @@ export class GameRenderer {
         ctx.drawImage(sunsetLens, 1085 - 210, 74 - 165, 420, 330);
       }
       if (champagneGlow) {
+        const gx = stage.gadgetPos?.x ?? 520;
+        const gy = stage.gadgetPos?.y ?? 360;
         ctx.globalAlpha = 0.72 + 0.28 * Math.sin(animT * 1.9 + 1.1);
-        ctx.drawImage(champagneGlow, 550 - 115, 355 - 115, 230, 230);
+        ctx.drawImage(champagneGlow, gx - 115, gy - 115, 230, 230);
       }
       ctx.restore();
       return;
@@ -5214,7 +5214,7 @@ export class GameRenderer {
     ]);
 
     ctx.save();
-    const cx = 565;
+    const cx = 640;
     const cy = 355;
     for (const m of BLACKHOLE_STARDUST_MOTES) {
       const a = m.phase + t * m.orbitSpeed;
@@ -6794,8 +6794,9 @@ export class GameRenderer {
 
       // Fine pale-gold & bronze stone speckles along courthouse flagstones
       sctx.save();
+      const courtCenter = scenery.courtPlazaCenter ?? { x: 655, y: 310 };
       for (const pb of scenery.roadPebbles) {
-        if (Math.hypot(pb.x - 490, pb.y - 355) < 48) continue;
+        if (Math.hypot(pb.x - courtCenter.x, pb.y - courtCenter.y) < 48) continue;
         sctx.save();
         sctx.translate(pb.x, pb.y);
         sctx.rotate(pb.rot);
@@ -9427,26 +9428,50 @@ export class GameRenderer {
     for (let laneIdx = 0; laneIdx < stage.entryMarkers.length; laneIdx++) {
       const marker = stage.entryMarkers[laneIdx];
       const badge = stage.entryBadges[laneIdx];
-      const gateY = stage.sampledPaths[laneIdx]?.points[0]?.y ?? badge.y;
+      const p0 = stage.sampledPaths[laneIdx]?.points[0] ?? badge;
       const unlocked = marker.unlockWave <= 1 || engine.waveIndex >= marker.unlockWave;
       const vipOnLane = engine.vips.some((v) => !v.fleeing && v.lane === laneIdx);
 
-      drawGateMarkers(gateY, unlocked, vipOnLane, laneIdx);
+      // Adapt entry bollards cleanly to Left, Right, Top, or Bottom map edges
+      const isRightEdge = p0.x > LOGICAL_W - 20;
+      const isTopEdge = p0.y < 20;
+      const isBottomEdge = p0.y > LOGICAL_H - 20;
+      ctx.save();
+      if (isRightEdge) {
+        ctx.translate(LOGICAL_W, 0);
+        ctx.scale(-1, 1);
+        drawGateMarkers(p0.y, unlocked, vipOnLane, laneIdx);
+      } else if (isTopEdge) {
+        ctx.translate(p0.x, 54);
+        ctx.rotate(Math.PI / 2);
+        ctx.translate(0, -p0.y);
+        drawGateMarkers(p0.y, unlocked, vipOnLane, laneIdx);
+      } else if (isBottomEdge) {
+        ctx.translate(p0.x, LOGICAL_H - 58);
+        ctx.rotate(-Math.PI / 2);
+        ctx.translate(0, -p0.y);
+        drawGateMarkers(p0.y, unlocked, vipOnLane, laneIdx);
+      } else {
+        drawGateMarkers(p0.y, unlocked, vipOnLane, laneIdx);
+      }
+      ctx.restore();
 
       const label = unlocked
         ? translate(engine.lang, `stage.${stage.id}.entry${laneIdx}`)
         : translate(engine.lang, 'stage.unlockWave', { n: marker.unlockWave });
-      drawSign(marker.x, marker.y, label, unlocked, laneIdx);
+      const clampedSignX = Math.max(76, Math.min(LOGICAL_W - 102, marker.x));
+      const clampedSignY = Math.max(92, Math.min(LOGICAL_H - 96, marker.y));
+      drawSign(clampedSignX, clampedSignY, label, unlocked, laneIdx);
 
       // Bouncing golden "VIP" preview glow banner when a VIP is on this lane
       if (vipOnLane) {
         if (stage.id === 'meadow') {
           this.drawVipLanePreviewGlow(engine, laneIdx === 0 ? 108 : 168, laneIdx === 0 ? 264 : 438);
         } else {
-          const vx = Math.min(LOGICAL_W - 76, badge.x + 56);
+          const vx = Math.max(76, Math.min(LOGICAL_W - 76, isRightEdge ? badge.x - 56 : badge.x + 56));
           const vy = Math.max(
             92,
-            Math.min(LOGICAL_H - 104, badge.y + (laneIdx === 0 ? 54 : 48))
+            Math.min(LOGICAL_H - 104, isBottomEdge ? badge.y - 48 : badge.y + 48)
           );
           this.drawVipLanePreviewGlow(engine, vx, vy);
         }
@@ -9799,8 +9824,14 @@ export class GameRenderer {
 
     const maxLen = 138;
     const len = Math.max(14, maxLen * unroll);
-    const rightX = stage.castlePos.x - 16;
-    const leftX = rightX - len;
+    const isLeftCastle = stage.castlePos.x < 360;
+    const isCenterCastle = stage.castlePos.x >= 360 && stage.castlePos.x <= 920;
+    const leftX = isLeftCastle
+      ? stage.castlePos.x + 16
+      : isCenterCastle
+        ? stage.castlePos.x - len * 0.5
+        : stage.castlePos.x - 16 - len;
+    const rightX = leftX + len;
     const cy = stage.castlePos.y + 6;
     const halfH = 18;
 

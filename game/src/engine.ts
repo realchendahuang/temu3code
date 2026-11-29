@@ -941,147 +941,148 @@ export class GameEngine {
   }
 
   private createInitialStageGadget(): StageGadgetState | null {
+    const gp = this.getStage().gadgetPos;
     if (this.stageId === 'bridge') {
       return {
         kind: 'roadblock',
-        x: 555,
-        y: 315,
+        x: gp?.x ?? 645,
+        y: gp?.y ?? 190,
         cost: 45,
         cd: 0,
         maxCd: 24,
         activeTimer: 0,
         maxActive: 4.8,
-        radius: 120,
+        radius: 130,
       };
     }
     if (this.stageId === 'furnace') {
       return {
         kind: 'reboot',
-        x: 640,
-        y: 218,
+        x: gp?.x ?? 645,
+        y: gp?.y ?? 352,
         cost: 30,
         cd: 0,
         maxCd: 26,
         activeTimer: 0,
         maxActive: 2.4,
-        radius: 250,
+        radius: 255,
       };
     }
     if (this.stageId === 'studio') {
       return {
         kind: 'spotlight',
-        x: 620,
-        y: 355,
+        x: gp?.x ?? 640,
+        y: gp?.y ?? 505,
         cost: 40,
         cd: 0,
         maxCd: 22,
         activeTimer: 0,
         maxActive: 7.0,
-        radius: 220,
+        radius: 245,
       };
     }
     if (this.stageId === 'court') {
       return {
         kind: 'filibuster',
-        x: 490,
-        y: 355,
+        x: gp?.x ?? 655,
+        y: gp?.y ?? 310,
         cost: 50,
         cd: 0,
         maxCd: 26,
         activeTimer: 0,
         maxActive: 4.8,
-        radius: 195,
+        radius: 205,
       };
     }
     if (this.stageId === 'yacht') {
       return {
         kind: 'champagne',
-        x: 550,
-        y: 355,
+        x: gp?.x ?? 520,
+        y: gp?.y ?? 360,
         cost: 45,
         cd: 0,
         maxCd: 23,
         activeTimer: 0,
         maxActive: 4.0,
-        radius: 210,
+        radius: 225,
       };
     }
     if (this.stageId === 'moon') {
       return {
         kind: 'thruster',
-        x: 575,
-        y: 355,
+        x: gp?.x ?? 640,
+        y: gp?.y ?? 352,
         cost: 55,
         cd: 0,
         maxCd: 25,
         activeTimer: 0,
         maxActive: 3.8,
-        radius: 215,
+        radius: 240,
       };
     }
     if (this.stageId === 'meta') {
       return {
         kind: 'killswitch',
-        x: 570,
-        y: 355,
+        x: gp?.x ?? 640,
+        y: gp?.y ?? 345,
         cost: 55,
         cd: 0,
         maxCd: 25,
         activeTimer: 0,
         maxActive: 4.2,
-        radius: 220,
+        radius: 230,
       };
     }
     if (this.stageId === 'casino') {
       return {
         kind: 'slot',
-        x: 565,
-        y: 355,
+        x: gp?.x ?? 575,
+        y: gp?.y ?? 385,
         cost: 40,
         cd: 0,
         maxCd: 22,
         activeTimer: 0,
         maxActive: 5.0,
-        radius: 230,
+        radius: 235,
       };
     }
     if (this.stageId === 'olympus') {
       return {
         kind: 'zeus',
-        x: 565,
-        y: 355,
+        x: gp?.x ?? 575,
+        y: gp?.y ?? 352,
         cost: 60,
         cd: 0,
         maxCd: 26,
         activeTimer: 0,
         maxActive: 3.5,
-        radius: 240,
+        radius: 245,
       };
     }
     if (this.stageId === 'arctic') {
       return {
         kind: 'freeze',
-        x: 565,
-        y: 355,
+        x: gp?.x ?? 645,
+        y: gp?.y ?? 355,
         cost: 50,
         cd: 0,
         maxCd: 24,
         activeTimer: 0,
         maxActive: 4.2,
-        radius: 235,
+        radius: 245,
       };
     }
     if (this.stageId === 'blackhole') {
       return {
         kind: 'vortex',
-        x: 565,
-        y: 355,
+        x: gp?.x ?? 640,
+        y: gp?.y ?? 495,
         cost: 65,
         cd: 0,
         maxCd: 27,
         activeTimer: 0,
         maxActive: 4.5,
-        radius: 250,
+        radius: 260,
       };
     }
     return null;
@@ -2627,9 +2628,8 @@ export class GameEngine {
 
   public moveHeroTo(x: number, y: number): void {
     if (!this.hero.alive) return;
-    const maxX = Math.max(40, this.getStage().castlePos.x - 55);
-    const clampedX = Math.max(40, Math.min(maxX, x));
-    const clampedY = Math.max(70, Math.min(660, y));
+    const clampedX = Math.max(42, Math.min(1238, x));
+    const clampedY = Math.max(70, Math.min(642, y));
     this.hero.targetX = clampedX;
     this.hero.targetY = clampedY;
 
@@ -4801,9 +4801,8 @@ export class GameEngine {
           h.targetX = h.x;
           h.targetY = h.y;
         } else {
-          const maxX = Math.max(40, this.getStage().castlePos.x - 55);
-          h.targetX = Math.max(40, Math.min(maxX, chased.x - 16));
-          h.targetY = Math.max(70, Math.min(660, chased.y + 8));
+          h.targetX = Math.max(42, Math.min(1238, chased.x));
+          h.targetY = Math.max(70, Math.min(642, chased.y + 8));
         }
       } else {
         this.heroChaseVipId = null;
