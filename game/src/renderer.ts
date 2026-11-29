@@ -9244,7 +9244,7 @@ export class GameRenderer {
         ctx.fillRect(-1, 4, 2, 18);
 
         // Sleek midnight-styled beveled arrow signboard (auto-sized for all 18 languages)
-        const signFont = '800 11px system-ui, -apple-system, sans-serif';
+        const signFont = '700 11px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
         ctx.font = signFont;
         const textW = ctx.measureText(label).width;
         const leftX = -48;
@@ -9339,7 +9339,7 @@ export class GameRenderer {
       ctx.strokeRect(-4, -2, 8, 28);
 
       // Arrow-tipped signboard (auto-sized for all 18 languages)
-      const signFont = '800 11px system-ui, -apple-system, sans-serif';
+      const signFont = '700 11px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
       ctx.font = signFont;
       const textW = ctx.measureText(label).width;
       const leftX = -43;
@@ -10976,7 +10976,7 @@ export class GameRenderer {
         : nameLbl !== 'gadget.filibuster.name'
           ? nameLbl
           : 'FINE PRINT';
-    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    const labelFont = '700 9.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
     ctx.font = labelFont;
     const pillW = Math.max(54, Math.min(126, Math.ceil(ctx.measureText(labelText).width) + 14));
     const pillH = 16;
@@ -11003,7 +11003,7 @@ export class GameRenderer {
     // Bottom row flanking badges: Cooldown pill (left) + Price pill (right), clear of center wax seal!
     const badgeY = (r - 3) * scale;
     const badgeH = 16;
-    const badgeFont = '900 10px monospace';
+    const badgeFont = '700 10px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
     ctx.font = badgeFont;
 
     if (g.cd > 0) {
@@ -11079,7 +11079,7 @@ export class GameRenderer {
         : nameLbl !== 'gadget.champagne.name'
           ? nameLbl
           : 'CHAMPAGNE';
-    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    const labelFont = '700 9.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
     ctx.font = labelFont;
     const pillW = Math.max(58, Math.min(130, Math.ceil(ctx.measureText(labelText).width) + 14));
     const pillH = 16;
@@ -11106,7 +11106,7 @@ export class GameRenderer {
     // Bottom flanking pills: Cooldown (left) + Price $45 (right) always legible over foam!
     const badgeY = (r - 3) * scale;
     const badgeH = 16;
-    const badgeFont = '900 10px monospace';
+    const badgeFont = '700 10px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
     ctx.font = badgeFont;
 
     if (g.cd > 0) {
@@ -11182,7 +11182,7 @@ export class GameRenderer {
         : nameLbl !== 'gadget.thruster.name'
           ? nameLbl
           : 'THRUSTER';
-    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    const labelFont = '700 9.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
     ctx.font = labelFont;
     const pillW = Math.max(58, Math.min(130, Math.ceil(ctx.measureText(labelText).width) + 14));
     const pillH = 16;
@@ -11209,7 +11209,7 @@ export class GameRenderer {
     // Bottom flanking pills: Cooldown (left) + Price $55 (right) always legible above active plasma!
     const badgeY = (r - 3) * scale;
     const badgeH = 16;
-    const badgeFont = '900 10px monospace';
+    const badgeFont = '700 10px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
     ctx.font = badgeFont;
 
     if (g.cd > 0) {
@@ -11285,7 +11285,7 @@ export class GameRenderer {
         : nameLbl !== 'gadget.killswitch.name'
           ? nameLbl
           : 'KILL-SWITCH';
-    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    const labelFont = '700 9.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
     ctx.font = labelFont;
     const pillW = Math.max(60, Math.min(134, Math.ceil(ctx.measureText(labelText).width) + 14));
     const pillH = 16;
@@ -11312,7 +11312,7 @@ export class GameRenderer {
     // Bottom flanking pills: Cooldown (left) + Price $55 (right) always legible above glitch waves!
     const badgeY = (r - 3) * scale;
     const badgeH = 16;
-    const badgeFont = '900 10px monospace';
+    const badgeFont = '700 10px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
     ctx.font = badgeFont;
 
     if (g.cd > 0) {
@@ -11388,7 +11388,7 @@ export class GameRenderer {
         : nameLbl !== 'gadget.slot.name'
           ? nameLbl
           : 'SLOT';
-    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    const labelFont = '700 9.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
     ctx.font = labelFont;
     const pillW = Math.max(58, Math.min(134, Math.ceil(ctx.measureText(labelText).width) + 14));
     const pillH = 16;
@@ -11415,7 +11415,7 @@ export class GameRenderer {
     // Bottom flanking pills: Cooldown (left) + Price $40 (right)
     const badgeY = (r - 3) * scale;
     const badgeH = 16;
-    ctx.font = '900 10px monospace';
+    ctx.font = '700 10px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
     if (g.cd > 0) {
       const cdText = `${Math.ceil(g.cd)}s`;
@@ -11490,7 +11490,7 @@ export class GameRenderer {
         : nameLbl !== 'gadget.zeus.name'
           ? nameLbl
           : 'ZEUS';
-    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    const labelFont = '700 9.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
     ctx.font = labelFont;
     const pillW = Math.max(58, Math.min(134, Math.ceil(ctx.measureText(labelText).width) + 14));
     const pillH = 16;
@@ -11517,7 +11517,7 @@ export class GameRenderer {
     // Bottom flanking pills: Cooldown (left) + Price $60 (right)
     const badgeY = (r - 3) * scale;
     const badgeH = 16;
-    ctx.font = '900 10px monospace';
+    ctx.font = '700 10px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
     if (g.cd > 0) {
       const cdText = `${Math.ceil(g.cd)}s`;
@@ -11592,7 +11592,7 @@ export class GameRenderer {
         : nameLbl !== 'gadget.freeze.name'
           ? nameLbl
           : 'FREEZE';
-    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    const labelFont = '700 9.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
     ctx.font = labelFont;
     const pillW = Math.max(58, Math.min(134, Math.ceil(ctx.measureText(labelText).width) + 14));
     const pillH = 16;
@@ -11619,7 +11619,7 @@ export class GameRenderer {
     // Bottom flanking pills: Cooldown (left) + Dynamic Price (right)
     const badgeY = (r - 3) * scale;
     const badgeH = 16;
-    ctx.font = '900 10px monospace';
+    ctx.font = '700 10px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
     if (g.cd > 0) {
       const cdText = `${Math.ceil(g.cd)}s`;
@@ -11694,7 +11694,7 @@ export class GameRenderer {
         : nameLbl !== 'gadget.vortex.name'
           ? nameLbl
           : 'VORTEX';
-    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    const labelFont = '700 9.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
     ctx.font = labelFont;
     const pillW = Math.max(58, Math.min(134, Math.ceil(ctx.measureText(labelText).width) + 14));
     const pillH = 16;
@@ -11721,7 +11721,7 @@ export class GameRenderer {
     // Bottom flanking pills: Cooldown (left) + Dynamic Price (right)
     const badgeY = (r - 3) * scale;
     const badgeH = 16;
-    ctx.font = '900 10px monospace';
+    ctx.font = '700 10px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
     if (g.cd > 0) {
       const cdText = `${Math.ceil(g.cd)}s`;
@@ -12886,7 +12886,7 @@ export class GameRenderer {
       ctx.stroke();
 
       // Bold golden-red "7 7 7" digits (subtle slot jitter when active!)
-      ctx.font = '900 11.5px system-ui, -apple-system, sans-serif';
+      ctx.font = '700 11.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (let i = -1; i <= 1; i++) {
@@ -13093,7 +13093,7 @@ export class GameRenderer {
       ctx.stroke();
 
       const secLabel = `${Math.ceil(g.cd)}s`;
-      ctx.font = '900 13px monospace';
+      ctx.font = '700 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#020617';
@@ -13192,7 +13192,7 @@ export class GameRenderer {
       return translate(engine.lang, 'canvas.reboot');
     };
     const labelText = resolveGadgetLabel();
-    const labelFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    const labelFont = '700 9.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
     ctx.font = labelFont;
     const pillW = Math.max(54, Math.min(126, Math.ceil(ctx.measureText(labelText).width) + 14));
     const pillH = 16;
@@ -13255,7 +13255,7 @@ export class GameRenderer {
 
     // Price Badge ($45 / $30): gold when affordable & ready, dim red when short on gold
     const priceText = `$${g.cost}`;
-    const priceFont = '900 10px monospace';
+    const priceFont = '700 10px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
     ctx.font = priceFont;
     const priceW = Math.max(34, Math.ceil(ctx.measureText(priceText).width) + 10);
     const priceH = 15;
@@ -15644,7 +15644,7 @@ export class GameRenderer {
       const label = isStrong
         ? translate(engine.lang, 'canvas.prio.strong')
         : translate(engine.lang, 'canvas.prio.weak');
-      const prioFont = '900 9.5px system-ui, -apple-system, sans-serif';
+      const prioFont = '700 9.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
       const prioIconSize = 10.5;
       const prioGap = 3.5;
       ctx.font = prioFont;
@@ -15763,7 +15763,7 @@ export class GameRenderer {
       const topLocalY = (16 - h) * sizeScale;
       const badgeH = 18;
       const badgeY = Math.max(-tw.y + 14, topLocalY - 22) + bob;
-      const badgeFont = '900 9.5px system-ui, -apple-system, sans-serif';
+      const badgeFont = '700 9.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
       const badgeIconSize = 10.5;
       const badgeGap = 3.5;
       ctx.font = badgeFont;
@@ -16136,7 +16136,7 @@ export class GameRenderer {
 
     // Crisp pill label `canvas.jammed` ("SNIFFED" / "已静音") floating above tower
     const jamLabel = translate(engine.lang, 'canvas.jammed');
-    const jamFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    const jamFont = '700 9.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
     const jamIconSize = 10.5;
     const jamGap = 3.5;
     ctx.font = jamFont;
@@ -25384,7 +25384,7 @@ export class GameRenderer {
     const tagText = phase2 ? translate(engine.lang, 'canvas.phase2') : '';
     const titleFont = '900 12.5px system-ui, -apple-system, sans-serif';
     const hpFont = 'bold 11.5px monospace';
-    const tagFont = '900 9.5px system-ui, -apple-system, sans-serif';
+    const tagFont = '700 9.5px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
     const tagIconSize = 9.5;
     const tagGap = 3;
 
